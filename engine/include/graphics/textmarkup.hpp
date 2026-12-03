@@ -49,7 +49,8 @@ namespace engine::graphics
 	// Page breaks are dropped.
 	[[nodiscard]] MarkupText SliceMarkup(const MarkupText& markup, std::size_t begin, std::size_t end);
 
-	// The markup as source text again: parsing the result gives the same MarkupText (page breaks included).
+	// The markup as source text again: parsing the result gives the same MarkupText (page breaks included),
+	// except that pauses are written to a hundredth of a second.
 	[[nodiscard]] std::string ToMarkupSource(const MarkupText& markup);
 
 	struct ColoredGlyphQuad

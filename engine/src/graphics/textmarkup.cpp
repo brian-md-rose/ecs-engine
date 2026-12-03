@@ -63,8 +63,8 @@ namespace engine::graphics
 			std::string out;
 			for (const std::uint8_t channel : {color.r, color.g, color.b})
 			{
-				out.push_back(digits[channel >> 4U]);
-				out.push_back(digits[channel & 0xFU]);
+				out.push_back(digits[static_cast<std::size_t>(channel >> 4U)]);
+				out.push_back(digits[static_cast<std::size_t>(channel & 0xFU)]);
 			}
 			return out;
 		}
