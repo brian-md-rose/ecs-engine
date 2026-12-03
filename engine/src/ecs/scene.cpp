@@ -143,7 +143,8 @@ namespace engine::ecs
 			return result;
 		}
 		const core::JsonValue* format = scene.Find("format");
-		const auto formatNumber = format != nullptr ? format->AsInt() : std::nullopt;
+		std::optional<std::int64_t> formatNumber;
+		if (format != nullptr) formatNumber = format->AsInt();
 		if (!formatNumber)
 		{
 			issues.errors.push_back({"format", "missing or not an integer"});
