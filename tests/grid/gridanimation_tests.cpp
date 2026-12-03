@@ -122,9 +122,9 @@ TEST_CASE("The animation system reports each frame change as an event", "[graphi
 	world.registry.Add<Animation>(entity, Animation{.clip = MakeClip(0), .elapsed = 0.0f});
 	world.registry.Add<Sprite>(entity, Sprite{});
 
-	const engine::ecs::FrameContext context{.dt = 0.05};
+	const engine::ecs::FrameContext context{.dt = 0.06}; // elapsed 0.06, 0.12, 0.18, 0.24: never on a frame boundary
 	for (int i = 0; i < 4; ++i)
-		engine::graphics::AnimationSystem(world, context); // 0.05, 0.10, 0.15, 0.20 s
+		engine::graphics::AnimationSystem(world, context); 
 	world.events.Deliver(world);
 	CHECK(g_frames == std::vector<int>{1, 2});
 }
