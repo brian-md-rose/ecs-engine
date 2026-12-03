@@ -44,3 +44,5 @@ region / 48 16 5 7 1
 region > 54 16 5 7 1
 region < 60 16 5 7 1
 region @ 66 16 5 7 1
+region , 72 16 5 7 1
+region ' 78 16 5 7 1

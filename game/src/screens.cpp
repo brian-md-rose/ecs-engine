@@ -16,6 +16,7 @@
 #include "graphics/color.hpp"
 #include "graphics/font.hpp"
 #include "graphics/screenspace.hpp"
+#include "graphics/textmarkup.hpp"
 #include "graphics/transform.hpp"
 #include "hud.hpp"
 #include "mazegame.hpp"
@@ -95,15 +96,17 @@ namespace game
 	{
 		constexpr std::array<std::string_view, 24> kHelpLines = {{
 		    "CONTROLS",
-		    "ARROWS OR WASD: STEER THE PLAYER. IT KEEPS GOING UNTIL IT HITS A WALL, AND TURNS AT THE NEXT CORNER YOU "
+		    "{c:FFD060}ARROWS OR WASD{/c}: STEER THE PLAYER. IT KEEPS GOING UNTIL IT HITS A WALL, AND TURNS AT THE "
+		    "NEXT CORNER YOU "
 		    "ASKED FOR.",
-		    "D-PAD OR LEFT STICK: THE SAME ON A GAMEPAD.",
-		    "P, ESC OR START: PAUSE.",
-		    "ENTER, SPACE OR THE SOUTH BUTTON: CHOOSE.",
+		    "{c:FFD060}D-PAD OR LEFT STICK{/c}: THE SAME ON A GAMEPAD.",
+		    "{c:FFD060}P, ESC OR START{/c}: PAUSE.",
+		    "{c:FFD060}ENTER, SPACE OR THE SOUTH BUTTON{/c}: CHOOSE.",
 		    "",
 		    "THE GOAL",
-		    "EAT EVERY PELLET IN THE MAZE TO CLEAR THE LEVEL. A PELLET IS WORTH 5 POINTS.",
-		    "A POWER PELLET IS WORTH 30 AND FRIGHTENS THE ENEMIES FOR A WHILE. EAT A FRIGHTENED ENEMY FOR BONUS "
+		    "EAT EVERY PELLET IN THE MAZE TO CLEAR THE LEVEL. A PELLET IS WORTH {c:FFD060}5 POINTS{/c}.",
+		    "A POWER PELLET IS WORTH {c:FFD060}30{/c} AND FRIGHTENS THE ENEMIES FOR A WHILE. EAT A FRIGHTENED ENEMY "
+		    "FOR BONUS "
 		    "POINTS AND IT RUNS BACK HOME.",
 		    "TOUCH AN ENEMY THAT ISN'T FRIGHTENED AND YOU LOSE A LIFE. LOSE THEM ALL AND THE GAME IS OVER.",
 		    "",
@@ -170,8 +173,11 @@ namespace game
 			registry.Add<Text>(row, Text{.value = value,
 			                             .color = heading ? kTitleColor : kItemColor,
 			                             .layer = kMenuTextLayer,
-			                             .wrapWidth = kHelpWrap});
-			y += static_cast<float>(engine::graphics::MeasureText(metrics, value, kHelpWrap).height + kHelpGap);
+			                             .wrapWidth = kHelpWrap,
+			                             .markup = true});
+			y += static_cast<float>(
+			    engine::graphics::MeasureText(metrics, engine::graphics::ParseMarkup(value).text, kHelpWrap).height +
+			    kHelpGap);
 		}
 		registry.GetComponent<engine::ui::ScrollView>(view).contentHeight = y;
 	}
