@@ -272,3 +272,27 @@ TEST_CASE("the game draws the scene's walls as one tile layer, not a sprite each
 	});
 	CHECK(left == 0);
 }
+
+TEST_CASE("adopting the scene's maze leaves a tile layer of the scene's own alone")
+{
+	LevelGame game;
+	REQUIRE_FALSE(game::SpawnScene(game.maze.world, "level1").empty());
+	auto& registry = game.maze.world.registry;
+	const engine::ecs::Entity tileset = registry.Create();
+	registry.Add<engine::tilemap::Tileset>(tileset, engine::tilemap::Tileset{});
+	const engine::ecs::Entity decoration = registry.Create();
+	registry.Add<engine::tilemap::TileLayer>(decoration,
+	                                         engine::tilemap::TileLayer{.tileset = tileset, .tiles = {}, .layer = 3});
+
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+
+	CHECK(registry.IsAlive(decoration));
+	CHECK(registry.IsAlive(tileset));
+	std::size_t layers = 0;
+	registry.Each<engine::tilemap::TileLayer>([&](engine::ecs::Entity, const engine::tilemap::TileLayer&)
+	{
+		++layers;
+	});
+	CHECK(layers == 2); // the decoration and the one wall layer
+}

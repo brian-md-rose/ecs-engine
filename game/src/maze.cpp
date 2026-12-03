@@ -121,6 +121,7 @@ namespace game
 		const Entity entity = registry.Create();
 		registry.Add<Transform>(entity, origin);
 		registry.Add<engine::tilemap::TileLayer>(entity, std::move(layer));
+		registry.Add<WallLayer>(entity);
 		if (scoped) registry.Add<engine::ecs::DespawnOnEnter<Screen>>(entity, WorldScope());
 		return entity;
 	}

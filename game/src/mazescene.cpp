@@ -358,7 +358,8 @@ namespace game
 			// (and keeps its scope: once the game is playing, the scene maze is already scoped to the world).
 			std::vector<Entity> old;
 			bool scoped = false;
-			registry.Each<engine::tilemap::TileLayer>([&](Entity entity, const engine::tilemap::TileLayer& layer)
+			registry.Each<WallLayer, engine::tilemap::TileLayer>(
+			    [&](Entity entity, const WallLayer&, const engine::tilemap::TileLayer& layer)
 			{
 				old.push_back(entity);
 				scoped = scoped || registry.HasComponent<engine::ecs::DespawnOnEnter<Screen>>(entity);
@@ -538,7 +539,8 @@ namespace game
 			tiles.push_back(entity);
 		});
 		// The wall layer and its tileset.
-		registry.Each<engine::tilemap::TileLayer>([&](Entity entity, const engine::tilemap::TileLayer& layer)
+		registry.Each<WallLayer, engine::tilemap::TileLayer>(
+		    [&](Entity entity, const WallLayer&, const engine::tilemap::TileLayer& layer)
 		{
 			tiles.push_back(entity);
 			if (layer.tileset != Entity::Null) tiles.push_back(layer.tileset);
