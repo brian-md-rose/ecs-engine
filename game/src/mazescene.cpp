@@ -354,10 +354,24 @@ namespace game
 			{
 				registry.Remove<Sprite>(entity);
 			}
+			// A second adopt replaces the layer made by the first, so layers never stack.
+			// (and keeps its scope: once the game is playing, the scene maze is already scoped to the world).
+			std::vector<Entity> old;
+			bool scoped = false;
+			registry.Each<engine::tilemap::TileLayer>([&](Entity entity, const engine::tilemap::TileLayer& layer)
+			{
+				old.push_back(entity);
+				scoped = scoped || registry.HasComponent<engine::ecs::DespawnOnEnter<Screen>>(entity);
+				if (layer.tileset != Entity::Null) old.push_back(layer.tileset);
+			});
+			for (const Entity entity : old)
+			{
+				registry.Destroy(entity);
+			}
 			std::string message;
 			const MazeLayout* layout = FindLayout(registry, message);
 			SpawnWallLayer(registry, map, layout != nullptr ? Position{layout->x, layout->y} : Position{}, clips,
-			               false);
+			               scoped);
 		}
 	} // namespace
 

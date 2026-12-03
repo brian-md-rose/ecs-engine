@@ -245,6 +245,22 @@ TEST_CASE("the game draws the scene's walls as one tile layer, not a sprite each
 	CHECK(layers == 1);
 	CHECK(cells == walls);
 
+	// Adopting again (Play pressed twice) replaces the layer rather than stacking another.
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	std::size_t again = 0;
+	std::size_t tilesets = 0;
+	game.maze.world.registry.Each<engine::tilemap::TileLayer>(
+	    [&](engine::ecs::Entity, const engine::tilemap::TileLayer&)
+	{
+		++again;
+	});
+	game.maze.world.registry.Each<engine::tilemap::Tileset>([&](engine::ecs::Entity, const engine::tilemap::Tileset&)
+	{
+		++tilesets;
+	});
+	CHECK(again == 1);
+	CHECK(tilesets == 1);
+
 	// It goes with the rest of the maze.
 	game.maze.world.resources.Get<engine::ecs::NextState<game::Screen>>().Set(game::Screen::Title);
 	game.Update(2);
