@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 
 #include "graphics/color.hpp"
 
@@ -76,7 +77,7 @@ namespace engine::graphics
 		// 0-255 for drawing.
 		[[nodiscard]] unsigned char Alpha() const noexcept
 		{
-			return static_cast<unsigned char>(Opacity() * 255.0f + 0.5f);
+			return static_cast<unsigned char>(std::lround(Opacity() * 255.0f));
 		}
 
 	private:
