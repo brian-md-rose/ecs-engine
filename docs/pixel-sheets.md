@@ -70,6 +70,29 @@ draws them 6 pixels apart on lines 8 pixels apart, at the logical resolution, so
 sharp at every window scale. Glyphs are white and take the colour of the `Text` drawing them.
 The font has capitals, digits and `! - : . / < >`; `@` is the life icon.
 
+#### Other scripts (UTF-8)
+
+Text is UTF-8, and `BitmapFont` keys its glyphs by Unicode code point, so a font can cover
+Latin with accents, Greek, Cyrillic and symbols just by having a sprite for each. Name a
+glyph either with the character itself (`sprite Ж 5 7`, `region é 12 0 5 7`) or with its code
+point as `U+0416`, which is the way to name a character an editor cannot show on its own, such
+as a combining mark. `GlyphNameCodePoint` does the reading; `LoadGameAssets` uses it for the
+font sheet, and a game that loads its own font does the same:
+
+```cpp
+for (std::size_t i = 0; i < sheet.sprites.size(); ++i)
+    if (const auto code = engine::graphics::GlyphNameCodePoint(sheet.sprites[i].name))
+        font.SetGlyph(*code, regions[i]);
+```
+
+Layout, wrapping, `TextWidth` and alignment all count characters, not bytes, so an accented
+letter is one cell. A character the font has no glyph for, and each byte of invalid UTF-8
+(a stray continuation byte, a truncated or overlong sequence, a surrogate), draws the
+`placeholder` (else the picture of `?`), and still takes one cell. Spaces and control
+characters are gaps. The sheet is still fixed-width: a wide script such as CJK is not covered,
+and the engine's glyph lookup is by code point, so it can take a different font source later.
+Text built in code can use `core::AppendUtf8` (`core/utf8.hpp`) to add a code point.
+
 ### The sprites
 
 `sprites` holds every other picture, all 8 x 8 (one maze tile): the player's walk in three

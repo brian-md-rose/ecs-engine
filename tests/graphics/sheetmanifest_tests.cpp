@@ -4,6 +4,7 @@
 #include <fstream>
 #include <string>
 
+#include "graphics/font.hpp"
 #include "graphics/image.hpp"
 #include "graphics/imagefile.hpp"
 #include "graphics/sheetmanifest.hpp"
@@ -186,4 +187,20 @@ TEST_CASE("LoadSheetFile picks the loader by extension", "[graphics][sheet]")
 	REQUIRE(fromText.sheet.has_value());
 	REQUIRE(fromPng.sheet->sprites[0].image.At(1, 1) == kBlue);
 	REQUIRE(fromText.sheet->sprites[0].image.At(1, 1) == kRed);
+}
+
+TEST_CASE("Sprite names may be UTF-8, which is how a font sheet names its non-ASCII glyphs", "[graphics][sheet][utf8]")
+{
+	const TempFolder folder("utf8names");
+	Image sheet(10, 6);
+	sheet.Set(1, 1, kRed);
+	Save(sheet, folder.path / "atlas.png");
+
+	const PixelSheetResult result =
+	    Parse("image atlas.png\nregion \xD0\x96 0 0 3 3\nregion U+00E9 5 1 2 2\n", folder);
+	REQUIRE(result.sheet.has_value());
+	REQUIRE(result.sheet->sprites.size() == 2);
+	CHECK(result.sheet->Find("\xD0\x96") != nullptr);
+	CHECK(engine::graphics::GlyphNameCodePoint(result.sheet->sprites[0].name) == char32_t{0x416});
+	CHECK(engine::graphics::GlyphNameCodePoint(result.sheet->sprites[1].name) == char32_t{0xE9});
 }
