@@ -61,3 +61,39 @@ To paint a layer, give the editor `TileLayerTool(tileCount)` as `EditorGameConfi
 (`editor/tilelayertool.hpp`). The Viewport then offers the brush, line, rectangle, fill, copy and stamp tools on the
 first layer (or the one a callback picks). The palette lists tile numbers for now; a picture palette and a layer
 list come with the editor work for tile maps.
+
+## Walking on the map: `GridActor`
+
+`engine::grid::GridActor` (`grid/gridactor.hpp`) is a character that steps one cell at a time. Put it on an entity
+with a `Transform`; the system keeps the Transform on its cell and slides it along each step, so adding a
+`graphics::Interpolation` draws it smoothly between updates (set `snapDistance` to a couple of tiles so a warp
+is not slid).
+
+```cpp
+scheduler.Add(Phase::Update, "Walk", WalkInput);                       // calls Request(...) on the player
+scheduler.Add(Phase::Update, "GridActors", engine::grid::GridActorSystem);
+```
+
+```cpp
+void WalkInput(World& world, const FrameContext& context)
+{
+	// ... pick a Direction from the keys or gamepad, then:
+	Request(player, direction, running);   // each update the key is held; Direction::None to stand
+}
+```
+
+- A step is asked for with `Request`, once per update while the input is held. Asked while standing, the actor
+  turns to face that way and starts the step if the map allows it; otherwise it only turns and `bumped` is set (for
+  a bump sound or animation). A step in progress always finishes, so a tap moves exactly one cell.
+- Holding the direction chains steps with no pause, and the leftover time of a step carries into the next, so a
+  second of movement ends in the same place however the frames fall.
+- `speed` and `runSpeed` are cells per second. `arrived` is set for the update in which a step ends: the moment for
+  warps, encounters and signs.
+- What stops it: `blockedBy` flags on the cell (default solid and water; a swimmer clears `kWater`), the edge of
+  the map, a cell with one-way flags entered the wrong way (`kOneWayDown` is a ledge that is only entered moving
+  down), and another `solid` actor on or stepping into the cell (`ActorAt`, `CanStep`).
+- `CellInFront` is the cell the actor faces: look it up for a sign or someone to talk to.
+- The map comes from the first `TileLayer` with `properties` on (`tilemap::FindMapGrid`). One map is active at a
+  time, and a world with no map moves nothing.
+
+Tangle Run's continuous, Pac-Man style movement in `game/` is separate and unchanged.

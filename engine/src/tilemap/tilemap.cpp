@@ -107,6 +107,26 @@ namespace engine::tilemap
 		return inside ? flags : static_cast<std::uint32_t>(kSolid);
 	}
 
+	std::optional<MapGrid> FindMapGrid(ecs::Registry& registry)
+	{
+		std::optional<MapGrid> grid;
+		std::uint32_t lowest = 0;
+		registry.Each<TileLayer, graphics::Transform>(
+		    [&](ecs::Entity entity, const TileLayer& layer, const graphics::Transform& transform)
+		{
+			if (!layer.properties || (grid && entity.id >= lowest)) return;
+			const Tileset* tileset = registry.TryGetComponent<Tileset>(layer.tileset);
+			if (tileset == nullptr || tileset->tileWidth <= 0 || tileset->tileHeight <= 0) return;
+			lowest = entity.id;
+			grid = MapGrid{.origin = transform.position,
+			               .tileWidth = tileset->tileWidth,
+			               .tileHeight = tileset->tileHeight,
+			               .columns = layer.width,
+			               .rows = layer.height};
+		});
+		return grid;
+	}
+
 	const char* Problem(ecs::Registry& registry, const TileLayer& layer)
 	{
 		if (layer.width < 0 || layer.height < 0) return "the layer has a negative size";

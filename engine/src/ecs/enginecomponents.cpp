@@ -12,6 +12,7 @@
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
+#include "grid/gridactor.hpp"
 #include "tilemap/tilemap.hpp"
 #include "ui/ninepatch.hpp"
 #include "ui/ui.hpp"
@@ -212,6 +213,20 @@ namespace engine::ecs
 		    .Field("tint", &tilemap::TileLayer::tint)
 		    .Field("properties", &tilemap::TileLayer::properties,
 		           {.tooltip = "whether its tiles' flags (solid, water...) count for movement"});
+		types.Register<grid::GridActor>("GridActor")
+		    .Field("column", &grid::GridActor::column, {.tooltip = "the cell it stands on"})
+		    .Field("row", &grid::GridActor::row)
+		    .EnumField("facing", &grid::GridActor::facing,
+		               {{"Up", grid::Direction::Up},
+		                {"Down", grid::Direction::Down},
+		                {"Left", grid::Direction::Left},
+		                {"Right", grid::Direction::Right},
+		                {"None", grid::Direction::None}})
+		    .Field("speed", &grid::GridActor::speed, {.tooltip = "cells per second walking"})
+		    .Field("runSpeed", &grid::GridActor::runSpeed)
+		    .Field("solid", &grid::GridActor::solid, {.tooltip = "other actors cannot step onto its cell"})
+		    .Field("blockedBy", &grid::GridActor::blockedBy,
+		           {.tooltip = "tile flags that stop it: bit 0 solid, 1 water, 2-5 one-way; 8 and up are the game's own"});
 		types.Register<ClipRect>("ClipRect").Field("rect", &ClipRect::rect);
 		types.RegisterTag<ScreenSpace>("ScreenSpace");
 		types.Register<Text>("Text")
