@@ -73,7 +73,7 @@ namespace engine::editor
 			if (entity.IsNull()) return std::nullopt;
 			const tilemap::TileId id =
 			    tilemap::TileAt(world.registry.GetComponent<TileLayer>(entity), {cell.column, cell.row});
-			if (id == tilemap::kNoTile) return std::nullopt;
+			if (id <= tilemap::kNoTile) return std::nullopt;
 			return static_cast<std::size_t>(id) - 1;
 		};
 		tool.erase = [pick](ecs::World& world, GridCell cell)

@@ -1,7 +1,9 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 
 #include <string>
 #include <vector>
@@ -12,6 +14,7 @@
 #include "ecs/scene.hpp"
 #include "ecs/typeregistry.hpp"
 #include "graphics/camera.hpp"
+#include "graphics/clip.hpp"
 #include "graphics/drawbatch.hpp"
 #include "graphics/transform.hpp"
 #include "tilemap/tilemap.hpp"
@@ -298,4 +301,42 @@ TEST_CASE("A tiles array with a non-number is a load error", "[tilemap][scene]")
 	    {"id": 1, "components": {"TileLayer": {"width": 1, "height": 1, "tiles": ["x"]}}}]})");
 	REQUIRE(scene.value.has_value());
 	CHECK_FALSE(engine::ecs::LoadScene(registry, types, *scene.value).Ok());
+}
+
+TEST_CASE("A huge or NaN layer position draws nothing and does not overflow", "[tilemap][batch]")
+{
+	Registry registry;
+	const Entity map = AddMap(registry, 10, 10);
+	SetTile(registry.GetComponent<TileLayer>(map), {0, 0}, 1);
+	DrawBatch batch;
+	for (const float x : {1.0e30f, -1.0e30f, std::numeric_limits<float>::infinity(), std::nanf("")})
+	{
+		registry.GetComponent<Transform>(map).position = {x, 0.0f};
+		batch.Build(registry, Settings(640, 360));
+		CHECK(batch.ItemCount() == 0);
+	}
+}
+
+TEST_CASE("A clipped tile layer emits only the cells inside its clip", "[tilemap][batch]")
+{
+	Registry registry;
+	const Entity map = AddMap(registry, 20, 20);
+	auto& layer = registry.GetComponent<TileLayer>(map);
+	for (int row = 0; row < 20; ++row)
+		for (int column = 0; column < 20; ++column)
+			SetTile(layer, {column, row}, 1);
+	registry.Add<engine::graphics::ClipRect>(map, engine::graphics::ClipRect{.rect = {0, 0, 60, 40}});
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(batch.ItemCount() == 3 * 2);
+}
+
+TEST_CASE("A negative stored tile number draws nothing", "[tilemap][batch]")
+{
+	Registry registry;
+	const Entity map = AddMap(registry, 2, 1);
+	registry.GetComponent<TileLayer>(map).tiles = {-4, 1};
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(batch.ItemCount() == 1);
 }

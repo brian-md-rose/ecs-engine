@@ -86,3 +86,13 @@ TEST_CASE("The tile layer tool paints the layer it is told to, else the first", 
 	CHECK(TileAt(world.registry.GetComponent<TileLayer>(second), {1, 1}) == 2);
 	CHECK(TileAt(world.registry.GetComponent<TileLayer>(first), {1, 1}) == kNoTile);
 }
+
+TEST_CASE("A negative stored tile number reads as empty in the tile layer tool", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 20, 2, 2);
+	world.registry.GetComponent<TileLayer>(entity).tiles = {-3, 1, 0, 0};
+	const auto tool = engine::editor::TileLayerTool(4);
+	CHECK_FALSE(tool.kindAt(world, {0, 0}).has_value());
+	CHECK(tool.kindAt(world, {1, 0}) == 0);
+}

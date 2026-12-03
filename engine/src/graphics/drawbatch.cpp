@@ -227,8 +227,8 @@ namespace engine::graphics
 
 			// Tile layers: only the cells in view become quads, however big the layer is.
 			const auto collectTiles = [this, &registry, &place, &visible, &camera](ecs::Entity entity,
-			                                                                      const Transform& transform,
-			                                                                      const tilemap::TileLayer& layer)
+			                                                                       const Transform& transform,
+			                                                                       const tilemap::TileLayer& layer)
 			{
 				const auto* tileset = registry.TryGetComponent<tilemap::Tileset>(layer.tileset);
 				if (tileset == nullptr || tileset->tileWidth <= 0 || tileset->tileHeight <= 0) return;
@@ -236,17 +236,29 @@ namespace engine::graphics
 				const Position origin = Snap(placement.screen);
 				const auto cellWidth = static_cast<float>(tileset->tileWidth * placement.zoom);
 				const auto cellHeight = static_cast<float>(tileset->tileHeight * placement.zoom);
-				// The cells that can show: those overlapping the screen (and the clip, if any).
-				const auto cellRange = [](float start, float cell, float extent, int count)
+				if (cellWidth <= 0.0f || cellHeight <= 0.0f) return;
+				// The cells that can show: those overlapping the screen and the clip, if any. Clamped in float before
+				// the cast, so a huge position or a tiny zoom cannot overflow an int.
+				const auto cellRange = [](float start, float cell, float low, float high, int count)
 				{
-					const int first = std::max(static_cast<int>(std::floor(-start / cell)), 0);
-					const int last = std::min(static_cast<int>(std::ceil((extent - start) / cell)), count);
-					return std::pair{first, last};
+					const auto limit = static_cast<float>(count);
+					const float first = std::clamp(std::floor((low - start) / cell), 0.0f, limit);
+					const float last = std::clamp(std::ceil((high - start) / cell), 0.0f, limit);
+					return std::pair{static_cast<int>(first), static_cast<int>(last)};
 				};
-				const auto [firstColumn, endColumn] =
-				    cellRange(origin.x, cellWidth, static_cast<float>(camera.logicalWidth), layer.width);
-				const auto [firstRow, endRow] =
-				    cellRange(origin.y, cellHeight, static_cast<float>(camera.logicalHeight), layer.height);
+				float left = 0.0f;
+				float top = 0.0f;
+				float right = static_cast<float>(camera.logicalWidth);
+				float bottom = static_cast<float>(camera.logicalHeight);
+				if (placement.clipped)
+				{
+					left = std::max(left, static_cast<float>(placement.clip.x));
+					top = std::max(top, static_cast<float>(placement.clip.y));
+					right = std::min(right, static_cast<float>(placement.clip.x + placement.clip.width));
+					bottom = std::min(bottom, static_cast<float>(placement.clip.y + placement.clip.height));
+				}
+				const auto [firstColumn, endColumn] = cellRange(origin.x, cellWidth, left, right, layer.width);
+				const auto [firstRow, endRow] = cellRange(origin.y, cellHeight, top, bottom, layer.height);
 				for (int row = firstRow; row < endRow; ++row)
 				{
 					for (int column = firstColumn; column < endColumn; ++column)
