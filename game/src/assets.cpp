@@ -129,10 +129,13 @@ namespace game
 		{
 			images.push_back(&sprite.image);
 		}
-		for (const Image& tile : wallTiles)
+		// One strip, so the wall layer's Tileset is a single picture of equal cells.
+		Image wallStrip(kWallTileSize * static_cast<int>(kWallTileCount), kWallTileSize);
+		for (std::size_t mask = 0; mask < kWallTileCount; ++mask)
 		{
-			images.push_back(&tile);
+			wallStrip.Blit(wallTiles[mask], kWallTileSize * static_cast<int>(mask), 0);
 		}
+		images.push_back(&wallStrip);
 
 		GameAssets assets;
 		assets.atlas = engine::graphics::PackAtlas(images);
@@ -172,10 +175,15 @@ namespace game
 		clips.buttonPressed = sprites.Get("button_pressed", 0.0f);
 		clips.cursor = sprites.Get("cursor", 0.0f);
 
-		const std::size_t firstWall = fontSheet.sprites.size() + spriteSheet.sprites.size();
+		const engine::graphics::PixelRect strip = regions[fontSheet.sprites.size() + spriteSheet.sprites.size()];
+		clips.wallStrip = strip;
 		for (std::size_t mask = 0; mask < kWallTileCount; ++mask)
 		{
-			clips.walls[mask] = Clip{.firstFrame = regions[firstWall + mask], .frames = 1, .secondsPerFrame = 0.0f};
+			const engine::graphics::PixelRect cell{.x = strip.x + kWallTileSize * static_cast<int>(mask),
+			                                       .y = strip.y,
+			                                       .width = kWallTileSize,
+			                                       .height = kWallTileSize};
+			clips.walls[mask] = Clip{.firstFrame = cell, .frames = 1, .secondsPerFrame = 0.0f};
 		}
 		return assets;
 	}

@@ -13,6 +13,7 @@
 #include "stage.hpp"
 #include "testassets.hpp"
 #include "tilemap.hpp"
+#include "tilemap/tilemap.hpp"
 
 namespace
 {
@@ -84,7 +85,7 @@ namespace
 		[[nodiscard]] std::size_t WorldKindsPresent()
 		{
 			std::size_t kinds = 0;
-			kinds += Count<game::Wall>() > 0 ? std::size_t{1} : std::size_t{0};
+			kinds += Count<engine::tilemap::TileLayer>() > 0 ? std::size_t{1} : std::size_t{0};
 			kinds += Count<game::Door>() > 0 ? std::size_t{1} : std::size_t{0};
 			kinds += Count<game::Pellet>() > 0 ? std::size_t{1} : std::size_t{0};
 			kinds += Count<game::PowerPellet>() > 0 ? std::size_t{1} : std::size_t{0};

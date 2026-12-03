@@ -19,13 +19,19 @@ namespace game
 	// drawn at origin.
 	[[nodiscard]] engine::graphics::Position TileTopLeft(engine::graphics::Position origin, TilePosition tile);
 
-	// Creates an entity with a Transform, a Sprite and a tag (Wall, Pellet, PowerPellet or
-	// Door) for every such tile, with the maze's top-left tile at origin. Each wall gets the
-	// wall tile that joins up with its neighbours (WallMask); power pellets also get an
-	// Animation. Spawns, tunnels and empty tiles get no entity: the game places its actors from
-	// the map. Creates entities directly, so call it during setup, not from a system.
+	// Creates an entity with a Transform, a Sprite and a tag (Pellet, PowerPellet or
+	// Door) for every such tile, with the maze's top-left tile at origin, and the walls as one
+	// layer (SpawnWallLayer); power pellets also get an Animation. Spawns, tunnels and empty tiles get no entity: the
+	// game places its actors from the map. Creates entities directly, so call it during setup, not from a system.
 	void SpawnMaze(engine::ecs::Registry& registry, const TileMap& map, engine::graphics::Position origin,
 	               const SpriteClips& clips);
+
+	// One TileLayer entity (and the Tileset entity it points at) drawing every wall of map, each with the tile that
+	// joins up with its neighbours, in place of an entity per wall. The wall strip of clips is the tileset. Both
+	// entities go when the world does, like the rest of the maze, unless scoped is false (the scene's maze, which
+	// ScopeMazeTiles scopes later). Creates entities directly, so call it during setup.
+	engine::ecs::Entity SpawnWallLayer(engine::ecs::Registry& registry, const TileMap& map,
+	                                   engine::graphics::Position origin, const SpriteClips& clips, bool scoped = true);
 
 	// The pellets and power pellets of SpawnMaze alone, each also with an OnTile: creates the
 	// entities and records their components in commands, so systems and event handlers can

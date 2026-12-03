@@ -10,6 +10,7 @@
 #include "enemysystems.hpp"
 #include "gameflow.hpp"
 #include "graphics/font.hpp"
+#include "graphics/sprite.hpp"
 #include "hud.hpp"
 #include "input/input.hpp"
 #include "mazegame.hpp"
@@ -18,6 +19,7 @@
 #include "stage.hpp"
 #include "testassets.hpp"
 #include "tilemap.hpp"
+#include "tilemap/tilemap.hpp"
 
 namespace
 {
@@ -209,4 +211,88 @@ TEST_CASE("Play from here refuses a wall, a door, an enemy start and a cell outs
 	CHECK_FALSE(game::PlacePlayerStart(game.maze.world, -1, 0).empty());
 	CHECK_FALSE(game::PlacePlayerStart(game.maze.world, 999, 0).empty());
 	CHECK(game.maze.world.resources.Get<game::TileMap>().Find(game::Tile::PlayerSpawn).size() == 1); // unchanged
+}
+
+TEST_CASE("the game draws the scene's walls as one tile layer, not a sprite each")
+{
+	LevelGame game;
+	REQUIRE_FALSE(game::SpawnScene(game.maze.world, "level1").empty());
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	game.Update(3);
+
+	const auto& map = game.maze.world.resources.Get<game::TileMap>();
+	const std::size_t walls = map.Find(game::Tile::Wall).size();
+	REQUIRE(walls > 0);
+	CHECK(game.Count<game::Wall>() == walls); // still the scene's data
+
+	std::size_t drawnWalls = 0;
+	game.maze.world.registry.Each<game::Wall, engine::graphics::Sprite>(
+	    [&](engine::ecs::Entity, const game::Wall&, const engine::graphics::Sprite&)
+	{
+		++drawnWalls;
+	});
+	CHECK(drawnWalls == 0);
+
+	std::size_t layers = 0;
+	std::size_t cells = 0;
+	game.maze.world.registry.Each<engine::tilemap::TileLayer>(
+	    [&](engine::ecs::Entity, const engine::tilemap::TileLayer& layer)
+	{
+		++layers;
+		for (const engine::tilemap::TileId id : layer.tiles)
+			if (id != engine::tilemap::kNoTile) ++cells;
+	});
+	CHECK(layers == 1);
+	CHECK(cells == walls);
+
+	// Adopting again (Play pressed twice) replaces the layer rather than stacking another.
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	std::size_t again = 0;
+	std::size_t tilesets = 0;
+	game.maze.world.registry.Each<engine::tilemap::TileLayer>(
+	    [&](engine::ecs::Entity, const engine::tilemap::TileLayer&)
+	{
+		++again;
+	});
+	game.maze.world.registry.Each<engine::tilemap::Tileset>([&](engine::ecs::Entity, const engine::tilemap::Tileset&)
+	{
+		++tilesets;
+	});
+	CHECK(again == 1);
+	CHECK(tilesets == 1);
+
+	// It goes with the rest of the maze.
+	game.maze.world.resources.Get<engine::ecs::NextState<game::Screen>>().Set(game::Screen::Title);
+	game.Update(2);
+	std::size_t left = 0;
+	game.maze.world.registry.Each<engine::tilemap::TileLayer>(
+	    [&](engine::ecs::Entity, const engine::tilemap::TileLayer&)
+	{
+		++left;
+	});
+	CHECK(left == 0);
+}
+
+TEST_CASE("adopting the scene's maze leaves a tile layer of the scene's own alone")
+{
+	LevelGame game;
+	REQUIRE_FALSE(game::SpawnScene(game.maze.world, "level1").empty());
+	auto& registry = game.maze.world.registry;
+	const engine::ecs::Entity tileset = registry.Create();
+	registry.Add<engine::tilemap::Tileset>(tileset, engine::tilemap::Tileset{});
+	const engine::ecs::Entity decoration = registry.Create();
+	registry.Add<engine::tilemap::TileLayer>(decoration,
+	                                         engine::tilemap::TileLayer{.tileset = tileset, .tiles = {}, .layer = 3});
+
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+
+	CHECK(registry.IsAlive(decoration));
+	CHECK(registry.IsAlive(tileset));
+	std::size_t layers = 0;
+	registry.Each<engine::tilemap::TileLayer>([&](engine::ecs::Entity, const engine::tilemap::TileLayer&)
+	{
+		++layers;
+	});
+	CHECK(layers == 2); // the decoration and the one wall layer
 }

@@ -1,6 +1,8 @@
 #include "maze.hpp"
 
 #include <cstddef>
+#include <cstdint>
+#include <utility>
 #include <vector>
 
 #include "components.hpp"
@@ -12,6 +14,7 @@
 #include "gridmovement.hpp"
 #include "looks.hpp"
 #include "mazegame.hpp"
+#include "tilemap/tilemap.hpp"
 #include "walltiles.hpp"
 
 namespace game
@@ -68,13 +71,10 @@ namespace game
 				const Position at = TileTopLeft(origin, tile);
 				switch (map.At(tile))
 				{
-				case Tile::Wall:
-					SpawnTile<Wall>(registry, at,
-					                Sprite{.source = clips.walls[WallMask(map, tile)].firstFrame, .layer = kWallLayer});
-					break;
 				case Tile::Door:
 					SpawnTile<Door>(registry, at, Sprite{.source = clips.door.firstFrame, .layer = kPelletLayer});
 					break;
+				case Tile::Wall: // SpawnWallLayer, below
 				case Tile::Pellet:
 				case Tile::PowerPellet: // SpawnPellets, below
 				case Tile::Empty:
@@ -86,9 +86,44 @@ namespace game
 			}
 		}
 
+		SpawnWallLayer(registry, map, origin, clips);
+
 		CommandBuffer commands;
 		SpawnPellets(registry, commands, map, origin, clips);
 		commands.Apply(registry);
+	}
+
+	Entity SpawnWallLayer(Registry& registry, const TileMap& map, Position origin, const SpriteClips& clips,
+	                      bool scoped)
+	{
+		const Entity tileset = registry.Create();
+		registry.Add<engine::tilemap::Tileset>(
+		    tileset,
+		    engine::tilemap::Tileset{.source = clips.wallStrip,
+		                             .tileWidth = kWallTileSize,
+		                             .tileHeight = kWallTileSize,
+		                             .flags = std::vector<std::uint32_t>(kWallTileCount, engine::tilemap::kSolid)});
+		if (scoped) registry.Add<engine::ecs::DespawnOnEnter<Screen>>(tileset, WorldScope());
+
+		engine::tilemap::TileLayer layer{.tileset = tileset, .tiles = {}, .layer = kWallLayer};
+		engine::tilemap::ResizeLayer(layer, static_cast<int>(map.Width()), static_cast<int>(map.Height()));
+		for (std::size_t row = 0; row < map.Height(); ++row)
+		{
+			for (std::size_t column = 0; column < map.Width(); ++column)
+			{
+				const TilePosition tile{.column = column, .row = row};
+				if (map.At(tile) != Tile::Wall) continue;
+				// Tile n of the tileset is the strip's n-th cell: mask 0 is tile 1.
+				engine::tilemap::SetTile(layer, {static_cast<int>(column), static_cast<int>(row)},
+				                         static_cast<engine::tilemap::TileId>(WallMask(map, tile)) + 1);
+			}
+		}
+		const Entity entity = registry.Create();
+		registry.Add<Transform>(entity, origin);
+		registry.Add<engine::tilemap::TileLayer>(entity, std::move(layer));
+		registry.Add<WallLayer>(entity);
+		if (scoped) registry.Add<engine::ecs::DespawnOnEnter<Screen>>(entity, WorldScope());
+		return entity;
 	}
 
 	void SpawnPellets(Registry& registry, CommandBuffer& commands, const TileMap& map, Position origin,

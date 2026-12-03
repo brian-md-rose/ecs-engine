@@ -17,6 +17,7 @@
 #include "graphics/transform.hpp"
 #include "maze.hpp"
 #include "tilemap.hpp"
+#include "tilemap/tilemap.hpp"
 #include "walltiles.hpp"
 
 namespace
@@ -70,6 +71,37 @@ namespace
 		return found;
 	}
 
+	struct WallLayer
+	{
+		const engine::tilemap::TileLayer* layer = nullptr;
+		const engine::tilemap::Tileset* tileset = nullptr;
+		Position position{};
+	};
+
+	[[nodiscard]] WallLayer FindWallLayer(Registry& registry)
+	{
+		WallLayer found;
+		registry.Each<engine::tilemap::TileLayer, Transform>(
+		    [&](Entity, const engine::tilemap::TileLayer& layer, const Transform& transform)
+		{
+			found.layer = &layer;
+			found.position = transform.position;
+			found.tileset = registry.TryGetComponent<engine::tilemap::Tileset>(layer.tileset);
+		});
+		REQUIRE(found.layer != nullptr);
+		REQUIRE(found.tileset != nullptr);
+		return found;
+	}
+
+	[[nodiscard]] std::size_t WallCells(Registry& registry)
+	{
+		const WallLayer wall = FindWallLayer(registry);
+		return static_cast<std::size_t>(std::ranges::count_if(wall.layer->tiles, [](engine::tilemap::TileId id)
+		{
+			return id != engine::tilemap::kNoTile;
+		}));
+	}
+
 	[[nodiscard]] Image Filled(Rgba colour)
 	{
 		Image image(8, 8);
@@ -91,12 +123,13 @@ TEST_CASE("TileTopLeft places tiles on an 8-pixel grid from the origin", "[game]
 	CHECK(position.y == 24.0f + 2 * kTileSize);
 }
 
-TEST_CASE("SpawnMaze creates one entity per wall, pellet, power pellet and door", "[game][maze]")
+TEST_CASE("SpawnMaze creates one wall layer and an entity per pellet, power pellet and door", "[game][maze]")
 {
 	Registry registry;
 	game::SpawnMaze(registry, SmallMaze(), kOrigin, Clips());
 
-	CHECK(Tagged<game::Wall>(registry).size() == 14);
+	CHECK(Tagged<game::Wall>(registry).empty()); // the walls are one layer
+	CHECK(WallCells(registry) == 14);
 	CHECK(Tagged<game::Pellet>(registry).size() == 1);
 	CHECK(Tagged<game::PowerPellet>(registry).size() == 1);
 	CHECK(Tagged<game::Door>(registry).size() == 1);
@@ -107,7 +140,7 @@ TEST_CASE("SpawnMaze creates one entity per wall, pellet, power pellet and door"
 	{
 		++total;
 	});
-	CHECK(total == 17);
+	CHECK(total == 4); // the layer, a pellet, a power pellet and the door
 }
 
 TEST_CASE("SpawnMaze draws every tile with its sprite on the tile", "[game][maze]")
@@ -116,19 +149,19 @@ TEST_CASE("SpawnMaze draws every tile with its sprite on the tile", "[game][maze
 	const game::TileMap map = SmallMaze();
 	game::SpawnMaze(registry, map, kOrigin, Clips());
 
-	// Each wall gets the tile that joins its neighbours: the top-left corner has walls right
-	// and below.
-	for (const Spawned& wall : Tagged<game::Wall>(registry))
-	{
-		CHECK(wall.sprite.layer == game::kWallLayer);
-	}
-	const std::vector<Spawned> walls = Tagged<game::Wall>(registry);
-	const auto corner = std::ranges::find_if(walls, [](const Spawned& wall)
-	{
-		return wall.transform.position.x == kOrigin.x && wall.transform.position.y == kOrigin.y;
-	});
-	REQUIRE(corner != walls.end());
-	CHECK(corner->sprite.source == Clips().walls[game::kWallRight | game::kWallDown].firstFrame);
+	// The wall layer sits at the origin on the draw layer under the pellets, with the strip of wall tiles as its
+	// tileset, and each wall holds the tile that joins its neighbours: the top-left corner has walls right and below.
+	const WallLayer wall = FindWallLayer(registry);
+	CHECK(wall.layer->layer == game::kWallLayer);
+	CHECK(wall.position.x == kOrigin.x);
+	CHECK(wall.position.y == kOrigin.y);
+	CHECK(wall.tileset->source == Clips().wallStrip);
+	CHECK(wall.tileset->tileWidth == 8);
+	CHECK(wall.tileset->Rect(static_cast<engine::tilemap::TileId>(game::kWallRight | game::kWallDown) + 1) ==
+	      Clips().walls[game::kWallRight | game::kWallDown].firstFrame);
+	CHECK(engine::tilemap::TileAt(*wall.layer, {0, 0}) ==
+	      static_cast<engine::tilemap::TileId>(game::kWallRight | game::kWallDown) + 1);
+	CHECK(engine::tilemap::TileAt(*wall.layer, {1, 1}) == engine::tilemap::kNoTile); // floor
 
 	// The pellet's tile is column 3, row 1.
 	const std::vector<Spawned> pellets = Tagged<game::Pellet>(registry);

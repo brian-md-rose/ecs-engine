@@ -49,6 +49,9 @@ namespace game
 		engine::graphics::Clip buttonPressed;
 		engine::graphics::Clip cursor;
 		std::array<engine::graphics::Clip, kWallTileCount> walls{}; // by WallMask
+		// All the wall tiles side by side, in WallMask order: the Tileset picture of the maze's wall layer. Each
+		// walls[mask] is one cell of it.
+		engine::graphics::PixelRect wallStrip{};
 	};
 
 	struct GameAssets

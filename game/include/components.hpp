@@ -50,6 +50,12 @@ namespace game
 	{
 	};
 
+	// On the TileLayer that draws every wall (SpawnWallLayer), so the game finds its own layer and leaves any other
+	// TileLayer alone.
+	struct WallLayer
+	{
+	};
+
 	struct Pellet
 	{
 	};
