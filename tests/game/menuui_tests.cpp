@@ -11,6 +11,7 @@
 #include "enemysystems.hpp"
 #include "enemytuning.hpp"
 #include "gameflow.hpp"
+#include "graphics/textmarkup.hpp"
 #include "graphics/transform.hpp"
 #include "input/input.hpp"
 #include "input/mouse.hpp"
@@ -303,7 +304,7 @@ TEST_CASE("The how-to-play text names the real scores", "[game][menuui][help]")
 {
 	std::string all;
 	for (const std::string_view line : game::HelpLines())
-		all += std::string(line) + "\n";
+		all += engine::graphics::ParseMarkup(line).text + "\n"; // the words, without the colour tags
 	CHECK(all.find(std::to_string(game::kPelletPoints) + " POINTS") != std::string::npos);
 	CHECK(all.find(std::to_string(game::kPowerPelletPoints) + " AND") != std::string::npos);
 }
@@ -345,4 +346,14 @@ TEST_CASE("The enemies' dice are the engine's PCG32, so a seed plays the same on
 	engine::core::Random same(game::kEnemyRandomSeed);
 	for (int i = 0; i < 8; ++i)
 		CHECK(dice.random.Next() == same.Next());
+}
+
+TEST_CASE("The how-to-play text's colour tags are all well formed", "[game][menuui][help]")
+{
+	for (const std::string_view line : game::HelpLines())
+	{
+		const engine::graphics::MarkupText parsed = engine::graphics::ParseMarkup(line);
+		// A tag the parser rejects stays in the text as written, so no brace may survive.
+		CHECK(parsed.text.find('{') == std::string::npos);
+	}
 }
