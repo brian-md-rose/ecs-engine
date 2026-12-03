@@ -25,7 +25,7 @@ an optional Dear ImGui overlay with Hierarchy and Inspector panels (v0.7.0), and
 
 The engine uses [Semantic Versioning](https://semver.org/) and is released as `vX.Y.Z` git tags.
 See [CHANGELOG.md](CHANGELOG.md) for what changed, and [docs/releasing.md](docs/releasing.md) for how
-to pin a release from another project (`FetchContent` by tag) and how to cut one.
+to pin a release from another project (`FetchContent` by tag) and how to cut one, and [docs/new-game.md](docs/new-game.md) for starting a new game on the engine, editor included.
 The version is available in code as `<core/version.hpp>`. To use the engine from your own game:
 
 ```cmake
