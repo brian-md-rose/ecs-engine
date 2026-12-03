@@ -11,12 +11,16 @@
 #include "gameflow.hpp"
 #include "graphics/font.hpp"
 #include "graphics/sprite.hpp"
+#include "grid/direction.hpp"
+#include "gridmovement.hpp"
 #include "hud.hpp"
 #include "input/input.hpp"
 #include "mazegame.hpp"
 #include "mazescene.hpp"
 #include "scenes.hpp"
 #include "stage.hpp"
+#include "steering.hpp"
+#include "targeting.hpp"
 #include "testassets.hpp"
 #include "tilemap.hpp"
 #include "tilemap/tilemap.hpp"
@@ -295,4 +299,97 @@ TEST_CASE("adopting the scene's maze leaves a tile layer of the scene's own alon
 		++layers;
 	});
 	CHECK(layers == 2); // the decoration and the one wall layer
+}
+
+TEST_CASE("an eaten enemy finds its way home from every floor tile of level 1")
+{
+	LevelGame game;
+	REQUIRE_FALSE(game::SpawnScene(game.maze.world, "level1").empty());
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	const auto& map = game.maze.world.resources.Get<game::TileMap>();
+	const auto house = game::FindHouse(map);
+	REQUIRE(house.has_value());
+
+	std::size_t stuck = 0;
+	std::size_t tried = 0;
+	for (std::size_t row = 0; row < map.Height(); ++row)
+	{
+		for (std::size_t column = 0; column < map.Width(); ++column)
+		{
+			const game::TilePosition start{.column = column, .row = row};
+			if (!game::IsWalkable(map.At(start))) continue;
+			for (const auto heading : {engine::grid::Direction::Up, engine::grid::Direction::Right,
+			                           engine::grid::Direction::Down, engine::grid::Direction::Left})
+			{
+				++tried;
+				game::TilePosition at = start;
+				auto going = heading;
+				bool home = at == house->home;
+				for (int step = 0; step < 2000 && !home; ++step)
+				{
+					const auto turn = game::SteerAlongPath(map, at, going,
+					                                       game::Target{.column = static_cast<int>(house->home.column),
+					                                                    .row = static_cast<int>(house->home.row)},
+					                                       true);
+					if (turn == engine::grid::Direction::None) break;
+					going = turn;
+					at = *game::Neighbour(map, at, turn);
+					home = at == house->home;
+				}
+				if (!home)
+				{
+					++stuck;
+					INFO("start " << column << "," << row << " heading " << static_cast<int>(heading));
+					CHECK(home);
+				}
+			}
+		}
+	}
+	CHECK(tried > 0);
+	CHECK(stuck == 0);
+}
+
+TEST_CASE("an eaten enemy parked in the corridor below the house walks home and goes in")
+{
+	LevelGame game;
+	REQUIRE_FALSE(game::SpawnScene(game.maze.world, "level1").empty());
+	REQUIRE(game::AdoptSceneMaze(game.maze.world).empty());
+	game.Update(3);
+	// Past the Ready pause, so the round is running.
+	for (int i = 0; i < 10 * 60 && gametest::StageOf(game.maze) != gametest::Stage::Playing; ++i)
+		game.Update(1);
+	REQUIRE(gametest::StageOf(game.maze) == gametest::Stage::Playing);
+
+	auto& registry = game.maze.world.registry;
+	const auto& map = game.maze.world.resources.Get<game::TileMap>();
+	const auto house = game::FindHouse(map);
+	REQUIRE(house.has_value());
+
+	Entity eaten = Entity::Null;
+	registry.Each<game::EnemyBrain>([&](Entity entity, const game::EnemyBrain&)
+	{
+		if (eaten == Entity::Null) eaten = entity;
+	});
+	REQUIRE(eaten != Entity::Null);
+
+	// Where the straight-line steering used to get stuck (column 7, row 10 is the corridor under the house).
+	auto& mover = registry.GetComponent<game::GridMover>(eaten);
+	mover.tile = {.column = 7, .row = 10};
+	mover.offset = 0.0f;
+	mover.direction = engine::grid::Direction::Left;
+	mover.buffered = engine::grid::Direction::None;
+	REQUIRE(game::IsWalkable(map.At(mover.tile)));
+	auto& brain = registry.GetComponent<game::EnemyBrain>(eaten);
+	brain.state = game::EnemyState::Returning;
+	brain.frightened = false;
+
+	bool home = false;
+	for (int i = 0; i < 40 * 60 && !home; ++i)
+	{
+		game.Update(1);
+		// A caught player resets every enemy, which would look like arriving: only count a walk that finished.
+		if (gametest::StageOf(game.maze) != gametest::Stage::Playing) break;
+		home = registry.GetComponent<game::EnemyBrain>(eaten).state != game::EnemyState::Returning;
+	}
+	CHECK(home);
 }

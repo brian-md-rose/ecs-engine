@@ -209,7 +209,9 @@ namespace game
 				case Goal::Wander:
 					break;
 				}
-				turn = SteerTowards(maze, mover.tile, mover.direction, target, mover.throughDoor);
+				// Going home is a walk through the maze, not a pull in a straight line: that got stuck below the house.
+				turn = goal == Goal::Home ? SteerAlongPath(maze, mover.tile, mover.direction, target, mover.throughDoor)
+				                          : SteerTowards(maze, mover.tile, mover.direction, target, mover.throughDoor);
 			}
 
 			// The way back is only ever offered at a dead end. Asking StepGridMover for it would
