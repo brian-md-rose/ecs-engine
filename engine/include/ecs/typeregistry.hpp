@@ -91,6 +91,9 @@ namespace engine::ecs
 		// cut down to `choices` when that is set (the names the game can use), and shows `choices` alone when the editor has no
 		// list for the kind. Loading accepts any text.
 		AssetKind assetKind = AssetKind::None;
+		// A big array (the tiles of a map) that an editor should not list one value at a time. The Inspector
+		// shows its length only; it is changed by the editor's own tools and read and written by scenes as usual.
+		bool bulk = false;
 	};
 
 	enum class FieldKind : std::uint8_t
@@ -265,6 +268,48 @@ namespace engine::ecs
 		                 std::string& error);
 		static bool Load(std::vector<Entity>& value, const core::JsonValue& in, const IEntityIds& ids,
 		                 std::string& error);
+	};
+
+	// A list of integers is written as a JSON array of numbers. Marked Custom; give the field the bulk hint
+	// when it can be long, so an editor shows its length instead of every value.
+	template <typename T>
+	    requires(std::integral<T> && !std::same_as<T, bool> && !std::same_as<T, char> && !std::same_as<T, wchar_t> &&
+	             !std::same_as<T, char8_t> && !std::same_as<T, char16_t> && !std::same_as<T, char32_t>)
+	struct FieldCodec<std::vector<T>>
+	{
+		static constexpr FieldKind kind = FieldKind::Custom;
+		static bool Save(const std::vector<T>& value, const IEntityIds& ids, core::JsonValue& out, std::string& error)
+		{
+			core::JsonArray items;
+			items.reserve(value.size());
+			for (const T& item : value)
+			{
+				core::JsonValue saved;
+				if (!FieldCodec<T>::Save(item, ids, saved, error)) return false;
+				items.push_back(std::move(saved));
+			}
+			out = core::JsonValue(std::move(items));
+			return true;
+		}
+		static bool Load(std::vector<T>& value, const core::JsonValue& in, const IEntityIds& ids, std::string& error)
+		{
+			const core::JsonArray* items = in.AsArray();
+			if (items == nullptr)
+			{
+				error = detail::Expected("an array", in);
+				return false;
+			}
+			std::vector<T> loaded;
+			loaded.reserve(items->size());
+			for (const core::JsonValue& item : *items)
+			{
+				T number{};
+				if (!FieldCodec<T>::Load(number, item, ids, error)) return false;
+				loaded.push_back(number);
+			}
+			value = std::move(loaded);
+			return true;
+		}
 	};
 
 	// A field as the registry stores it: what an inspector needs to draw it, and the two functions

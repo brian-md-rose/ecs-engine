@@ -12,6 +12,7 @@
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
+#include "tilemap/tilemap.hpp"
 #include "ui/ninepatch.hpp"
 #include "ui/ui.hpp"
 
@@ -196,6 +197,21 @@ namespace engine::ecs
 		    .Field("flipX", &Sprite::flipX)
 		    .Field("width", &Sprite::width)
 		    .Field("height", &Sprite::height);
+		types.Register<tilemap::Tileset>("Tileset")
+		    .Field("source", &tilemap::Tileset::source, {.tooltip = "the part of the atlas holding the tiles in equal cells"})
+		    .Field("tileWidth", &tilemap::Tileset::tileWidth, {.tooltip = "pixels; the size of one map cell"})
+		    .Field("tileHeight", &tilemap::Tileset::tileHeight)
+		    .Field("flags", &tilemap::Tileset::flags,
+		           {.tooltip = "per tile: bit 0 solid, 1 water, 2-5 one-way, 8 and up are the game's own", .bulk = true});
+		types.Register<tilemap::TileLayer>("TileLayer")
+		    .Field("tileset", &tilemap::TileLayer::tileset)
+		    .Field("width", &tilemap::TileLayer::width, {.tooltip = "cells across"})
+		    .Field("height", &tilemap::TileLayer::height, {.tooltip = "cells down"})
+		    .Field("tiles", &tilemap::TileLayer::tiles, {.tooltip = "tile numbers, row by row; 0 is empty", .bulk = true})
+		    .Field("layer", &tilemap::TileLayer::layer)
+		    .Field("tint", &tilemap::TileLayer::tint)
+		    .Field("properties", &tilemap::TileLayer::properties,
+		           {.tooltip = "whether its tiles' flags (solid, water...) count for movement"});
 		types.Register<ClipRect>("ClipRect").Field("rect", &ClipRect::rect);
 		types.RegisterTag<ScreenSpace>("ScreenSpace");
 		types.Register<Text>("Text")

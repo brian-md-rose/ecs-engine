@@ -605,6 +605,11 @@ namespace engine::editor
 			for (const FieldInfo& field : type.Fields())
 			{
 				if (!wholeType && !ContainsNoCase(field.name, state.fieldFilter)) continue;
+				if (field.hints.bulk)
+				{
+					ImGui::TextDisabled("%s: (a long list, edited with the editor's tools)", field.name.c_str());
+					continue;
+				}
 				JsonValue value;
 				std::string error;
 				if (!field.save(component, ids, value, error))
