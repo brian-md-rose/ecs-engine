@@ -123,5 +123,10 @@ namespace engine::graphics
 		int scale = 1;             // whole numbers only, so the pixels stay square and sharp
 		int wrapWidth = 0;         // pixels; 0 for one line per '\n', else broken at spaces to fit (WrapText)
 		Align align = Align::Left; // each line against the entity's x: it starts, is centred, or ends there
+		// Read value as markup (graphics/textmarkup.hpp): {c:RRGGBB}...{/c} colours text, and tags that only
+		// matter to dialogue ({p:..}, {pg}) are removed. color is the colour where no tag sets one.
+		bool markup = false;
+		// With markup: how many bytes of the plain text show, -1 for all. A typewriter reveal counts this up.
+		int visibleBytes = -1;
 	};
 } // namespace engine::graphics

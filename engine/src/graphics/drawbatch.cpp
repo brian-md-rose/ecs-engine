@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <utility>
 
@@ -13,6 +14,7 @@
 #include "graphics/clip.hpp"
 #include "graphics/interpolation.hpp"
 #include "graphics/screenspace.hpp"
+#include "graphics/textmarkup.hpp"
 #include "graphics/sprite.hpp"
 #include "tilemap/tilemap.hpp"
 
@@ -300,16 +302,33 @@ namespace engine::graphics
 				// Zoom magnifies the text as a whole: its glyphs, spacing and wrap width.
 				const int scale = std::max(text.scale, 1) * placement.zoom;
 				glyphs.clear();
-				LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom, text.align,
-				           glyphs);
-				for (const GlyphQuad& glyph : glyphs)
+				coloredGlyphs.clear();
+				if (text.markup)
 				{
+					const MarkupText markup = ParseMarkup(text.value);
+					const std::size_t visibleBytes =
+					    text.visibleBytes < 0 ? std::numeric_limits<std::size_t>::max()
+					                          : static_cast<std::size_t>(text.visibleBytes);
+					LayoutMarkupText(font, markup, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
+					                 text.align, text.color, visibleBytes, coloredGlyphs);
+					for (const ColoredGlyphQuad& colored : coloredGlyphs)
+						glyphs.push_back(colored.quad);
+				}
+				else
+				{
+					LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
+					           text.align, glyphs);
+				}
+				for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+				{
+					const GlyphQuad& glyph = glyphs[glyphIndex];
+					const Color glyphColor = text.markup ? coloredGlyphs[glyphIndex].color : text.color;
 					const auto width = static_cast<float>(glyph.source.width * scale);
 					const auto height = static_cast<float>(glyph.source.height * scale);
 					if (!visible(placement, glyph.screen, width, height)) continue;
 					entries.push_back({.screen = glyph.screen,
 					                   .layer = text.layer,
-					                   .color = text.color,
+					                   .color = glyphColor,
 					                   .clipped = placement.clipped,
 					                   .clip = placement.clip,
 					                   .textured = true,

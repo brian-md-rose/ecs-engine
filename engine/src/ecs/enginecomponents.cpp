@@ -240,7 +240,9 @@ namespace engine::ecs
 		    .Field("scale", &Text::scale)
 		    .Field("wrapWidth", &Text::wrapWidth)
 		    .EnumField("align", &Text::align,
-		               {{"Left", Align::Left}, {"Centre", Align::Centre}, {"Right", Align::Right}});
+		               {{"Left", Align::Left}, {"Centre", Align::Centre}, {"Right", Align::Right}})
+		    .Field("markup", &Text::markup)
+		    .Field("visibleBytes", &Text::visibleBytes);
 		types.Register<ui::NinePatch>("NinePatch")
 		    .Field("source", &ui::NinePatch::source)
 		    .Field("left", &ui::NinePatch::left)
