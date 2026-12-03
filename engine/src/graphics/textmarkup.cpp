@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <cstdint>
 #include <limits>
 #include <optional>
@@ -194,7 +195,7 @@ namespace engine::graphics
 			while (pauseIndex < markup.pauses.size() && markup.pauses[pauseIndex].offset == at)
 			{
 				// Written with two decimals; pauses are typed by a person, so this keeps the usual ones exact.
-				const auto hundredths = static_cast<int>(markup.pauses[pauseIndex].seconds * 100.0f + 0.5f);
+				const auto hundredths = static_cast<int>(std::lround(markup.pauses[pauseIndex].seconds * 100.0f));
 				out += "{p:" + std::to_string(hundredths / 100) + "." + (hundredths % 100 < 10 ? "0" : "") +
 				       std::to_string(hundredths % 100) + "}";
 				++pauseIndex;
