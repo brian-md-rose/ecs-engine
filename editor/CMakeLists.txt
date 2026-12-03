@@ -2,7 +2,7 @@
 # ENGINE_BUILD_EDITOR is ON (it is OFF by default), so a game that doesn't want it never compiles it.
 
 if(NOT EXISTS ${PROJECT_SOURCE_DIR}/thirdparty/imgui/imgui.h)
-    message(FATAL_ERROR "thirdparty/imgui is empty. Run: git submodule update --init thirdparty/imgui")
+    message(FATAL_ERROR "thirdparty/imgui is empty. In this repository run: git submodule update --init thirdparty/imgui. From another project, add thirdparty/imgui to GIT_SUBMODULES in FetchContent_Declare (docs/new-game.md).")
 endif()
 
 # Dear ImGui and its SDL3 and SDL_Renderer backends, someone else's code, so no engine warning flags.
