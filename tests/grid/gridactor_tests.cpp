@@ -292,3 +292,23 @@ TEST_CASE("A grid actor's settings survive a scene round trip", "[grid][actor][s
 	CHECK_FALSE(actor.solid);
 	CHECK(actor.blockedBy == (kSolid | kWater));
 }
+
+TEST_CASE("A negative frame time moves nothing backwards", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(0, 0);
+	Request(map.Actor(actor), Direction::Right);
+	UpdateGridActors(map.registry, -1.0f);
+	CHECK(map.Actor(actor).progress >= 0.0f);
+	CHECK(map.Actor(actor).column == 0);
+}
+
+TEST_CASE("A huge frame carries at most a bounded number of steps", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(0, 0);
+	Request(map.Actor(actor), Direction::Right);
+	UpdateGridActors(map.registry, 10.0f); // 40 cells' worth: the map is 5 wide, so it stops at the wall
+	CHECK(map.Actor(actor).column == 4);
+	CHECK(map.Actor(actor).bumped);
+}

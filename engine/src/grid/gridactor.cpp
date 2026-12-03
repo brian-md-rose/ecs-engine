@@ -113,7 +113,7 @@ namespace engine::grid
 			actor.bumped = false;
 			actor.arrived = false;
 
-			float remaining = seconds;
+			float remaining = std::max(seconds, 0.0f);
 			for (int steps = 0; steps < kMaxStepsPerUpdate; ++steps)
 			{
 				if (actor.stepping == Direction::None)
