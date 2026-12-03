@@ -9,6 +9,7 @@
 #include "graphics/font.hpp"
 #include "graphics/image.hpp"
 #include "graphics/shape.hpp"
+#include "graphics/textmarkup.hpp"
 #include "graphics/transform.hpp"
 
 namespace engine::ecs
@@ -90,6 +91,7 @@ namespace engine::graphics
 
 		std::vector<Entry> entries;
 		std::vector<GlyphQuad> glyphs; // reused by text layout
+		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
 		std::vector<Vertex> vertices;
 		std::vector<int> indices; // int because SDL_RenderGeometry takes int indices
 		std::vector<Run> runs;

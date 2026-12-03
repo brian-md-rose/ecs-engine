@@ -755,3 +755,31 @@ TEST_CASE("A rotated shape is kept while any of it is in view", "[graphics][batc
 	batch.Build(registry, kCamera);
 	CHECK(batch.ItemCount() == 0);
 }
+
+TEST_CASE("Markup text draws its colours and only the visible bytes", "[graphics][batch][markup]")
+{
+	BitmapFont font;
+	font.SetGlyph('H', {.x = 30, .y = 0, .width = 5, .height = 7});
+	font.SetGlyph('I', {.x = 36, .y = 0, .width = 5, .height = 7});
+
+	Registry registry;
+	const Entity entity = registry.Create();
+	registry.Add<Transform>(entity, Position{0.0f, 0.0f});
+	registry.Add<Text>(entity, Text{.value = "H{c:0A141E}I{/c}{p:1}H", .color = {1, 2, 3}, .markup = true});
+
+	DrawBatch batch;
+	batch.Build(registry, AtlasSettings(&font));
+	REQUIRE(batch.ItemCount() == 3); // the tags are not drawn
+	const auto vertices = batch.Vertices();
+	CHECK(vertices[0].color.b == 3);
+	CHECK(vertices[4].color.r == 10);
+	CHECK(vertices[4].color.b == 30);
+	CHECK(vertices[8].color.b == 3);
+
+	registry.GetComponent<Text>(entity).visibleBytes = 2;
+	batch.Build(registry, AtlasSettings(&font));
+	CHECK(batch.ItemCount() == 2);
+	registry.GetComponent<Text>(entity).visibleBytes = 0;
+	batch.Build(registry, AtlasSettings(&font));
+	CHECK(batch.ItemCount() == 0);
+}
