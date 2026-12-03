@@ -35,6 +35,7 @@ namespace
 		Entity treeTops;
 		Entity player;
 		graphics::Camera camera{.logicalWidth = 640, .logicalHeight = 360};
+		graphics::CameraFollowState follow;
 
 		World()
 		{
@@ -84,8 +85,8 @@ namespace
 				grid::Request(Actor(), direction);
 				grid::UpdateGridActors(registry, kStep);
 				const auto grid = tilemap::FindMapGrid(registry);
-				graphics::FollowCamera(camera, grid::ActorCentre(*grid, Actor()), tilemap::MapBounds(registry), {},
-				                       kStep);
+				graphics::FollowCamera(camera, follow, grid::ActorCentre(*grid, Actor()), tilemap::MapBounds(registry),
+				                       {}, kStep);
 			}
 		}
 	};

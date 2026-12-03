@@ -340,6 +340,7 @@ TEST_CASE("A negative stored tile number draws nothing", "[tilemap][batch]")
 	DrawBatch batch;
 	batch.Build(registry, Settings(640, 360));
 	CHECK(batch.ItemCount() == 1);
+}
 
 namespace
 {

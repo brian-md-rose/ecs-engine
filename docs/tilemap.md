@@ -121,7 +121,8 @@ FollowCamera(camera, followState, target, tilemap::MapBounds(world.registry), {.
 - `roundToPixels` (on by default) keeps the view on whole pixels, so tiles and sprites do not shimmer. The exact
   position is kept in a `CameraFollowState` you hold beside the camera, so rounding does not stall a slow glide.
 - `offset` shifts the target, to look ahead of a character.
-- `CameraPositionFor` gives the position without moving anything, for a cut or a screen transition.
+- To cut to a new place (a warp, a screen transition) set `camera.position` and reset the state (`followState = {}`), or the
+  view glides from where the state last was. `CameraPositionFor` gives the position without moving anything, for a cut or a screen transition.
 
 ## Animation by facing, and drawing order
 
