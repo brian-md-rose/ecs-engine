@@ -35,6 +35,7 @@
 #include "graphics/animationsystem.hpp"
 #include "graphics/camera.hpp"
 #include "graphics/renderer2d.hpp"
+#include "graphics/screenfade.hpp"
 #include "graphics/sprite.hpp"
 #include "graphics/transform.hpp"
 #include "gridmovement.hpp"
@@ -44,6 +45,7 @@
 #include "options.hpp"
 #include "save.hpp"
 #include "scenes.hpp"
+#include "screenchange.hpp"
 #include "scoring.hpp"
 #include "screens.hpp"
 #include "sounds.hpp"
@@ -149,6 +151,8 @@ namespace game
 
 		world.resources.Emplace<Controls>();
 		world.resources.Emplace<GameState>();
+		world.resources.Emplace<ScreenChange>();
+		world.resources.Emplace<engine::graphics::ScreenFade>();
 		world.resources.Emplace<GameFlow>();
 		world.resources.Emplace<GameWorld>(); // the maze, player, enemies and HUD wait for START
 		world.resources.Emplace<Settings>();
@@ -218,6 +222,8 @@ namespace game
 		scheduler.Add(Phase::LateUpdate, "NinePatch", engine::ui::NinePatchSystem);
 		scheduler.Add(Phase::LateUpdate, "Music", MusicSystem);
 		scheduler.Add(Phase::LateUpdate, "Audio", AudioSystem);
+		// After everything that can ask for a screen, so that the request is held back for the fade.
+		scheduler.Add(Phase::LateUpdate, "ScreenChange", ScreenChangeSystem);
 		// F3 toggles the debug panel; it goes before RenderSystem, so its text is current.
 		engine::debug::AddDebugPanel(world, scheduler);
 		scheduler.Add(Phase::Render, "Render", RenderSystem);

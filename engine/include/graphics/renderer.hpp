@@ -53,6 +53,10 @@ namespace engine::graphics
 
 		void Clear(std::uint8_t r, std::uint8_t g, std::uint8_t b);
 
+		// Covers the whole target with a colour, blended by alpha (0 = nothing, 255 = solid), over what is drawn so far.
+		// For screen fades; draw it after everything else. Ignores the clip rectangle.
+		void FillScreen(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a);
+
 		// Uploads image as a texture with alpha blending. It is sampled nearest-neighbour, so
 		// its pixels stay sharp when the logical resolution is scaled up to the window. Returns
 		// kNoTexture if it couldn't be created (the reason is logged). The texture lives until

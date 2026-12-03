@@ -7,6 +7,7 @@
 #include "graphics/screenshot.hpp"
 #include "mazegame.hpp"
 #include "save.hpp"
+#include "screenchange.hpp"
 
 using engine::application::Application;
 
@@ -24,5 +25,6 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 	app.SetScreenshotArgs(engine::graphics::ParseScreenshotArgs(argc, argv));
 	game::MazeGame game;
 	if (!game.IsValid()) return 1; // the maze couldn't be loaded; the error is in the log
+	game.world.resources.Get<game::ScreenChange>().enabled = true; // fade between screens
 	return app.Run(game);
 }

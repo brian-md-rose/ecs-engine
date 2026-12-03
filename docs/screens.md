@@ -121,3 +121,6 @@ sound 1
 ```
 
 Other lines are left alone when the game saves.
+
+## Fading between screens
+Every change of `Screen` fades: a request through `NextState<Screen>` is held back while the picture fades to black (`kScreenFadeOutSeconds`), the screen changes while it is black, and the picture fades back in (`kScreenFadeInSeconds`). `ScreenChangeSystem` (last in LateUpdate) does the holding; `RenderSystem` draws the black over everything with `Renderer::FillScreen`. Requests made during the fade-out are dropped. It is off until `ScreenChange::enabled` is set (`main.cpp` does), so tests and the editor's Play world change screens at once.
