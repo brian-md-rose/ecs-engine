@@ -78,7 +78,7 @@ scheduler.Add(Phase::Update, "GridActors", engine::grid::GridActorSystem);
 void WalkInput(World& world, const FrameContext& context)
 {
 	// ... pick a Direction from the keys or gamepad, then:
-	Request(player, direction, running);   // each update the key is held; Direction::None to stand
+	Request(world.registry.GetComponent<GridActor>(player), direction, running);   // each update the key is held; Direction::None to stand
 }
 ```
 
@@ -93,7 +93,11 @@ void WalkInput(World& world, const FrameContext& context)
   the map, a cell with one-way flags entered the wrong way (`kOneWayDown` is a ledge that is only entered moving
   down), and another `solid` actor on or stepping into the cell (`ActorAt`, `CanStep`).
 - `CellInFront` is the cell the actor faces: look it up for a sign or someone to talk to.
-- The map comes from the first `TileLayer` with `properties` on (`tilemap::FindMapGrid`). One map is active at a
-  time, and a world with no map moves nothing.
+- The map comes from the first `TileLayer` with `properties` on, a `Transform` and a valid tileset
+  (`tilemap::FindMapGrid`), and `CellFlags` reads every layer with `properties` on, so give a map's layers the same
+  origin and size. One map is active at a time, and a world with no map moves nothing.
+- Cost: starting a step looks at every other actor, so the work grows with the square of the number of actors that
+  start steps in one update. That is fine for the dozens of characters a town holds; a crowd of hundreds would want
+  an occupancy grid.
 
 Tangle Run's continuous, Pac-Man style movement in `game/` is separate and unchanged.
