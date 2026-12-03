@@ -24,24 +24,28 @@ namespace engine::graphics
 		        AxisPosition(centre.y, view.y, bounds->topLeft.y, bounds->size.y)};
 	}
 
-	void FollowCamera(Camera& camera, Position target, const std::optional<CameraBounds>& bounds,
-	                  const CameraFollowOptions& options, float seconds) noexcept
+	void FollowCamera(Camera& camera, CameraFollowState& state, Position target,
+	                  const std::optional<CameraBounds>& bounds, const CameraFollowOptions& options,
+	                  float seconds) noexcept
 	{
+		if (!state.started)
+		{
+			state.exact = camera.position;
+			state.started = true;
+		}
 		const Position goal =
 		    CameraPositionFor(camera, {target.x + options.offset.x, target.y + options.offset.y}, bounds);
-		if (options.smoothing <= 0.0f || seconds <= 0.0f)
+		if (options.smoothing <= 0.0f)
 		{
-			camera.position = options.smoothing <= 0.0f ? goal : camera.position;
+			state.exact = goal;
 		}
-		else
+		else if (seconds > 0.0f)
 		{
 			const float blend = 1.0f - std::exp(-seconds / options.smoothing);
-			camera.position = {camera.position.x + (goal.x - camera.position.x) * blend,
-			                   camera.position.y + (goal.y - camera.position.y) * blend};
+			state.exact = {state.exact.x + (goal.x - state.exact.x) * blend,
+			               state.exact.y + (goal.y - state.exact.y) * blend};
 		}
-		if (options.roundToPixels)
-		{
-			camera.position = {std::round(camera.position.x), std::round(camera.position.y)};
-		}
+		camera.position =
+		    options.roundToPixels ? Position{std::round(state.exact.x), std::round(state.exact.y)} : state.exact;
 	}
 } // namespace engine::graphics

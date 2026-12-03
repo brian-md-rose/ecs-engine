@@ -27,6 +27,14 @@ namespace engine::graphics
 		bool roundToPixels = true;
 	};
 
+	// What FollowCamera remembers between frames: the view's exact position, before rounding. Keep one beside the
+	// Camera; rounding is applied only to what Camera::position shows, so a slow glide is not stalled by it.
+	struct CameraFollowState
+	{
+		Position exact{};
+		bool started = false; // false until the first call, which starts from the camera's own position
+	};
+
 	// The camera's top-left (Camera::position) that puts `centre` in the middle of the view, kept inside bounds.
 	// On an axis where the bounds are smaller than the view, the bounds are centred in it instead (a small
 	// room sits in the middle of the screen with the rest empty). Without bounds there is no limit.
@@ -36,6 +44,7 @@ namespace engine::graphics
 	// Moves camera.position toward the view that centres `target` (plus options.offset) inside bounds, for a
 	// frame of `seconds`. Does not change the zoom or size. With smoothing 0 the result does not depend on where
 	// the camera was, so it can be called every frame from the target's drawn position.
-	void FollowCamera(Camera& camera, Position target, const std::optional<CameraBounds>& bounds,
-	                  const CameraFollowOptions& options, float seconds) noexcept;
+	void FollowCamera(Camera& camera, CameraFollowState& state, Position target,
+	                  const std::optional<CameraBounds>& bounds, const CameraFollowOptions& options,
+	                  float seconds) noexcept;
 } // namespace engine::graphics

@@ -61,8 +61,9 @@ TEST_CASE("A map smaller than the view is centred on that axis", "[graphics][cam
 TEST_CASE("Following without smoothing puts the view on the target at once", "[graphics][camera]")
 {
 	Camera camera = kView;
+	CameraFollowState state;
 	camera.position = {5000.0f, 5000.0f};
-	FollowCamera(camera, {1000.0f, 500.0f}, kMap, {}, 0.016f);
+	FollowCamera(camera, state, {1000.0f, 500.0f}, kMap, {}, 0.016f);
 	CHECK(camera.position.x == 680.0f);
 	CHECK(camera.position.y == 320.0f);
 }
@@ -70,9 +71,10 @@ TEST_CASE("Following without smoothing puts the view on the target at once", "[g
 TEST_CASE("The offset moves the target, and the view still stays in bounds", "[graphics][camera]")
 {
 	Camera camera = kView;
-	FollowCamera(camera, {1000.0f, 500.0f}, kMap, {.offset = {100.0f, 0.0f}}, 0.016f);
+	CameraFollowState state;
+	FollowCamera(camera, state, {1000.0f, 500.0f}, kMap, {.offset = {100.0f, 0.0f}}, 0.016f);
 	CHECK(camera.position.x == 780.0f);
-	FollowCamera(camera, {1900.0f, 500.0f}, kMap, {.offset = {100.0f, 0.0f}}, 0.016f);
+	FollowCamera(camera, state, {1900.0f, 500.0f}, kMap, {.offset = {100.0f, 0.0f}}, 0.016f);
 	CHECK(camera.position.x == 1360.0f);
 }
 
@@ -80,10 +82,12 @@ TEST_CASE("Smoothing closes the gap the same way at any frame rate", "[graphics]
 {
 	Camera one = kView;
 	Camera many = kView;
+	CameraFollowState stateOne;
+	CameraFollowState stateMany;
 	const CameraFollowOptions options{.smoothing = 0.2f, .roundToPixels = false};
-	FollowCamera(one, {1000.0f, 500.0f}, kMap, options, 0.2f);
+	FollowCamera(one, stateOne, {1000.0f, 500.0f}, kMap, options, 0.2f);
 	for (int i = 0; i < 20; ++i)
-		FollowCamera(many, {1000.0f, 500.0f}, kMap, options, 0.01f);
+		FollowCamera(many, stateMany, {1000.0f, 500.0f}, kMap, options, 0.01f);
 	CHECK(one.position.x == Approx(680.0f * (1.0f - 0.36787944f)).margin(0.01));
 	CHECK(many.position.x == Approx(one.position.x).margin(0.01));
 }
@@ -91,11 +95,13 @@ TEST_CASE("Smoothing closes the gap the same way at any frame rate", "[graphics]
 TEST_CASE("Rounding keeps the view on whole pixels", "[graphics][camera]")
 {
 	Camera camera = kView;
-	FollowCamera(camera, {1000.4f, 500.6f}, kMap, {}, 0.016f);
+	CameraFollowState state;
+	FollowCamera(camera, state, {1000.4f, 500.6f}, kMap, {}, 0.016f);
 	CHECK(camera.position.x == 680.0f);
 	CHECK(camera.position.y == 321.0f);
 	camera = kView;
-	FollowCamera(camera, {1000.4f, 500.6f}, kMap, {.roundToPixels = false}, 0.016f);
+	state = {};
+	FollowCamera(camera, state, {1000.4f, 500.6f}, kMap, {.roundToPixels = false}, 0.016f);
 	CHECK(camera.position.x == Approx(680.4f));
 }
 
@@ -125,4 +131,27 @@ TEST_CASE("A map's bounds and an actor's centre feed the camera", "[graphics][ca
 	const Position centre = engine::grid::ActorCentre(*grid, actor);
 	CHECK(centre.x == 60.0f); // 10 + 2 * 20 + 10
 	CHECK(centre.y == 50.0f); // 20 + 1 * 20 + 10
+}
+
+TEST_CASE("Smoothing with pixel rounding still reaches the goal instead of stalling short", "[graphics][camera]")
+{
+	Camera camera = kView;
+	CameraFollowState state;
+	const CameraFollowOptions options{.smoothing = 0.2f}; // rounds by default
+	for (int i = 0; i < 600; ++i)
+		FollowCamera(camera, state, {1000.0f, 500.0f}, kMap, options, 1.0f / 60.0f);
+	CHECK(camera.position.x == 680.0f);
+	CHECK(camera.position.y == 320.0f);
+	// Part-way through, the view moves every few frames, not in one jump at the end.
+	Camera early = kView;
+	CameraFollowState earlyState;
+	float last = early.position.x;
+	int moves = 0;
+	for (int i = 0; i < 60; ++i)
+	{
+		FollowCamera(early, earlyState, {1000.0f, 500.0f}, kMap, options, 1.0f / 60.0f);
+		if (early.position.x != last) ++moves;
+		last = early.position.x;
+	}
+	CHECK(moves > 20);
 }

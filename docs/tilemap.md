@@ -110,7 +110,7 @@ Tangle Run's continuous, Pac-Man style movement in `game/` is separate and uncha
 // In a Render-phase system, each frame, with the player's drawn (interpolated) position:
 const auto grid = tilemap::FindMapGrid(world.registry);
 const Position target = engine::grid::ActorCentre(*grid, actor);     // or any world point
-FollowCamera(camera, target, tilemap::MapBounds(world.registry), {.smoothing = 0.0f}, dt);
+FollowCamera(camera, followState, target, tilemap::MapBounds(world.registry), {.smoothing = 0.0f}, dt);
 ```
 
 - `MapBounds` is the map's world rectangle. The view stops at its edges, and on an axis where the map is smaller than
@@ -118,6 +118,7 @@ FollowCamera(camera, target, tilemap::MapBounds(world.registry), {.smoothing = 0
 - `smoothing` 0 puts the view on the target at once, so the result does not depend on the earlier frame and can be
   recomputed every frame from the drawn position (no jitter against an interpolated character). Above 0 it is a
   time constant in seconds: the view closes 63% of the gap in that time at any frame rate.
-- `roundToPixels` (on by default) keeps the view on whole pixels, so tiles and sprites do not shimmer.
+- `roundToPixels` (on by default) keeps the view on whole pixels, so tiles and sprites do not shimmer. The exact
+  position is kept in a `CameraFollowState` you hold beside the camera, so rounding does not stall a slow glide.
 - `offset` shifts the target, to look ahead of a character.
 - `CameraPositionFor` gives the position without moving anything, for a cut or a screen transition.
