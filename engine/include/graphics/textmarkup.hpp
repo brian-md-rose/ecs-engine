@@ -30,6 +30,7 @@ namespace engine::graphics
 	{
 		std::size_t offset = 0; // the pause comes before the character at this offset
 		float seconds = 0;
+		std::size_t pageBreaksBefore = 0; // how many {pg} came before it, so a pause just before a {pg} is told from one after
 	};
 
 	struct MarkupText

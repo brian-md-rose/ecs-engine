@@ -36,6 +36,7 @@ namespace engine::ui
 	{
 		std::size_t begin = 0;
 		std::size_t end = 0;
+		std::size_t stretch = 0; // how many {pg} came before this page's text
 	};
 
 	// Splits markup.text into pages of at most maxLines wrapped lines (WrapText), also breaking at each {pg}.
@@ -68,7 +69,10 @@ namespace engine::ui
 		void Skip() noexcept;
 
 		[[nodiscard]] std::size_t VisibleBytes() const noexcept { return shown; }
-		[[nodiscard]] bool Finished() const noexcept { return shown >= text.size(); }
+		[[nodiscard]] bool Finished() const noexcept
+		{
+			return shown >= text.size() && nextPause >= pauses.size() && !paused;
+		}
 	};
 
 	class Dialogue

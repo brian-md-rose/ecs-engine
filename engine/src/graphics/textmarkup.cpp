@@ -121,7 +121,9 @@ namespace engine::graphics
 			{
 				if (const std::optional<float> seconds = ParseSeconds(tag.substr(2)))
 				{
-					markup.pauses.push_back({.offset = markup.text.size(), .seconds = *seconds});
+					markup.pauses.push_back({.offset = markup.text.size(),
+				                         .seconds = *seconds,
+				                         .pageBreaksBefore = markup.pageBreaks.size()});
 					understood = true;
 				}
 			}

@@ -215,3 +215,51 @@ TEST_CASE("An empty menu does nothing", "[ui][menu]")
 	CHECK_FALSE(menu.Move(PadDirection::Down));
 	CHECK_FALSE(menu.Confirm());
 }
+
+TEST_CASE("A pause before a page break plays at the end of its page", "[ui][dialogue]")
+{
+	Dialogue dialogue;
+	dialogue.Start(Font(), "ab{p:1}{pg}cd", {.boxWidth = 0, .charsPerSecond = 10.0f});
+	dialogue.Update(0.25f);
+	CHECK(dialogue.VisibleBytes() == 2);
+	CHECK_FALSE(dialogue.PageRevealed()); // still holding
+	dialogue.Update(0.9f);
+	CHECK_FALSE(dialogue.PageRevealed());
+	dialogue.Update(0.2f);
+	CHECK(dialogue.PageRevealed());
+	CHECK_FALSE(dialogue.Confirm());
+	CHECK(dialogue.PageText() == "cd");
+}
+
+TEST_CASE("Confirm skips a pause at the end of a page", "[ui][dialogue]")
+{
+	Dialogue dialogue;
+	dialogue.Start(Font(), "ab{p:5}{pg}cd", {.boxWidth = 0, .charsPerSecond = 10.0f});
+	dialogue.Update(0.25f);
+	CHECK_FALSE(dialogue.PageRevealed());
+	CHECK_FALSE(dialogue.Confirm());
+	CHECK(dialogue.PageRevealed());
+}
+
+TEST_CASE("A pause before the first text, a final pause and doubled page breaks all behave", "[ui][dialogue]")
+{
+	Dialogue first;
+	first.Start(Font(), "{p:1}ab", {.boxWidth = 0, .charsPerSecond = 10.0f});
+	first.Update(0.9f);
+	CHECK(first.VisibleBytes() == 0);
+	first.Update(0.3f);
+	CHECK(first.VisibleBytes() == 1);
+
+	Dialogue last;
+	last.Start(Font(), "ab{p:1}", {.boxWidth = 0, .charsPerSecond = 10.0f});
+	last.Update(0.5f);
+	CHECK_FALSE(last.PageRevealed());
+	last.Update(0.8f);
+	CHECK(last.PageRevealed());
+
+	Dialogue doubled;
+	doubled.Start(Font(), "a{pg}{pg}b", {.boxWidth = 0, .charsPerSecond = 0});
+	CHECK(doubled.PageCount() == 2);
+	CHECK_FALSE(doubled.Confirm());
+	CHECK(doubled.PageText() == "b");
+}

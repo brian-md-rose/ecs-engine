@@ -1,6 +1,7 @@
 #include "ui/dialogue.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <utility>
 
 namespace engine::ui
@@ -15,6 +16,7 @@ namespace engine::ui
 		std::vector<std::size_t> cuts = markup.pageBreaks;
 		cuts.push_back(markup.text.size());
 		std::size_t stretchBegin = 0;
+		std::size_t stretchIndex = 0;
 		for (const std::size_t cut : cuts)
 		{
 			const std::size_t stretchEnd = std::max(cut, stretchBegin);
@@ -25,9 +27,10 @@ namespace engine::ui
 				const std::size_t last = std::min(first + perPage, lines.size()) - 1;
 				const auto begin = static_cast<std::size_t>(lines[first].data() - markup.text.data());
 				const auto end = static_cast<std::size_t>(lines[last].data() - markup.text.data()) + lines[last].size();
-				pages.push_back({.begin = begin, .end = end});
+				pages.push_back({.begin = begin, .end = end, .stretch = stretchIndex});
 			}
 			stretchBegin = stretchEnd;
+			++stretchIndex;
 		}
 		if (pages.empty()) pages.push_back({});
 		return pages;
@@ -42,7 +45,7 @@ namespace engine::ui
 	void Typewriter::Update(float seconds)
 	{
 		float budget = std::max(seconds, 0.0f);
-		while (shown < text.size())
+		while (!Finished())
 		{
 			if (!paused && nextPause < pauses.size() && pauses[nextPause].offset <= shown)
 			{
@@ -62,6 +65,7 @@ namespace engine::ui
 				continue;
 			}
 
+			if (shown >= text.size()) return; // only a pause was left, and it has passed
 			const char next = text[shown];
 			const bool free = next == ' ' || next == '\n';
 			const float cost = free ? 0.0f : 1.0f / charsPerSecond;
@@ -81,6 +85,7 @@ namespace engine::ui
 	void Typewriter::Skip() noexcept
 	{
 		shown = text.size();
+		nextPause = pauses.size();
 		paused = false;
 	}
 
@@ -88,6 +93,25 @@ namespace engine::ui
 	{
 		const DialoguePage& current = pages[index];
 		page = graphics::SliceMarkup(markup, current.begin, current.end);
+		// Pauses are placed by hand. One inside the page's text goes where it was written. One in the
+		// whitespace after the page's text (before a {pg}, say, or where wrapping dropped a space) plays once the
+		// page is all shown, and one in the whitespace before the first page of a {pg} stretch plays first. A
+		// pause written before a {pg} belongs to the page before it, even though it has the same offset.
+		const bool firstOfStretch = index == 0 || pages[index - 1].stretch != current.stretch;
+		const bool lastOfStretch = index + 1 >= pages.size() || pages[index + 1].stretch != current.stretch;
+		const std::size_t until = lastOfStretch ? markup.text.size() : pages[index + 1].begin;
+		page.pauses.clear();
+		for (const graphics::TextPause& pause : markup.pauses)
+		{
+			if (pause.pageBreaksBefore != current.stretch) continue;
+			if (pause.offset >= current.begin && pause.offset < current.end)
+				page.pauses.push_back({.offset = pause.offset - current.begin, .seconds = pause.seconds});
+			else if (pause.offset >= current.end && (lastOfStretch || pause.offset < until))
+				page.pauses.push_back({.offset = page.text.size(), .seconds = pause.seconds});
+			else if (firstOfStretch && pause.offset < current.begin)
+				page.pauses.push_back({.offset = 0, .seconds = pause.seconds});
+		}
+		std::ranges::stable_sort(page.pauses, {}, &graphics::TextPause::offset);
 		typewriter = Typewriter(page.text, page.pauses, speed);
 	}
 
