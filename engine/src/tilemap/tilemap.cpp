@@ -127,6 +127,15 @@ namespace engine::tilemap
 		return grid;
 	}
 
+	std::optional<graphics::CameraBounds> MapBounds(ecs::Registry& registry)
+	{
+		const std::optional<MapGrid> grid = FindMapGrid(registry);
+		if (!grid) return std::nullopt;
+		return graphics::CameraBounds{.topLeft = grid->origin,
+		                              .size = {static_cast<float>(grid->columns * grid->tileWidth),
+		                                       static_cast<float>(grid->rows * grid->tileHeight)}};
+	}
+
 	const char* Problem(ecs::Registry& registry, const TileLayer& layer)
 	{
 		if (layer.width < 0 || layer.height < 0) return "the layer has a negative size";

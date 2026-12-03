@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ecs/entity.hpp"
+#include "graphics/camerafollow.hpp"
 #include "graphics/color.hpp"
 #include "graphics/image.hpp"
 #include "graphics/transform.hpp"
@@ -123,6 +124,9 @@ namespace engine::tilemap
 		}
 	};
 	[[nodiscard]] std::optional<MapGrid> FindMapGrid(ecs::Registry& registry);
+
+	// The world rectangle of the map FindMapGrid finds, for FollowCamera's bounds. Nothing without a map.
+	[[nodiscard]] std::optional<graphics::CameraBounds> MapBounds(ecs::Registry& registry);
 
 	// Whether the tileset and layer can be drawn: what is wrong, or an empty string.
 	[[nodiscard]] const char* Problem(ecs::Registry& registry, const TileLayer& layer);
