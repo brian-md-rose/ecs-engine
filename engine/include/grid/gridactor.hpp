@@ -116,4 +116,7 @@ namespace engine::grid
 	// Where a standing or stepping actor is, in world pixels (its cell's top-left, moved along the step), for a map
 	// laid out as grid.
 	[[nodiscard]] graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor) noexcept;
+
+	// The middle of the actor's cell (moved along its step): what a camera follows.
+	[[nodiscard]] graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor) noexcept;
 } // namespace engine::grid

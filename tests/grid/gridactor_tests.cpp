@@ -292,3 +292,35 @@ TEST_CASE("A grid actor's settings survive a scene round trip", "[grid][actor][s
 	CHECK_FALSE(actor.solid);
 	CHECK(actor.blockedBy == (kSolid | kWater));
 }
+
+TEST_CASE("A negative frame time moves nothing backwards", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(0, 0);
+	Request(map.Actor(actor), Direction::Right);
+	UpdateGridActors(map.registry, -1.0f);
+	CHECK(map.Actor(actor).progress >= 0.0f);
+	CHECK(map.Actor(actor).column == 0);
+}
+
+TEST_CASE("A huge frame stops at the wall, and a huge frame on a long map is capped", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(0, 0);
+	Request(map.Actor(actor), Direction::Right);
+	UpdateGridActors(map.registry, 10.0f);
+	CHECK(map.Actor(actor).column == 4);
+	CHECK(map.Actor(actor).bumped);
+
+	// A map of 40 columns: 10 s at 4 cells per second would be 40 cells, but one update finishes at most 8 steps.
+	auto& layer = map.registry.GetComponent<TileLayer>(map.layer);
+	ResizeLayer(layer, 40, 4);
+	for (int column = 0; column < 40; ++column)
+		SetTile(layer, {column, 0}, 1);
+	const Entity runner = map.AddActor(0, 0);
+	map.registry.GetComponent<GridActor>(actor).solid = false;
+	Request(map.Actor(runner), Direction::Right);
+	UpdateGridActors(map.registry, 10.0f);
+	CHECK(map.Actor(runner).column <= 8);
+	CHECK(map.Actor(runner).column >= 1);
+}

@@ -84,6 +84,13 @@ namespace engine::grid
 		return position;
 	}
 
+	graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor) noexcept
+	{
+		const graphics::Position corner = ActorPosition(grid, actor);
+		return {corner.x + static_cast<float>(grid.tileWidth) / 2.0f,
+		        corner.y + static_cast<float>(grid.tileHeight) / 2.0f};
+	}
+
 	void UpdateGridActors(ecs::Registry& registry, float seconds)
 	{
 		// Collected first so a step started by one actor is seen by the ones after it, and nothing is held
@@ -106,7 +113,7 @@ namespace engine::grid
 			actor.bumped = false;
 			actor.arrived = false;
 
-			float remaining = seconds;
+			float remaining = std::max(seconds, 0.0f);
 			for (int steps = 0; steps < kMaxStepsPerUpdate; ++steps)
 			{
 				if (actor.stepping == Direction::None)
