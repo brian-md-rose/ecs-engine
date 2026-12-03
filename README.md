@@ -79,6 +79,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   A `ScreenSpace` tag makes an entity (and its children) ignore the camera, and a `ClipRect` confines one to a
   rectangle. Text wraps and aligns, and a character with no glyph draws as a placeholder. Sprites and the font are
   PNG files named by a small manifest, with the original text format as a fallback ([pixel sheets](docs/pixel-sheets.md)).
+- **Tile maps**: `Tileset` and `TileLayer` hold a whole map layer in one array, with the tile size as data, per-tile flags (solid, water, one-way, your own) and drawing that emits only the visible cells ([tile maps](docs/tilemap.md)).
 - **UI**: a mouse pointer, hit-testing with layers, buttons that report hover, press and click, nine-slice panels,
   clipped scrolling lists, Tab focus and wrapped text, all as plain components and systems with no look of their own
   ([UI guide](docs/ui.md)). Tangle Run's menus are built from these, and it also has a demo screen under OPTIONS.

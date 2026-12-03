@@ -1,0 +1,98 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "ecs/world.hpp"
+#include "editor/tilelayertool.hpp"
+#include "graphics/transform.hpp"
+#include "tilemap/tilemap.hpp"
+
+namespace
+{
+	using engine::ecs::Entity;
+	using engine::ecs::World;
+	using namespace engine::tilemap;
+
+	Entity AddLayer(World& world, engine::graphics::Position at, int tileSize, int width, int height)
+	{
+		const Entity tileset = world.registry.Create();
+		world.registry.Add<Tileset>(tileset, Tileset{.source = {0, 0, tileSize * 2, tileSize * 2},
+		                                             .tileWidth = tileSize,
+		                                             .tileHeight = tileSize,
+		                                             .flags = {}});
+		const Entity entity = world.registry.Create();
+		world.registry.Add<engine::graphics::Transform>(entity, at);
+		TileLayer layer{.tileset = tileset, .tiles = {}};
+		ResizeLayer(layer, width, height);
+		world.registry.Add<TileLayer>(entity, std::move(layer));
+		return entity;
+	}
+} // namespace
+
+TEST_CASE("The tile layer tool has no grid until the scene has a layer with a tileset", "[editor][tilemap]")
+{
+	World world;
+	const auto tool = engine::editor::TileLayerTool(4);
+	CHECK_FALSE(tool.grid(world).has_value());
+	AddLayer(world, {0, 0}, 20, 5, 3);
+	REQUIRE(tool.grid(world).has_value());
+}
+
+TEST_CASE("The tile layer tool's grid follows the layer's position, size and tile size", "[editor][tilemap]")
+{
+	World world;
+	AddLayer(world, {40.0f, 60.0f}, 16, 7, 5);
+	const auto grid = engine::editor::TileLayerTool(4).grid(world);
+	REQUIRE(grid.has_value());
+	CHECK(grid->columns == 7);
+	CHECK(grid->rows == 5);
+	CHECK(grid->x == 40.0f);
+	CHECK(grid->y == 60.0f);
+	CHECK(grid->cellWidth == 16.0f);
+	CHECK(grid->cellHeight == 16.0f);
+}
+
+TEST_CASE("The tile layer tool paints, reads and erases tiles", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 20, 4, 4);
+	const auto tool = engine::editor::TileLayerTool(8);
+	REQUIRE(tool.palette.size() == 8);
+
+	tool.paint(world, 2, {1, 2}); // palette index 2 is tile 3
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(entity), {1, 2}) == 3);
+	CHECK(tool.kindAt(world, {1, 2}) == 2);
+	CHECK_FALSE(tool.kindAt(world, {0, 0}).has_value());
+
+	tool.paint(world, 6, {0, 0}); // the tileset only has 4 tiles
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(entity), {0, 0}) == kNoTile);
+
+	tool.erase(world, {1, 2});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(entity), {1, 2}) == kNoTile);
+	CHECK(tool.problems(world).empty());
+}
+
+TEST_CASE("The tile layer tool paints the layer it is told to, else the first", "[editor][tilemap]")
+{
+	World world;
+	const Entity first = AddLayer(world, {0, 0}, 20, 2, 2);
+	const Entity second = AddLayer(world, {0, 0}, 20, 2, 2);
+	engine::editor::TileLayerTool(4).paint(world, 0, {0, 0});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(first), {0, 0}) == 1);
+
+	const auto picked = engine::editor::TileLayerTool(4, [second](World&)
+	{
+		return second;
+	});
+	picked.paint(world, 1, {1, 1});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(second), {1, 1}) == 2);
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(first), {1, 1}) == kNoTile);
+}
+
+TEST_CASE("A negative stored tile number reads as empty in the tile layer tool", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 20, 2, 2);
+	world.registry.GetComponent<TileLayer>(entity).tiles = {-3, 1, 0, 0};
+	const auto tool = engine::editor::TileLayerTool(4);
+	CHECK_FALSE(tool.kindAt(world, {0, 0}).has_value());
+	CHECK(tool.kindAt(world, {1, 0}) == 0);
+}

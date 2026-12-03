@@ -14,6 +14,7 @@
 #include "graphics/interpolation.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/sprite.hpp"
+#include "tilemap/tilemap.hpp"
 
 namespace engine::graphics
 {
@@ -223,6 +224,64 @@ namespace engine::graphics
 				                   .scale = transform.scale});
 			};
 			registry.Each<Transform, Sprite>(collectSprite);
+
+			// Tile layers: only the cells in view become quads, however big the layer is.
+			const auto collectTiles = [this, &registry, &place, &visible, &camera](ecs::Entity entity,
+			                                                                       const Transform& transform,
+			                                                                       const tilemap::TileLayer& layer)
+			{
+				const auto* tileset = registry.TryGetComponent<tilemap::Tileset>(layer.tileset);
+				if (tileset == nullptr || tileset->tileWidth <= 0 || tileset->tileHeight <= 0) return;
+				const Placement placement = place(entity, transform);
+				const Position origin = Snap(placement.screen);
+				const auto cellWidth = static_cast<float>(tileset->tileWidth * placement.zoom);
+				const auto cellHeight = static_cast<float>(tileset->tileHeight * placement.zoom);
+				if (cellWidth <= 0.0f || cellHeight <= 0.0f) return;
+				// The cells that can show: those overlapping the screen and the clip, if any. Clamped in float before
+				// the cast, so a huge position or a tiny zoom cannot overflow an int.
+				const auto cellRange = [](float start, float cell, float low, float high, int count)
+				{
+					const auto limit = static_cast<float>(count);
+					const float first = std::clamp(std::floor((low - start) / cell), 0.0f, limit);
+					const float last = std::clamp(std::ceil((high - start) / cell), 0.0f, limit);
+					return std::pair{static_cast<int>(first), static_cast<int>(last)};
+				};
+				float left = 0.0f;
+				float top = 0.0f;
+				float right = static_cast<float>(camera.logicalWidth);
+				float bottom = static_cast<float>(camera.logicalHeight);
+				if (placement.clipped)
+				{
+					left = std::max(left, static_cast<float>(placement.clip.x));
+					top = std::max(top, static_cast<float>(placement.clip.y));
+					right = std::min(right, static_cast<float>(placement.clip.x + placement.clip.width));
+					bottom = std::min(bottom, static_cast<float>(placement.clip.y + placement.clip.height));
+				}
+				const auto [firstColumn, endColumn] = cellRange(origin.x, cellWidth, left, right, layer.width);
+				const auto [firstRow, endRow] = cellRange(origin.y, cellHeight, top, bottom, layer.height);
+				for (int row = firstRow; row < endRow; ++row)
+				{
+					for (int column = firstColumn; column < endColumn; ++column)
+					{
+						const tilemap::TileId id = tilemap::TileAt(layer, {column, row});
+						if (id == tilemap::kNoTile) continue;
+						const PixelRect source = tileset->Rect(id);
+						if (source.width == 0) continue;
+						const Position screen{origin.x + static_cast<float>(column) * cellWidth,
+						                      origin.y + static_cast<float>(row) * cellHeight};
+						if (!visible(placement, screen, cellWidth, cellHeight)) continue;
+						entries.push_back({.screen = screen,
+						                   .layer = layer.layer,
+						                   .color = layer.tint,
+						                   .clipped = placement.clipped,
+						                   .clip = placement.clip,
+						                   .textured = true,
+						                   .source = source,
+						                   .size = {cellWidth, cellHeight}});
+					}
+				}
+			};
+			registry.Each<Transform, tilemap::TileLayer>(collectTiles);
 		}
 
 		if (hasAtlas && settings.font != nullptr)
