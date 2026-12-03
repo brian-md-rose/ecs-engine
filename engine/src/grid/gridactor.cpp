@@ -1,5 +1,6 @@
 #include "grid/gridactor.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #include "ecs/registry.hpp"
@@ -15,6 +16,9 @@ namespace engine::grid
 		    tilemap::kOneWayUp | tilemap::kOneWayDown | tilemap::kOneWayLeft | tilemap::kOneWayRight;
 		// Steps one call can finish; more only happens with absurd speeds or a huge frame.
 		constexpr int kMaxStepsPerUpdate = 8;
+		// A step within this much of a whole cell counts as finished, so rounding in the sum of many small
+		// updates (which differs between compilers) cannot leave an actor a hair short of its arrival.
+		constexpr float kProgressSlack = 1.0e-4f;
 
 		[[nodiscard]] std::uint32_t OneWayFlag(Direction direction) noexcept
 		{
@@ -84,11 +88,14 @@ namespace engine::grid
 	{
 		// Collected first so a step started by one actor is seen by the ones after it, and nothing is held
 		// across a change.
-		std::vector<ecs::Entity> actors;
+		// A scratch list reused from one update to the next.
+		thread_local std::vector<ecs::Entity> actors;
+		actors.clear();
 		registry.Each<GridActor>([&](ecs::Entity entity, const GridActor&)
 		{
 			actors.push_back(entity);
 		});
+		if (actors.empty()) return;
 		const std::optional<tilemap::MapGrid> grid = tilemap::FindMapGrid(registry);
 
 		for (const ecs::Entity entity : actors)
@@ -116,7 +123,7 @@ namespace engine::grid
 				}
 				const float rate = actor.running ? actor.runSpeed : actor.speed;
 				if (rate <= 0.0f) break;
-				const float needed = (1.0f - actor.progress) / rate;
+				const float needed = std::max(1.0f - actor.progress - kProgressSlack, 0.0f) / rate;
 				if (remaining < needed)
 				{
 					actor.progress += remaining * rate;
@@ -138,10 +145,7 @@ namespace engine::grid
 			}
 		}
 	}
-} // namespace engine::grid
 
-namespace engine::grid
-{
 	void GridActorSystem(ecs::World& world, const ecs::FrameContext& context)
 	{
 		UpdateGridActors(world.registry, static_cast<float>(context.dt));
