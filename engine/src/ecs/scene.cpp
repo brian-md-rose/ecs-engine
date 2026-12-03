@@ -1,5 +1,7 @@
 #include "ecs/scene.hpp"
 
+#include <cstdint>
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -171,7 +173,8 @@ namespace engine::ecs
 			const std::string path = Index("entities", i);
 			const core::JsonValue& item = (*list)[i];
 			const core::JsonValue* idJson = item.Find("id");
-			const auto id = idJson != nullptr ? idJson->AsInt() : std::nullopt;
+			std::optional<std::int64_t> id;
+			if (idJson != nullptr) id = idJson->AsInt();
 			const Entity entity = registry.Create();
 			created.push_back(entity);
 			if (!id)
