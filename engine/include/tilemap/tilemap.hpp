@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "ecs/entity.hpp"
@@ -102,6 +103,26 @@ namespace engine::tilemap
 	// Every layer is read at the same cell, so a map's layers share one origin and size. A cell outside every
 	// such layer reads as kSolid, so nothing walks off the edge of a map.
 	[[nodiscard]] std::uint32_t CellFlags(ecs::Registry& registry, Cell cell);
+
+	// Where the map is and how its cells are laid out, read from its first layer with `properties` on (the one
+	// with the lowest entity id): the layer's Transform position and its tileset's tile size. Movement uses it to
+	// turn cells into positions. Nothing if there is no such layer or its tileset has no tile size.
+	struct MapGrid
+	{
+		graphics::Position origin{};
+		int tileWidth = 0;
+		int tileHeight = 0;
+		int columns = 0;
+		int rows = 0;
+
+		// Where the top-left of cell is, in world pixels.
+		[[nodiscard]] graphics::Position CellTopLeft(Cell cell) const noexcept
+		{
+			return {origin.x + static_cast<float>(cell.column * tileWidth),
+			        origin.y + static_cast<float>(cell.row * tileHeight)};
+		}
+	};
+	[[nodiscard]] std::optional<MapGrid> FindMapGrid(ecs::Registry& registry);
 
 	// Whether the tileset and layer can be drawn: what is wrong, or an empty string.
 	[[nodiscard]] const char* Problem(ecs::Registry& registry, const TileLayer& layer);
