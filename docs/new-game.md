@@ -2,8 +2,8 @@
 
 A game lives in its own repository and takes the engine as a tagged release. This page is the whole
 path from an empty folder to a window with the editor around it. It was checked by building a
-throwaway project outside this repository against the engine's current `main`, with
-`ENGINE_BUILD_EDITOR` on.
+throwaway project outside this repository against the engine's `main` after v0.9.0, with
+`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag; the missing-imgui message and this page itself arrive with the next release.
 
 ## Layout
 
@@ -68,7 +68,6 @@ namespace
 		{
 			// world.resources.Emplace<...>(); scheduler.Add(engine::ecs::Phase::Update, ...);
 		}
-		bool IsValid() const { return true; }
 	};
 }
 
