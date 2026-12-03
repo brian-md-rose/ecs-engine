@@ -1,7 +1,8 @@
 # Tile maps
 
 `engine::tilemap` (in `engine::core`) holds a map as a few big arrays instead of one entity per tile. Use it for
-top-down tile games; a game whose tiles are individual objects (Tangle Run's maze) can keep entities.
+top-down tile games. A game whose tiles are individual objects can keep entities: Tangle Run draws its walls as one
+layer (`SpawnWallLayer`) but keeps pellets, doors and spawns as entities, because they are eaten, animated or looked up.
 
 A map is:
 

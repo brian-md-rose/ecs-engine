@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Changed
+- **Tangle Run draws its walls as one `TileLayer`** instead of one sprite entity per wall (the game and the editor's Play; the editor viewport and the scene files are unchanged). The wall tiles are one strip in the atlas, `SpriteClips::wallStrip`, used as the layer's `Tileset`.
+
 ### Added
 - **UTF-8 text and fonts** ([docs/pixel-sheets.md](docs/pixel-sheets.md)): `core/utf8.hpp` decodes UTF-8 (invalid input becomes U+FFFD, one per bad byte), counts and encodes it. `BitmapFont` is now keyed by code point (`SetGlyph`/`Glyph`/`GlyphOrPlaceholder` take a `char32_t`; the `char` versions still work for ASCII), and layout, wrapping, `TextWidth`, `MeasureText` and alignment count characters instead of bytes. Font sheets can name a glyph by the character or as `U+XXXX` (`graphics::GlyphNameCodePoint`), so Latin with accents, Greek and Cyrillic fit. Behaviour change: a byte of 128 or more used to be skipped by `Glyph` and drawn as the placeholder; UTF-8 text now draws the right glyph if the font has it.
 - **Animation by facing, y-sorting and frame events** ([docs/tilemap.md](docs/tilemap.md)): `grid::GridActorAnimations` and `GridActorAnimationSystem` pick an idle, walk or run clip for the way an actor faces (with an option to mirror left from right); the `YSort` component and `TileLayer::ySort` draw things in order of their bottom edge within a layer; `graphics::AnimationSystem` publishes `AnimationFrameChanged` events, for footstep sounds.

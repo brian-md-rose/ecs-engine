@@ -20,6 +20,7 @@ namespace game
 	};
 
 	inline constexpr std::size_t kWallTileCount = 16;
+	inline constexpr int kWallTileSize = 8; // pixels, both ways: one cell of the wall strip
 
 	// Which neighbours of tile are walls, as WallSide bits. Off the map counts as not a wall, so
 	// the maze's outer border gets an edge on its outside too.

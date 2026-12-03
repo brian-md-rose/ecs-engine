@@ -15,6 +15,7 @@
 #include "mazescene.hpp"
 #include "scenes.hpp"
 #include "tilemap.hpp"
+#include "tilemap/tilemap.hpp"
 #include "walltiles.hpp"
 
 namespace
@@ -58,6 +59,7 @@ namespace
 	game::SpriteClips Clips()
 	{
 		game::SpriteClips clips;
+		clips.wallStrip = {.x = 0, .y = 0, .width = 8 * static_cast<int>(clips.walls.size()), .height = 8};
 		for (std::size_t i = 0; i < clips.walls.size(); ++i)
 			clips.walls[i].firstFrame = {.x = static_cast<int>(i) * 8, .y = 0, .width = 8, .height = 8};
 		clips.door.firstFrame = {.x = 0, .y = 8, .width = 8, .height = 8};
@@ -192,7 +194,7 @@ TEST_CASE("BuildTileMap reports what is wrong with the tiles")
 	}
 }
 
-TEST_CASE("ResolveMazeTiles gives the same pictures as SpawnMaze")
+TEST_CASE("ResolveMazeTiles gives the same pictures as SpawnMaze (walls apart: SpawnMaze draws them as a layer)")
 {
 	const game::TileMap map = Parse(kSmall);
 	const game::SpriteClips clips = Clips();
@@ -209,9 +211,9 @@ TEST_CASE("ResolveMazeTiles gives the same pictures as SpawnMaze")
 	{
 		std::size_t sprites = 0;
 		registry.Each<engine::graphics::Sprite, engine::graphics::Transform>(
-		    [&](Entity, const engine::graphics::Sprite&, const engine::graphics::Transform&)
+		    [&](Entity entity, const engine::graphics::Sprite&, const engine::graphics::Transform&)
 		{
-			++sprites;
+			if (!registry.HasComponent<game::Wall>(entity)) ++sprites;
 		});
 		return sprites;
 	};
@@ -233,6 +235,26 @@ TEST_CASE("ResolveMazeTiles gives the same pictures as SpawnMaze")
 		INFO("at " << at.position.x << "," << at.position.y);
 		CHECK(match);
 	});
+
+	// The scene's wall sprites show the same tile the classic maze's wall layer holds for that cell.
+	const engine::tilemap::TileLayer* layer = nullptr;
+	const engine::tilemap::Tileset* tileset = nullptr;
+	classic.Each<engine::tilemap::TileLayer>([&](Entity, const engine::tilemap::TileLayer& found)
+	{
+		layer = &found;
+		tileset = classic.TryGetComponent<engine::tilemap::Tileset>(found.tileset);
+	});
+	REQUIRE(layer != nullptr);
+	REQUIRE(tileset != nullptr);
+	std::size_t walls = 0;
+	scene.Each<game::Wall, game::TileCell, engine::graphics::Sprite>(
+	    [&](Entity, const game::Wall&, const game::TileCell& cell, const engine::graphics::Sprite& sprite)
+	{
+		++walls;
+		const engine::tilemap::TileId id = engine::tilemap::TileAt(*layer, {cell.column, cell.row});
+		CHECK(tileset->Rect(id) == sprite.source);
+	});
+	CHECK(walls == map.Find(game::Tile::Wall).size());
 
 	// Pellets can be eaten (OnTile), and power pellets blink.
 	std::size_t pellets = 0;

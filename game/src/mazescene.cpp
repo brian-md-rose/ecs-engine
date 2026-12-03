@@ -24,6 +24,7 @@
 #include "scenes.hpp"
 #include "screens.hpp"
 #include "targeting.hpp"
+#include "tilemap/tilemap.hpp"
 #include "walltiles.hpp"
 
 namespace game
@@ -338,6 +339,28 @@ namespace game
 		return true;
 	}
 
+	namespace
+	{
+		// The scene's wall entities stay as the maze's data, but the game draws them as one TileLayer: their Sprites
+		// go, so nothing is drawn twice, and the layer sits where the MazeLayout says.
+		void UseWallLayer(Registry& registry, const TileMap& map, const SpriteClips& clips)
+		{
+			std::vector<Entity> walls;
+			registry.Each<Wall, Sprite>([&](Entity entity, const Wall&, const Sprite&)
+			{
+				walls.push_back(entity);
+			});
+			for (const Entity entity : walls)
+			{
+				registry.Remove<Sprite>(entity);
+			}
+			std::string message;
+			const MazeLayout* layout = FindLayout(registry, message);
+			SpawnWallLayer(registry, map, layout != nullptr ? Position{layout->x, layout->y} : Position{}, clips,
+			               false);
+		}
+	} // namespace
+
 	std::string AdoptSceneMaze(engine::ecs::World& world)
 	{
 		TileMapResult built = BuildTileMap(world.registry);
@@ -355,6 +378,7 @@ namespace game
 			return "the game has no pictures to draw the maze with";
 
 		const TileMap& map = world.resources.Get<TileMap>() = std::move(*built.map);
+		UseWallLayer(world.registry, map, *clips);
 		world.resources.Get<EnemyHouse>().house = FindHouse(map);
 		// Not reset on returning to the Title: SpawnGameWorld checks that the scene's tiles still exist, and a later
 		// game in this world then spawns tiles from the (scene's) TileMap in code. Only the editor's throwaway play
@@ -498,6 +522,12 @@ namespace game
 		registry.Each<MazeLayout>([&](Entity entity, const MazeLayout&)
 		{
 			tiles.push_back(entity);
+		});
+		// The wall layer and its tileset.
+		registry.Each<engine::tilemap::TileLayer>([&](Entity entity, const engine::tilemap::TileLayer& layer)
+		{
+			tiles.push_back(entity);
+			if (layer.tileset != Entity::Null) tiles.push_back(layer.tileset);
 		});
 		for (const Entity entity : tiles)
 			registry.Add<engine::ecs::DespawnOnEnter<Screen>>(entity, WorldScope());
