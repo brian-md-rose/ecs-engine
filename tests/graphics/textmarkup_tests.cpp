@@ -159,3 +159,11 @@ TEST_CASE("Revealing text does not move what is already shown", "[graphics][mark
 	CHECK(some[3].quad.screen.y == all[3].quad.screen.y);
 	CHECK(some[3].quad.screen.y == 8.0f);
 }
+
+TEST_CASE("A huge pause is cut to an hour and still writes back", "[graphics][markup]")
+{
+	const auto markup = ParseMarkup("a{p:99999999}b");
+	REQUIRE(markup.pauses.size() == 1);
+	CHECK(markup.pauses[0].seconds == 3600.0f);
+	CHECK(engine::graphics::ToMarkupSource(markup) == "a{p:3600.00}b");
+}

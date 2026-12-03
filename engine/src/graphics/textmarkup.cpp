@@ -23,6 +23,9 @@ namespace engine::graphics
 			             static_cast<std::uint8_t>(value)};
 		}
 
+		// A longer pause is cut to this, which also keeps the hundredths written by ToMarkupSource in range.
+		constexpr float kMaxPauseSeconds = 3600.0f;
+
 		[[nodiscard]] std::optional<float> ParseSeconds(std::string_view text) noexcept
 		{
 			if (text.empty() || text.size() > 8) return std::nullopt;
@@ -55,7 +58,7 @@ namespace engine::graphics
 				}
 			}
 			if (text == ".") return std::nullopt;
-			return whole;
+			return std::min(whole, kMaxPauseSeconds);
 		}
 
 		[[nodiscard]] std::string HexColor(Color color)
