@@ -1,9 +1,10 @@
 #pragma once
-#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "graphics/color.hpp"
@@ -15,28 +16,50 @@ namespace engine::graphics
 	// A fixed-width bitmap font: one picture per character, cut from the atlas the Renderer2D
 	// draws with. Every character moves the pen the same distance, so text lines up in columns.
 	// Characters without a glyph (space, for one) are drawn as gaps.
+	//
+	// Text is UTF-8. Glyphs are keyed by Unicode code point, so a font can hold any set of scripts
+	// (Latin with accents, Greek, Cyrillic, symbols) that its sheet has pictures for. Invalid UTF-8
+	// shows as U+FFFD, the placeholder.
 	class BitmapFont
 	{
-		std::array<std::optional<PixelRect>, 128> glyphs{};
+		std::unordered_map<char32_t, PixelRect> glyphs{};
 
 	public:
 		int advance = 6;    // pixels from one character to the next
 		int lineHeight = 8; // pixels from one line to the next
 
-		// Where character's picture is in the atlas. Only 7-bit ASCII; others are ignored.
+		// Where the picture for code point is in the atlas.
+		void SetGlyph(char32_t codePoint, PixelRect source);
+
+		// As above for a 7-bit ASCII character; a byte of 128 or more is not a character and is ignored.
 		void SetGlyph(char character, PixelRect source);
 
-		// nullptr if character has no picture.
+		// nullptr if the code point has no picture.
+		[[nodiscard]] const PixelRect* Glyph(char32_t codePoint) const noexcept;
+
+		// As above for a 7-bit ASCII character; always nullptr for a byte of 128 or more.
 		[[nodiscard]] const PixelRect* Glyph(char character) const noexcept;
 
-		// What to draw for an unknown character, such as one outside 7-bit ASCII or a missing letter, so it
-		// shows as a visible mark instead of vanishing. Unset, the picture of '?' is used if the font has one.
+		// How many characters have a picture.
+		[[nodiscard]] std::size_t GlyphCount() const noexcept { return glyphs.size(); }
+
+		// What to draw for an unknown character, such as one the sheet lacks, invalid UTF-8 or a missing
+		// letter, so it shows as a visible mark instead of vanishing. Unset, the picture of '?' is used if
+		// the font has one.
 		std::optional<PixelRect> placeholder{};
 
-		// The picture to draw for character: its glyph, else the placeholder. nullptr for a space and other
+		// The picture to draw for codePoint: its glyph, else the placeholder. nullptr for a space and other
 		// control characters, which are gaps, and for an unknown character when there is no placeholder.
+		[[nodiscard]] const PixelRect* GlyphOrPlaceholder(char32_t codePoint) const noexcept;
+
+		// As above for a single byte of ASCII; a byte of 128 or more is unknown, so it gets the placeholder.
 		[[nodiscard]] const PixelRect* GlyphOrPlaceholder(char character) const noexcept;
 	};
+
+	// The character a font sheet names a glyph after: the character itself written in UTF-8 ("A", "é", "Ж"),
+	// or its code point as "U+0416" (needed for characters a sheet cannot spell, such as a combining mark).
+	// nullopt for anything else, including a name of several characters and invalid UTF-8.
+	[[nodiscard]] std::optional<char32_t> GlyphNameCodePoint(std::string_view name) noexcept;
 
 	// One character to draw: where its top-left goes and which part of the atlas it shows.
 	struct GlyphQuad

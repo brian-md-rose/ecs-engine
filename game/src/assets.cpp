@@ -143,7 +143,8 @@ namespace game
 		for (std::size_t i = 0; i < fontSheet.sprites.size(); ++i)
 		{
 			const SheetSprite& sprite = fontSheet.sprites[i];
-			if (sprite.name.size() == 1) assets.font.SetGlyph(sprite.name[0], regions[i]);
+			if (const std::optional<char32_t> code = engine::graphics::GlyphNameCodePoint(sprite.name))
+				assets.font.SetGlyph(*code, regions[i]);
 		}
 
 		const std::vector<engine::graphics::PixelRect> spriteRegions(

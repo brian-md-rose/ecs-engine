@@ -5,17 +5,12 @@
 #include <cstddef>
 #include <limits>
 
+#include "core/utf8.hpp"
+
 namespace engine::graphics
 {
 	namespace
 	{
-		[[nodiscard]] std::optional<std::size_t> GlyphIndex(char character) noexcept
-		{
-			const auto code = static_cast<unsigned char>(character);
-			if (code >= 128) return std::nullopt;
-			return static_cast<std::size_t>(code);
-		}
-
 		// Calls emit(line) for each line of text wrapped to maxWidth, without allocating. See WrapText.
 		template <typename Emit>
 		void ForEachLine(const BitmapFont& font, std::string_view text, int maxWidth, int scale, Emit&& emit)
@@ -57,8 +52,9 @@ namespace engine::graphics
 				{
 					std::size_t wordEnd = paragraph.find(' ', pos);
 					if (wordEnd == std::string_view::npos) wordEnd = paragraph.size();
-					const std::size_t length = wordEnd - pos;
-					const std::size_t needed = open ? wordEnd - lineStart : length;
+					const std::size_t length = core::CountCodePoints(paragraph.substr(pos, wordEnd - pos));
+					const std::size_t needed =
+					    open ? core::CountCodePoints(paragraph.substr(lineStart, wordEnd - lineStart)) : length;
 					if (needed <= maxChars)
 					{
 						if (!open)
@@ -72,10 +68,11 @@ namespace engine::graphics
 					{
 						if (open) emitLine(paragraph.substr(lineStart, lineEnd - lineStart));
 						std::size_t at = pos;
-						while (wordEnd - at > maxChars)
+						while (core::CountCodePoints(paragraph.substr(at, wordEnd - at)) > maxChars)
 						{
-							emit(paragraph.substr(at, maxChars));
-							at += maxChars;
+							const std::size_t bytes = core::ByteLengthOfCodePoints(paragraph.substr(at), maxChars);
+							emit(paragraph.substr(at, bytes));
+							at += bytes;
 						}
 						lineStart = at;
 						lineEnd = wordEnd;
@@ -88,25 +85,50 @@ namespace engine::graphics
 		}
 	} // namespace
 
+	void BitmapFont::SetGlyph(char32_t codePoint, PixelRect source)
+	{
+		glyphs.insert_or_assign(codePoint, source);
+	}
+
 	void BitmapFont::SetGlyph(char character, PixelRect source)
 	{
-		if (const std::optional<std::size_t> index = GlyphIndex(character)) glyphs[*index] = source;
+		if (static_cast<unsigned char>(character) < 128) SetGlyph(static_cast<char32_t>(character), source);
+	}
+
+	const PixelRect* BitmapFont::Glyph(char32_t codePoint) const noexcept
+	{
+		const auto found = glyphs.find(codePoint);
+		return found == glyphs.end() ? nullptr : &found->second;
 	}
 
 	const PixelRect* BitmapFont::Glyph(char character) const noexcept
 	{
-		const std::optional<std::size_t> index = GlyphIndex(character);
-		if (!index || !glyphs[*index]) return nullptr;
-		return &*glyphs[*index];
+		if (static_cast<unsigned char>(character) >= 128) return nullptr;
+		return Glyph(static_cast<char32_t>(character));
+	}
+
+	const PixelRect* BitmapFont::GlyphOrPlaceholder(char32_t codePoint) const noexcept
+	{
+		if (const PixelRect* glyph = Glyph(codePoint)) return glyph;
+		// Spaces and control characters (and the no-break space) are gaps; anything else unknown is made visible.
+		if (codePoint <= U' ' || (codePoint >= 0x7F && codePoint <= 0xA0)) return nullptr;
+		if (placeholder) return &*placeholder;
+		return Glyph(U'?');
 	}
 
 	const PixelRect* BitmapFont::GlyphOrPlaceholder(char character) const noexcept
 	{
-		if (const PixelRect* glyph = Glyph(character)) return glyph;
-		// Spaces and control characters are gaps; anything else unknown is made visible.
-		if (static_cast<unsigned char>(character) <= ' ') return nullptr;
-		if (placeholder) return &*placeholder;
-		return Glyph('?');
+		if (static_cast<unsigned char>(character) >= 128) return GlyphOrPlaceholder(core::kReplacementCharacter);
+		return GlyphOrPlaceholder(static_cast<char32_t>(character));
+	}
+
+	std::optional<char32_t> GlyphNameCodePoint(std::string_view name) noexcept
+	{
+		if (const std::optional<char32_t> code = core::ParseCodePointName(name)) return code;
+		if (name.empty()) return std::nullopt;
+		const core::DecodedCharacter character = core::DecodeUtf8(name);
+		if (character.length != name.size() || character.codePoint == core::kReplacementCharacter) return std::nullopt;
+		return character.codePoint;
 	}
 
 	void LayoutText(const BitmapFont& font, std::string_view text, Position origin, int scale,
@@ -124,13 +146,16 @@ namespace engine::graphics
 		ForEachLine(font, text, wrapWidth, scale, [&](std::string_view line)
 		{
 			// Left keeps the origin as given, so a caller that snapped it keeps its position.
-			const float left = align == Align::Left
-			                       ? origin.x
-			                       : AlignedX(origin.x, align, static_cast<int>(line.size()) * font.advance * scale);
+			const float left =
+			    align == Align::Left
+			        ? origin.x
+			        : AlignedX(origin.x, align, static_cast<int>(core::CountCodePoints(line)) * font.advance * scale);
 			float x = left;
-			for (const char character : line)
+			for (std::string_view rest = line; !rest.empty();)
 			{
-				if (const PixelRect* glyph = font.GlyphOrPlaceholder(character))
+				const core::DecodedCharacter character = core::DecodeUtf8(rest);
+				rest.remove_prefix(character.length);
+				if (const PixelRect* glyph = font.GlyphOrPlaceholder(character.codePoint))
 				{
 					quads.push_back({.screen = {x, top}, .source = *glyph});
 				}
@@ -156,7 +181,7 @@ namespace engine::graphics
 		int count = 0;
 		ForEachLine(font, text, maxWidth, scale, [&](std::string_view line)
 		{
-			widest = std::max(widest, line.size());
+			widest = std::max(widest, core::CountCodePoints(line));
 			++count;
 		});
 		return {.width = static_cast<int>(widest) * font.advance * scale, .height = count * font.lineHeight * scale};
@@ -164,14 +189,14 @@ namespace engine::graphics
 
 	int TextWidth(const BitmapFont& font, std::string_view text, int scale)
 	{
-		int widest = 0;
-		int line = 0;
-		for (const char character : text)
+		std::size_t widest = 0;
+		while (!text.empty())
 		{
-			line = character == '\n' ? 0 : line + 1;
-			widest = std::max(widest, line);
+			const std::size_t end = std::min(text.find('\n'), text.size());
+			widest = std::max(widest, core::CountCodePoints(text.substr(0, end)));
+			text.remove_prefix(std::min(end + 1, text.size()));
 		}
-		return widest * font.advance * scale;
+		return static_cast<int>(widest) * font.advance * scale;
 	}
 
 	int TextHeight(const BitmapFont& font, std::string_view text, int scale)
