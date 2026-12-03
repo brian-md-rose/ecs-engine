@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Changed
+- **Tangle Run: eaten enemies find their way back into the house.** They steered by straight-line distance to the house and got stuck against the walls below it (for example in the corridor under the house). They now follow the shortest path (`SteerAlongPath`).
 - **Tangle Run draws its walls as one `TileLayer`** instead of one sprite entity per wall (the game and the editor's Play; the editor viewport and the scene files are unchanged). The wall tiles are one strip in the atlas, `SpriteClips::wallStrip`, used as the layer's `Tileset`.
 
 ### Added

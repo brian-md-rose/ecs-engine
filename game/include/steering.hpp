@@ -50,6 +50,13 @@ namespace game
 	                                                   engine::grid::Direction heading, Target target,
 	                                                   bool throughDoor);
 
+	// Of the OpenExits, the one that is shortest to walk to target (a path through the maze, doors counting when
+	// throughDoor), for an eaten enemy going home: a straight-line pull gets stuck against the walls between it and
+	// the house. On a tie, the one earlier in kTieBreakOrder. If target cannot be reached it steers as SteerTowards.
+	[[nodiscard]] engine::grid::Direction SteerAlongPath(const TileMap& map, TilePosition tile,
+	                                                     engine::grid::Direction heading, Target target,
+	                                                     bool throughDoor);
+
 	// Of the OpenExits, the one roll picks (roll modulo their number), for a frightened enemy's
 	// random turns. None if the tile has no open neighbour at all.
 	[[nodiscard]] engine::grid::Direction SteerRandomly(const TileMap& map, TilePosition tile,
