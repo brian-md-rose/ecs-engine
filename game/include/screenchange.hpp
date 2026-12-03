@@ -20,6 +20,6 @@ namespace game
 	};
 
 	// Needs the ScreenChange resource and engine::graphics::ScreenFade. Runs last in LateUpdate, after everything that
-	// can ask for a screen in this update. While a fade is under way, further requests are dropped.
+	// can ask for a screen in this update. During the fade-out a later request replaces the pending one (the latest wins).
 	void ScreenChangeSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 } // namespace game

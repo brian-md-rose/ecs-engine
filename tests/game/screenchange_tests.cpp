@@ -97,16 +97,18 @@ TEST_CASE("With fading on, a screen change waits for black", "[game][screenchang
 	CHECK(gametest::StageOf(f.maze) == Stage::Options);
 }
 
-TEST_CASE("Requests made while fading out are dropped", "[game][screenchange]")
+TEST_CASE("A request made while fading out replaces the pending one", "[game][screenchange]")
 {
 	Fixture f;
 	f.maze.world.resources.Get<game::ScreenChange>().enabled = true;
 	f.Update();
 	f.Ask(game::Screen::Options);
 	f.Update();
-	f.Ask(game::Screen::Help);
+	REQUIRE(f.Fade().GetPhase() == ScreenFade::Phase::FadingOut);
+	f.Ask(game::Screen::Help); // a one-shot request, made in the middle of the fade
 	f.Update(120);
-	CHECK(gametest::StageOf(f.maze) == Stage::Options);
+	CHECK(gametest::StageOf(f.maze) == Stage::Help);
+	CHECK(f.Fade().IsClear());
 }
 
 TEST_CASE("Asking for the current screen does not fade", "[game][screenchange]")

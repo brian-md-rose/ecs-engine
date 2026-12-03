@@ -29,6 +29,9 @@ namespace game
 			}
 			break;
 		case ScreenFade::Phase::FadingOut:
+			// Play goes on during the fade, so a later request (a one-shot such as game over) is the newer decision: it
+			// replaces the one being waited for, as a second request would have replaced the first without a fade.
+			if (next.requested) change.pending = *next.requested;
 			next.Clear();
 			break;
 		case ScreenFade::Phase::Covered:
