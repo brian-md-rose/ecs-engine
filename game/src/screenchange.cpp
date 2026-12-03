@@ -36,7 +36,8 @@ namespace game
 			break;
 		case ScreenFade::Phase::Covered:
 			// Applied at the start of the next update; the picture stays black until then.
-			if (change.pending) next.requested = change.pending;
+			// A request made earlier in this same update is newer than the pending one, so it stays.
+			if (!next.requested) next.requested = change.pending;
 			change.pending.reset();
 			fade.FadeIn(kScreenFadeInSeconds);
 			break;
