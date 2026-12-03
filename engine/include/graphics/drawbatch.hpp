@@ -68,10 +68,14 @@ namespace engine::graphics
 		};
 
 	private:
+		// The sort key of everything that is not y-sorted: below any real key, so it draws first in its layer.
+		static constexpr float kUnsorted = -3.0e38f;
+
 		struct Entry
 		{
 			Position screen{}; // top-left, camera applied
 			std::uint8_t layer = 0;
+			float sortY = kUnsorted; // within a layer, entries draw in ascending order of this
 			Color color{};
 			bool clipped = false;  // drawn only inside clip
 			PixelRect clip{};      // logical screen pixels

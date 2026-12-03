@@ -212,7 +212,9 @@ namespace engine::ecs
 		    .Field("layer", &tilemap::TileLayer::layer)
 		    .Field("tint", &tilemap::TileLayer::tint)
 		    .Field("properties", &tilemap::TileLayer::properties,
-		           {.tooltip = "whether its tiles' flags (solid, water...) count for movement"});
+		           {.tooltip = "whether its tiles' flags (solid, water...) count for movement"})
+		    .Field("ySort", &tilemap::TileLayer::ySort,
+		           {.tooltip = "draw its tiles in order of their bottom edge with y-sorted sprites on the same layer"});
 		types.Register<grid::GridActor>("GridActor")
 		    .Field("column", &grid::GridActor::column, {.tooltip = "the cell it stands on"})
 		    .Field("row", &grid::GridActor::row)
@@ -227,6 +229,8 @@ namespace engine::ecs
 		    .Field("solid", &grid::GridActor::solid, {.tooltip = "other actors cannot step onto its cell"})
 		    .Field("blockedBy", &grid::GridActor::blockedBy,
 		           {.tooltip = "tile flags that stop it: bit 0 solid, 1 water, 2-5 one-way; 8 and up are the game's own"});
+		types.Register<YSort>("YSort").Field("offset", &YSort::offset,
+		                                     {.tooltip = "added to the sprite's bottom edge to decide what it stands in front of"});
 		types.Register<ClipRect>("ClipRect").Field("rect", &ClipRect::rect);
 		types.RegisterTag<ScreenSpace>("ScreenSpace");
 		types.Register<Text>("Text")
