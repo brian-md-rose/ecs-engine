@@ -14,7 +14,6 @@
 #include "graphics/clip.hpp"
 #include "graphics/interpolation.hpp"
 #include "graphics/screenspace.hpp"
-#include "graphics/textmarkup.hpp"
 #include "graphics/sprite.hpp"
 #include "tilemap/tilemap.hpp"
 
