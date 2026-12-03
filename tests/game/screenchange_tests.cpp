@@ -85,12 +85,14 @@ TEST_CASE("With fading on, a screen change waits for black", "[game][screenchang
 	CHECK(gametest::StageOf(f.maze) == Stage::Title);
 	CHECK(f.Fade().GetPhase() == ScreenFade::Phase::FadingOut);
 
-	bool changedWhileCovered = false;
+	float opacityBeforeChange = 0.0f; // how black it was just before the update in which the screen changed
 	for (int i = 0; i < 120 && gametest::StageOf(f.maze) == Stage::Title; ++i)
+	{
+		opacityBeforeChange = f.Fade().Opacity();
 		f.Update();
-	changedWhileCovered = f.Fade().Alpha() == 255 || f.Fade().GetPhase() == ScreenFade::Phase::FadingIn;
+	}
 	CHECK(gametest::StageOf(f.maze) == Stage::Options);
-	CHECK(changedWhileCovered);
+	CHECK(opacityBeforeChange == 1.0f);
 
 	f.Update(60);
 	CHECK(f.Fade().IsClear());
