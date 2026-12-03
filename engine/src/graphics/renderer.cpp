@@ -79,6 +79,16 @@ namespace engine::graphics
 		SDL_RenderClear(renderer);
 	}
 
+	void Renderer::FillScreen(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a)
+	{
+		if (a == 0) return;
+		SDL_SetRenderClipRect(renderer, nullptr);
+		SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+		SDL_SetRenderDrawColor(renderer, r, g, b, a);
+		SDL_RenderFillRect(renderer, nullptr); // nullptr: the whole target (the logical area when presenting)
+		SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
+	}
+
 	TextureId Renderer::CreateTexture(const Image& image)
 	{
 		if (renderer == nullptr || image.IsEmpty()) return kNoTexture;

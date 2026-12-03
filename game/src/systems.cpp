@@ -18,6 +18,7 @@
 #include "graphics/color.hpp"
 #include "graphics/renderer.hpp"
 #include "graphics/renderer2d.hpp"
+#include "graphics/screenfade.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/transform.hpp"
 #include "gridmovement.hpp"
@@ -368,5 +369,8 @@ namespace game
 		renderer2D.SetTint(behindScreen ? kPausedTint : Color{}, kMenuLayer);
 
 		renderer2D.Draw(renderer, world.registry, static_cast<float>(context.alpha));
+
+		const auto& fade = world.resources.Get<engine::graphics::ScreenFade>();
+		renderer.FillScreen(fade.color.r, fade.color.g, fade.color.b, fade.Alpha());
 	}
 } // namespace game
