@@ -20,4 +20,15 @@ namespace engine::graphics
 		int width = 0;
 		int height = 0;
 	};
+
+	// Component: draws this entity's sprite in order of its bottom edge within its layer, so what stands lower on the
+	// screen is drawn over what stands higher (a character walks behind a tree and in front of the next one).
+	// Within a layer, everything without YSort (tiles, shapes, text) is drawn first, then the y-sorted sprites, top
+	// to bottom; entities with equal keys keep their usual order. Layers still order first.
+	struct YSort
+	{
+		// Added to the sprite's bottom edge, in pixels at zoom 1 (negative sorts by a point above the feet, so a
+		// tall tree sprite sorts by its trunk).
+		float offset = 0.0f;
+	};
 } // namespace engine::graphics

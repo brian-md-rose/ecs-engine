@@ -200,7 +200,7 @@ namespace engine::graphics
 		if (hasAtlas)
 		{
 			const auto collectSprite =
-			    [this, &place, &visible](ecs::Entity entity, const Transform& transform, const Sprite& sprite)
+			    [this, &registry, &place, &visible](ecs::Entity entity, const Transform& transform, const Sprite& sprite)
 			{
 				const Placement placement = place(entity, transform);
 				const Position screen = Snap(placement.screen);
@@ -211,8 +211,13 @@ namespace engine::graphics
 				    static_cast<float>((sprite.height > 0 ? sprite.height : sprite.source.height) * placement.zoom);
 				const Extent extent = Surround(screen, width, height, transform.rotation, transform.scale);
 				if (!visible(placement, extent.topLeft, extent.width, extent.height)) return;
+				// By its bottom edge, plus the offset, if it is y-sorted.
+				float sortY = kUnsorted;
+				if (const auto* ySort = registry.TryGetComponent<YSort>(entity))
+					sortY = screen.y + height + ySort->offset * static_cast<float>(placement.zoom);
 				entries.push_back({.screen = screen,
 				                   .layer = sprite.layer,
+				                   .sortY = sortY,
 				                   .color = sprite.tint,
 				                   .clipped = placement.clipped,
 				                   .clip = placement.clip,
@@ -272,6 +277,7 @@ namespace engine::graphics
 						if (!visible(placement, screen, cellWidth, cellHeight)) continue;
 						entries.push_back({.screen = screen,
 						                   .layer = layer.layer,
+						                   .sortY = layer.ySort ? screen.y + cellHeight : kUnsorted,
 						                   .color = layer.tint,
 						                   .clipped = placement.clipped,
 						                   .clip = placement.clip,
@@ -316,7 +322,7 @@ namespace engine::graphics
 
 		const auto byLayer = [](const Entry& a, const Entry& b)
 		{
-			return a.layer < b.layer;
+			return a.layer != b.layer ? a.layer < b.layer : a.sortY < b.sortY;
 		};
 		std::ranges::stable_sort(entries, byLayer);
 

@@ -121,4 +121,22 @@ FollowCamera(camera, followState, target, tilemap::MapBounds(world.registry), {.
 - `roundToPixels` (on by default) keeps the view on whole pixels, so tiles and sprites do not shimmer. The exact
   position is kept in a `CameraFollowState` you hold beside the camera, so rounding does not stall a slow glide.
 - `offset` shifts the target, to look ahead of a character.
-- `CameraPositionFor` gives the position without moving anything, for a cut or a screen transition.
+- To cut to a new place (a warp, a screen transition) set `camera.position` and reset the state (`followState = {}`), or the
+  view glides from where the state last was. `CameraPositionFor` gives the position without moving anything, for a cut or a screen transition.
+
+## Animation by facing, and drawing order
+
+**Clips per facing.** `grid/gridanimation.hpp`: give an actor a `GridActorAnimations` (idle, walk and optionally
+run clips for up, down, left and right, cut from the game's character sheet; `mirrorLeft` reuses the right clips
+flipped) and an `Animation`. Add `GridActorAnimationSystem` to LateUpdate before `graphics::AnimationSystem`: it
+plays idle while standing and walk or run while stepping, and keeps a clip that is already playing.
+
+**Frame events.** `graphics::AnimationSystem` publishes `AnimationFrameChanged{entity, frame}` on the world's event
+bus when an animation moves to a new frame (nothing is done if nobody subscribes). A footstep is a handler that
+plays a sound on the frames where a foot lands.
+
+**Y-sorting.** Give a sprite the `YSort` component and, within its draw layer, it is drawn in order of its bottom
+edge (plus `YSort::offset`, negative to sort by a point above the feet). A character then walks in front of what
+is higher on the screen and behind what is lower. Everything without `YSort` in the layer (tiles, shapes, text)
+draws first. Set `TileLayer::ySort` to sort a layer's tiles the same way, each by its own bottom edge: build a
+tree as a column of tiles in a y-sorted layer and the character passes behind its top and in front of its base.

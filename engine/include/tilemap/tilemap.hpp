@@ -74,6 +74,10 @@ namespace engine::tilemap
 		std::uint8_t layer = 0;                  // draw layer, as Sprite::layer: above the ground, below the player...
 		graphics::Color tint{};
 		bool properties = true; // its tiles' flags count in CellFlags (turn off for decoration)
+		// Draw each tile in order of its bottom edge together with y-sorted sprites of the same layer (see
+		// graphics::YSort), so a character walks behind a tree drawn as tiles and in front of the one below. A
+		// tall object is drawn as a column of tiles, and each tile sorts by its own bottom.
+		bool ySort = false;
 	};
 
 	struct Cell

@@ -16,6 +16,7 @@
 #include "graphics/camera.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/drawbatch.hpp"
+#include "graphics/sprite.hpp"
 #include "graphics/transform.hpp"
 #include "tilemap/tilemap.hpp"
 
@@ -339,4 +340,79 @@ TEST_CASE("A negative stored tile number draws nothing", "[tilemap][batch]")
 	DrawBatch batch;
 	batch.Build(registry, Settings(640, 360));
 	CHECK(batch.ItemCount() == 1);
+}
+
+namespace
+{
+	// The order the sprites and tiles of a built batch were drawn in, as their atlas source x.
+	std::vector<float> DrawnU(const DrawBatch& batch)
+	{
+		std::vector<float> order;
+		const auto vertices = batch.Vertices();
+		for (std::size_t i = 0; i + 3 < vertices.size(); i += 4)
+			order.push_back(vertices[i].uv.x * 256.0f);
+		return order;
+	}
+
+	Entity AddSprite(Registry& registry, Position at, int sourceX, std::uint8_t layer, bool sorted, float offset = 0.0f)
+	{
+		const Entity entity = registry.Create();
+		registry.Add<Transform>(entity, at);
+		registry.Add<engine::graphics::Sprite>(entity,
+		                                       engine::graphics::Sprite{.source = {sourceX, 0, 8, 8}, .layer = layer});
+		if (sorted) registry.Add<engine::graphics::YSort>(entity, engine::graphics::YSort{.offset = offset});
+		return entity;
+	}
+} // namespace
+
+TEST_CASE("Y-sorted sprites draw lower ones over higher ones, whatever order they were made in",
+          "[graphics][batch][ysort]")
+{
+	Registry registry;
+	AddSprite(registry, {10.0f, 50.0f}, 10, 2, true); // lowest on screen: drawn last
+	AddSprite(registry, {10.0f, 10.0f}, 20, 2, true);
+	AddSprite(registry, {10.0f, 30.0f}, 30, 2, true);
+
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(DrawnU(batch) == std::vector<float>{20.0f, 30.0f, 10.0f});
+}
+
+TEST_CASE("Sprites without YSort in a layer draw before the y-sorted ones, and layers still come first",
+          "[graphics][batch][ysort]")
+{
+	Registry registry;
+	AddSprite(registry, {10.0f, 90.0f}, 10, 2, true);
+	AddSprite(registry, {10.0f, 90.0f}, 20, 2, false); // plain: first in the layer despite being lowest
+	AddSprite(registry, {10.0f, 0.0f}, 30, 3, true);   // a higher layer: after both
+	AddSprite(registry, {10.0f, 0.0f}, 40, 1, true);   // a lower layer: before both
+
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(DrawnU(batch) == std::vector<float>{40.0f, 20.0f, 10.0f, 30.0f});
+}
+
+TEST_CASE("The offset moves the sort line up, so a tall sprite sorts by its trunk", "[graphics][batch][ysort]")
+{
+	Registry registry;
+	AddSprite(registry, {10.0f, 20.0f}, 10, 2, true);         // bottom 28
+	AddSprite(registry, {10.0f, 40.0f}, 20, 2, true, -30.0f); // bottom 48, but sorts as 18
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(DrawnU(batch) == std::vector<float>{20.0f, 10.0f});
+}
+
+TEST_CASE("A y-sorted tile layer sorts each tile by its bottom edge with y-sorted sprites", "[graphics][batch][ysort]")
+{
+	Registry registry;
+	const Entity map = AddMap(registry, 1, 3, 20, 2);
+	auto& layer = registry.GetComponent<TileLayer>(map);
+	layer.ySort = true;
+	SetTile(layer, {0, 0}, 1);                        // bottom 20
+	SetTile(layer, {0, 2}, 2);                        // bottom 60
+	AddSprite(registry, {0.0f, 22.0f}, 150, 2, true); // bottom 30: between the two tiles
+
+	DrawBatch batch;
+	batch.Build(registry, Settings(640, 360));
+	CHECK(DrawnU(batch) == std::vector<float>{100.0f, 150.0f, 120.0f});
 }
