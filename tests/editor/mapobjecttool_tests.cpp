@@ -115,3 +115,22 @@ TEST_CASE("Grid actors show as markers with their name and facing", "[editor][ma
 	CHECK(markers[0].cell == editor::GridCell{2, 3});
 	CHECK(markers[0].facing == grid::Direction::Right);
 }
+
+TEST_CASE("Erasing a cell removes its tile, warp and spawn point together", "[editor][maps]")
+{
+	World world;
+	AddLayer(world);
+	const auto tool = editor::WithMapObjects(editor::TileLayerTool(4));
+	tool.paint(world, 1, {1, 1});
+	tool.paint(world, 4, {1, 1});
+	tool.paint(world, 5, {1, 1});
+	tool.paint(world, 5, {2, 2}); // a neighbour that stays
+	REQUIRE(tool.kindAt(world, {1, 1}).has_value());
+	REQUIRE(tool.markers(world).size() == 3);
+
+	tool.erase(world, {1, 1});
+	CHECK_FALSE(tool.kindAt(world, {1, 1}).has_value());
+	const auto markers = tool.markers(world);
+	REQUIRE(markers.size() == 1);
+	CHECK(markers[0].cell == editor::GridCell{2, 2});
+}
