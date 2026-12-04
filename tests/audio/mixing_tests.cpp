@@ -11,6 +11,8 @@ namespace
 {
 	using Catch::Matchers::WithinAbs;
 	using engine::audio::ChooseVoice;
+	using engine::audio::DuckSettings;
+	using engine::audio::StepDuck;
 	using engine::audio::VoiceState;
 } // namespace
 
@@ -141,4 +143,35 @@ TEST_CASE("A voice that could not be made is never chosen", "[audio][mixing]")
 
 	const std::array<VoiceState, 2> none{{{.usable = false}, {.usable = false}}};
 	CHECK(ChooseVoice(none, 9) == none.size());
+}
+
+TEST_CASE("Ducking falls to its level while a jingle plays and comes back after, never overshooting", "[audio][mixing]")
+{
+	const DuckSettings settings{.level = 0.2f, .attackSeconds = 0.1f, .releaseSeconds = 0.5f};
+
+	// Attack: the whole range (1 to 0.2) takes 0.1 s.
+	CHECK_THAT(StepDuck(1.0f, true, settings, 0.05f), WithinAbs(0.6, 1e-5));
+	CHECK_THAT(StepDuck(0.6f, true, settings, 0.05f), WithinAbs(0.2, 1e-5));
+	CHECK(StepDuck(0.25f, true, settings, 5.0f) == 0.2f); // never below the level
+	CHECK(StepDuck(0.2f, true, settings, 0.1f) == 0.2f);
+
+	// Release: back up over 0.5 s.
+	CHECK_THAT(StepDuck(0.2f, false, settings, 0.25f), WithinAbs(0.6, 1e-5));
+	CHECK(StepDuck(0.9f, false, settings, 5.0f) == 1.0f); // never above 1
+	CHECK(StepDuck(1.0f, false, settings, 0.1f) == 1.0f);
+
+	// No time, NaN or negative time: nothing moves.
+	CHECK(StepDuck(0.7f, true, settings, 0.0f) == 0.7f);
+	CHECK(StepDuck(0.7f, true, settings, -1.0f) == 0.7f);
+	CHECK(StepDuck(0.7f, false, settings, std::nanf("")) == 0.7f);
+}
+
+TEST_CASE("A fade time of zero is instant, and a bad level or current value is made safe", "[audio][mixing]")
+{
+	CHECK(StepDuck(1.0f, true, {.level = 0.3f, .attackSeconds = 0.0f, .releaseSeconds = 1.0f}, 0.001f) == 0.3f);
+	CHECK(StepDuck(0.3f, false, {.level = 0.3f, .attackSeconds = 1.0f, .releaseSeconds = -1.0f}, 0.001f) == 1.0f);
+	// A level outside 0 to 1 is clamped, and a current value outside the range is pulled into it.
+	CHECK(StepDuck(1.0f, true, {.level = -4.0f, .attackSeconds = 0.0f}, 0.1f) == 0.0f);
+	CHECK(StepDuck(std::nanf(""), true, {.level = 0.5f, .attackSeconds = 1.0f}, 0.1f) <= 1.0f);
+	CHECK(StepDuck(9.0f, false, {}, 1.0f) == 1.0f);
 }

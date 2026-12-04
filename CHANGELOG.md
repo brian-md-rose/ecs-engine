@@ -14,6 +14,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Tangle Run draws its walls as one `TileLayer`** instead of one sprite entity per wall (the game and the editor's Play; the editor viewport and the scene files are unchanged). The wall tiles are one strip in the atlas, `SpriteClips::wallStrip`, used as the layer's `Tileset`.
 
 ### Added
+- **Jingle bus with music ducking** (`Bus::Jingle`, `AudioDevice::SetDuck`, [docs/audio.md](docs/audio.md)): while a jingle plays the music drops to a set level and swells back after. Per-bus volumes already existed (`SetBusVolume`); the Jingle bus has its own.
 - **Optional terms in queries**: `registry.Each<Position, Optional<Velocity>>(...)` visits every entity with a Position and gives a `Velocity*` (null where missing). An optional term never narrows the query or creates a pool, and mixes with `Without`.
 - **Grid pathfinding and line of sight** (`grid/pathfinding.hpp`, [docs/tilemap.md](docs/tilemap.md)): `FindPath` (A* over the map's flags, with actor avoidance and a search budget), `CellsInFacing`, `SeesInFacing` and `HasLineOfSight`.
 - **Editor: Data tables panel.** `EditorGameConfig::dataTables` and `dataFolder` add a read-only grid of every table with a row filter, hot reload about once a second, and load problems in the Issues panel. `DataTables::TableAt` lists the tables.

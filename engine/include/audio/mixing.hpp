@@ -14,6 +14,7 @@ namespace engine::audio
 		Music,
 		Sfx,
 		Ui,
+		Jingle, // short fanfares (a level-up, an item): while one plays the music is ducked, see DuckSettings
 		Count
 	};
 	inline constexpr std::size_t kBusCount = static_cast<std::size_t>(Bus::Count);
@@ -49,6 +50,21 @@ namespace engine::audio
 	// The playback speed for a sound with this pitchVariance. random is in [0, 1]; 0.5 gives exactly 1. The ratio stays
 	// within SDL's limits.
 	[[nodiscard]] float PitchRatio(float pitchVariance, float random) noexcept;
+
+	// How the music gives way to a jingle: while any sound on Bus::Jingle plays, the music's gain falls to `level` (0
+	// to 1, of what it would be) over `attackSeconds`, and comes back over `releaseSeconds` once the jingle is over. A
+	// time of 0 or less is instant. The Music bus volume and the master volume apply on top.
+	struct DuckSettings
+	{
+		float level = 0.3f;
+		float attackSeconds = 0.08f;
+		float releaseSeconds = 0.8f;
+	};
+
+	// The duck gain (1 for none) after `seconds`, from `current`: falling toward settings.level while `active`, rising
+	// toward 1 when not, each as a straight line at the speed that crosses the whole range in the attack or release
+	// time. Never overshoots, and NaN or negative inputs are treated as no time passing.
+	[[nodiscard]] float StepDuck(float current, bool active, const DuckSettings& settings, float seconds) noexcept;
 
 	// Equal-power crossfade at progress t (0 to 1, clamped): the gain of the track going out and of the one coming in.
 	// out^2 + in^2 is always 1, so the loudness stays level, and both are smooth at the ends.

@@ -78,7 +78,7 @@ namespace engine::audio
 
 	void AudioDevice::ApplyMusicVolume() const
 	{
-		const float volume = VoiceGain(1.0f, busVolumes[static_cast<std::size_t>(Bus::Music)], masterVolume);
+		const float volume = VoiceGain(duckGain, busVolumes[static_cast<std::size_t>(Bus::Music)], masterVolume);
 		if (music) music->SetVolume(volume);
 		for (const auto& track : leaving)
 			track->SetVolume(volume);
@@ -175,9 +175,31 @@ namespace engine::audio
 		});
 	}
 
+	void AudioDevice::SetDuck(const DuckSettings& settings)
+	{
+		duckSettings = settings;
+		duckSettings.level = ClampVolume(settings.level);
+	}
+
 	void AudioDevice::Update()
 	{
 		ReapMusic();
+		const auto now = std::chrono::steady_clock::now();
+		// The first call has no earlier one; a long gap (a pause, a breakpoint) counts as a quarter second at most.
+		const float seconds = lastUpdate == std::chrono::steady_clock::time_point{}
+		                          ? 0.0f
+		                          : std::min(0.25f, std::chrono::duration<float>(now - lastUpdate).count());
+		lastUpdate = now;
+		if (device == 0) return;
+		bool jingle = false;
+		for (const Voice& voice : voices)
+			jingle = jingle || (voice.bus == Bus::Jingle && IsBusy(voice));
+		const float next = StepDuck(duckGain, jingle, duckSettings, seconds);
+		if (next != duckGain)
+		{
+			duckGain = next;
+			ApplyMusicVolume();
+		}
 	}
 
 	bool AudioDevice::PlayMusic(const std::filesystem::path& path, float fadeSeconds, std::string& error)
