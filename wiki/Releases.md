@@ -1,0 +1,18 @@
+# Releases
+
+Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0, minor releases may break things. Latest tag: **v0.9.0** (2026-11-24). Details: [CHANGELOG.md](https://github.com/brian-md-rose/ecs-engine/blob/main/CHANGELOG.md), [releasing.md](https://github.com/brian-md-rose/ecs-engine/blob/main/docs/releasing.md).
+
+| Tag | Date | Headline |
+|---|---|---|
+| v0.6.0 | 2026-11-19 | type registry and JSON scenes |
+| v0.7.0 | 2026-11-19 | optional Dear ImGui overlay, Hierarchy and Inspector |
+| v0.8.0 | 2026-11-19 | standalone editor: Play/Stop, Viewport, undo |
+| v0.9.0 | 2026-11-24 | Assets, Console, Profiler, Build settings, docking, rotation and scale |
+
+## Cutting a release
+
+1. Move `[Unreleased]` in `CHANGELOG.md` under a new version heading and update the compare links.
+2. Set `VERSION x.y.z` in the top-level `CMakeLists.txt`.
+3. PR, CI green, merge to `main`.
+4. Tag the merge commit and push: `git tag -a vx.y.z -m "vx.y.z" && git push origin vx.y.z` (Windows: `scripts/release.bat x.y.z`).
+5. The Release workflow checks the tag against `CMakeLists.txt` and creates the GitHub release from the changelog.
