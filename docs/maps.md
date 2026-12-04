@@ -10,7 +10,7 @@ creates with `MapOwner`.
 | Component | Meaning |
 | --- | --- |
 | `MapOwner{map}` | belongs to the map with this name |
-| `Persistent` | survives map changes, with everything under it (`Parent`), even with a `MapOwner` |
+| `Persistent` | survives map changes, with everything under it (`Parent`), even with a `MapOwner`; if its parent is despawned its `Parent` is removed |
 | `Warp` | a door, stairs or edge: stepping onto `column`, `row` goes to `toMap` |
 | `SpawnPoint{name, column, row, facing}` | a named place to arrive |
 | `WarpTrigger` | tag for the actor that takes warps: the player |
@@ -45,7 +45,7 @@ scheduler.Add(ecs::Phase::Update, "MapTransition", maps::MapTransitionSystem);
 When a `WarpTrigger` actor finishes a step onto a `Warp`, `WarpSystem` calls `MapTransition::Request`. The screen
 fades to `ScreenFade`'s colour, `load` runs while it is covered (so nothing of either map shows), and it fades
 back. While `Busy()` the game should skip reading input, and `WarpSystem` ignores arrivals, so a step cannot be
-taken into a map that is about to go. Game code can also call `Request` itself (a cutscene, a teleport spell).
+taken into a map that is about to go. `load` runs inside the update and must not touch the `MapTransition` resource itself. Game code can also call `Request` (a cutscene, a teleport spell).
 `PlaceActor` also sets the actor's `Interpolation` so it is drawn on its new cell at once; reset a
 `FollowCamera`'s `CameraFollowState` after a change too, so the camera cuts to the new map instead of gliding
 across it.

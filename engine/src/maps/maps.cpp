@@ -57,6 +57,16 @@ namespace engine::maps
 				registry.Destroy(entity);
 				++destroyed;
 			}
+
+			// A kept entity whose parent went with the map is no longer anyone's child.
+			std::vector<ecs::Entity> orphans;
+			registry.Each<ecs::Parent>(
+			    [&](ecs::Entity entity, const ecs::Parent& parent)
+			    {
+				    if (!registry.IsAlive(parent.entity) && kept.contains(entity)) orphans.push_back(entity);
+			    });
+			for (const ecs::Entity orphan : orphans)
+				registry.Remove<ecs::Parent>(orphan);
 			return destroyed;
 		}
 	} // namespace
@@ -156,7 +166,11 @@ namespace engine::maps
 			fade.Update(dt);
 			if (fade.IsCovered())
 			{
-				if (load) load(world, pending);
+				if (load)
+				{
+					const WarpTarget target = pending; // load may do anything to the world, this included
+					load(world, target);
+				}
 				phase = Phase::FadingIn;
 				fade.FadeIn(fadeInSeconds);
 				if (fade.IsClear()) phase = Phase::Idle; // a fade of no length is over at once

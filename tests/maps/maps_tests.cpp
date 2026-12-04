@@ -90,6 +90,25 @@ TEST_CASE("Children of a despawned entity go with it, and persistent children st
 	CHECK(registry.IsAlive(kept));
 }
 
+TEST_CASE("A persistent child of a despawned parent is kept with its own children, and detached", "[maps]")
+{
+	ecs::Registry registry;
+	const Entity parent = registry.Create();
+	registry.Add<MapOwner>(parent, MapOwner{"town"});
+	const Entity child = registry.Create();
+	registry.Add<ecs::Parent>(child, ecs::Parent{parent});
+	registry.Add<Persistent>(child, Persistent{});
+	const Entity grandchild = registry.Create();
+	registry.Add<ecs::Parent>(grandchild, ecs::Parent{child});
+
+	maps::DespawnMap(registry, "town");
+	CHECK_FALSE(registry.IsAlive(parent));
+	CHECK(registry.IsAlive(child));
+	CHECK(registry.IsAlive(grandchild));
+	CHECK_FALSE(registry.HasComponent<ecs::Parent>(child)); // no dangling parent
+	CHECK(registry.HasComponent<ecs::Parent>(grandchild));  // still under the kept child
+}
+
 TEST_CASE("DespawnAllMaps clears every owned entity but not persistent or unowned ones", "[maps]")
 {
 	ecs::Registry registry;
@@ -275,6 +294,20 @@ TEST_CASE("A zero length fade still loads and finishes", "[maps]")
 	CHECK(loads == 1);
 	CHECK(fade.IsClear());
 	CHECK_FALSE(transition.Busy());
+}
+
+TEST_CASE("A transition with no load function still completes", "[maps]")
+{
+	ecs::World world;
+	graphics::ScreenFade fade;
+	maps::MapTransition transition;
+	transition.fadeOutSeconds = 0.05f;
+	transition.fadeInSeconds = 0.05f;
+	transition.Request({.map = "a", .column = 0, .row = 0, .facing = Direction::Down, .spawn = {}});
+	for (int i = 0; i < 30 && transition.Busy(); ++i)
+		transition.Update(world, fade, kStep);
+	CHECK_FALSE(transition.Busy());
+	CHECK(fade.IsClear());
 }
 
 TEST_CASE("Only a WarpTrigger actor that has arrived takes a warp", "[maps]")
