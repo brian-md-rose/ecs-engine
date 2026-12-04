@@ -271,3 +271,28 @@ TEST_CASE("A huge version number in a file is rejected rather than trusted", "[s
 	Write(file, R"({"format": 1, "version": 99999999999})");
 	CHECK(save::LoadSave(file, 1).status == LoadStatus::Corrupt);
 }
+
+TEST_CASE("An older game does not overwrite a newer save that only survives as the backup", "[save][backup]")
+{
+	const TempFolder folder("toonewbackup");
+	const auto file = folder.path / "game.json";
+	REQUIRE(save::WriteSave(file, Document(5, 10)));
+	REQUIRE(save::WriteSave(file, Document(5, 11))); // now there is a backup too
+	Write(file, "damaged");
+	CHECK_FALSE(save::WriteSave(file, Document(3, 1)));
+	CHECK(save::LoadSave(file, 5).document.version == 5); // the backup is still the newer game's save
+}
+
+TEST_CASE("Slots say when they were restored from the backup", "[save][slots]")
+{
+	const TempFolder folder("slotbackup");
+	const auto file = save::SlotPath(folder.path, 1);
+	REQUIRE(save::WriteSave(file, Document(4, 7)));
+	REQUIRE(save::WriteSave(file, Document(4, 8)));
+	CHECK_FALSE(save::ListSlots(folder.path, 1)[0].usedBackup);
+	Write(file, "damaged");
+	const auto slots = save::ListSlots(folder.path, 1);
+	CHECK(slots[0].status == LoadStatus::Ok);
+	CHECK(slots[0].usedBackup);
+	CHECK(slots[0].version == 4);
+}

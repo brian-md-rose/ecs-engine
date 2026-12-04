@@ -72,13 +72,12 @@ namespace engine::save
 			return parsed;
 		}
 
-		// Reads file, or its ".bak" if the file is missing or bad. A save from a newer game is not replaced by its
-		// backup. A missing file with only a damaged backup is Corrupt, not Missing, so a slot picker and a loader agree.
+		// Reads file, or its ".bak" if the file is missing or bad. A missing file with only a damaged backup is Corrupt, not Missing, so a slot picker and a loader agree.
 		[[nodiscard]] Parsed ReadWithFallback(const std::filesystem::path& file, bool& usedBackup)
 		{
 			usedBackup = false;
 			Parsed parsed = ReadDocument(file);
-			if (parsed.status == LoadStatus::Ok || parsed.status == LoadStatus::TooNew) return parsed;
+			if (parsed.status == LoadStatus::Ok) return parsed;
 			Parsed backup = ReadDocument(BackupPath(file));
 			if (backup.status == LoadStatus::Ok)
 			{
@@ -122,11 +121,14 @@ namespace engine::save
 	bool WriteSave(const std::filesystem::path& file, const SaveDocument& document)
 	{
 		const Parsed existing = ReadDocument(file);
-		// A save from a newer game is never overwritten, or a downgrade would destroy it. DeleteSlot clears one on purpose.
-		if (existing.status == LoadStatus::Ok && existing.document.version > document.version)
+		// A save from a newer game is never overwritten, or a downgrade would destroy it, whether it is in the file or
+		// only in the backup behind a damaged file. DeleteSlot clears one on purpose.
+		bool fromBackup = false;
+		const Parsed readable = existing.status == LoadStatus::Ok ? existing : ReadWithFallback(file, fromBackup);
+		if (readable.status == LoadStatus::Ok && readable.document.version > document.version)
 		{
 			core::LogWarning("not overwriting " + file.string() + ": it was saved by a newer version of the game (save version " +
-			                 std::to_string(existing.document.version) + ", this game writes " +
+			                 std::to_string(readable.document.version) + ", this game writes " +
 			                 std::to_string(document.version) + ")");
 			return false;
 		}
@@ -191,6 +193,7 @@ namespace engine::save
 			bool usedBackup = false;
 			Parsed parsed = ReadWithFallback(SlotPath(folder, slot), usedBackup);
 			info.status = parsed.status;
+			info.usedBackup = usedBackup;
 			if (parsed.status == LoadStatus::Ok)
 			{
 				info.meta = std::move(parsed.document.meta);

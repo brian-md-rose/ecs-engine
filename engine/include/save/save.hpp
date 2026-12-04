@@ -96,10 +96,11 @@ namespace engine::save
 		LoadStatus status = LoadStatus::Missing;
 		core::JsonValue meta = core::JsonValue::Object(); // for the slot picker; empty unless Ok
 		int version = 0;
+		bool usedBackup = false; // the main file was bad, so meta and version come from the previous save
 	};
 
 	// The state of slots 1 to count, for a "load game" screen: Missing slots are empty. Does not migrate; meta is
-	// read as written.
+	// read as written. Compare version with your own to grey out a slot a newer game wrote (LoadSave says TooNew).
 	[[nodiscard]] std::vector<SlotInfo> ListSlots(const std::filesystem::path& folder, int count);
 
 	// Removes the slot's save and its backup. True if there is nothing left afterwards.
