@@ -164,3 +164,46 @@ TEST_CASE("Music is ducked while a jingle plays", "[audio][device][duck]")
 	audio.SetBusVolume(Bus::Jingle, 0.5f);
 	CHECK(audio.BusVolume(Bus::Jingle) == 0.5f);
 }
+
+TEST_CASE("The duck is released once the jingle has finished", "[audio][device][duck]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.1f}}};
+	const auto jingle = engine::audio::Synthesize(tones);
+	audio.SetDuck({.level = 0.25f, .attackSeconds = 0.0f, .releaseSeconds = 0.0f});
+	audio.Update(); // the first call has no earlier one to measure from
+	audio.Play(jingle, {.bus = Bus::Jingle});
+	audio.Update();
+	CHECK(audio.DuckGain() == 0.25f);
+
+	// The dummy driver takes the samples in real time; give it a few seconds at most to finish a tenth of one.
+	for (int i = 0; i < 60 && audio.DuckGain() < 1.0f; ++i)
+	{
+		Wait(50);
+		audio.Update();
+	}
+	CHECK(audio.DuckGain() == 1.0f);
+}
+
+TEST_CASE("A gradual duck moves a little each update and never past its level", "[audio][device][duck]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 5.0f}}};
+	const auto jingle = engine::audio::Synthesize(tones);
+	audio.SetDuck({.level = 0.5f, .attackSeconds = 0.2f, .releaseSeconds = 0.2f});
+	audio.Update();
+	audio.Play(jingle, {.bus = Bus::Jingle});
+	Wait(60);
+	audio.Update();
+	CHECK(audio.DuckGain() < 1.0f);
+	for (int i = 0; i < 20 && audio.DuckGain() > 0.5f; ++i)
+	{
+		Wait(50);
+		audio.Update();
+	}
+	CHECK(audio.DuckGain() == 0.5f);
+}

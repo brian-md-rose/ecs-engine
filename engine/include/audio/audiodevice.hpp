@@ -84,15 +84,15 @@ namespace engine::audio
 		void SetMasterVolume(float volume);
 		[[nodiscard]] float MasterVolume() const noexcept { return masterVolume; }
 
-		// Call once a frame: removes the tracks that have finished fading out, which would otherwise keep their stream
-		// and decoder until the next PlayMusic or StopMusic, and moves the music's ducking along by the time since the
-		// last call. (Without calls the music is not ducked or let back up.)
 		// How far, and how fast, the music gives way while a sound on Bus::Jingle plays (see DuckSettings).
 		void SetDuck(const DuckSettings& settings);
 		[[nodiscard]] const DuckSettings& Duck() const noexcept { return duckSettings; }
 		// What the music is scaled by right now because of ducking: 1 for none. For tests and meters.
 		[[nodiscard]] float DuckGain() const noexcept { return duckGain; }
 
+		// Call once a frame: removes the tracks that have finished fading out, which would otherwise keep their stream
+		// and decoder until the next PlayMusic or StopMusic, and moves the music's ducking along by the time since the
+		// last call. (Without calls the music is not ducked or let back up.)
 		void Update();
 		// How many tracks are still fading out, for tests.
 		[[nodiscard]] std::size_t FadingTrackCount() const noexcept { return leaving.size(); }
