@@ -149,6 +149,9 @@ namespace engine::data
 
 	bool DataTables::Load(const std::filesystem::path& folder, ecs::Issues& issues)
 	{
+		// Stamp the files before reading them, so a write that lands during the load is seen as a change next time. A
+		// failed load is not retried until a file changes again.
+		Look(folder);
 		const std::size_t errorsBefore = issues.errors.size();
 		std::vector<std::unique_ptr<Pending>> pending(entries.size());
 		std::vector<bool> failed(entries.size(), false);
@@ -196,7 +199,6 @@ namespace engine::data
 			}
 		}
 
-		Look(folder); // a failed load is not retried until a file changes
 		if (issues.errors.size() != errorsBefore) return false;
 		for (std::size_t i = 0; i < entries.size(); ++i)
 			entries[i].table->Commit(std::move(pending[i]));
