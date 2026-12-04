@@ -50,6 +50,12 @@ namespace engine::grid
 			return options.reachAdjacent ? Distance(cell, to) == 1 : cell == to;
 		};
 		if (from == to || (options.reachAdjacent && Distance(from, to) == 1)) return {};
+		// Steps still to go at best: to the goal, or to a cell next to it (one less), so the estimate never
+		// overshoots and the first path found is the shortest.
+		const auto estimate = [&](Cell cell)
+		{
+			return options.reachAdjacent ? std::max(0, Distance(cell, to) - 1) : Distance(cell, to);
+		};
 
 		struct Visit
 		{
@@ -59,7 +65,7 @@ namespace engine::grid
 		std::unordered_map<std::uint64_t, Visit> seen;
 		std::priority_queue<Node, std::vector<Node>, std::greater<>> open;
 		seen[Key(from)] = {0, from};
-		open.push({Distance(from, to), 0, from});
+		open.push({estimate(from), 0, from});
 
 		std::size_t visited = 0;
 		while (!open.empty())
@@ -86,7 +92,7 @@ namespace engine::grid
 				const auto known = seen.find(Key(next));
 				if (known != seen.end() && known->second.steps <= steps) continue;
 				seen[Key(next)] = {steps, node.cell};
-				open.push({steps + Distance(next, to), steps, next});
+				open.push({steps + estimate(next), steps, next});
 			}
 		}
 		return {};

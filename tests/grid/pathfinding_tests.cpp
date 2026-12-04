@@ -209,3 +209,18 @@ TEST_CASE("SeesInFacing answers whether a target is in the line of sight", "[gri
 	CHECK_FALSE(SeesInFacing(map.registry, {0, 0}, Direction::Down, 5, {4, 0}));  // wrong way
 	CHECK_FALSE(SeesInFacing(map.registry, {0, 1}, Direction::Right, 6, {5, 1})); // behind the wall
 }
+
+TEST_CASE("Reaching a neighbour of the goal takes the nearest one by the real way round", "[grid][path]")
+{
+	// The goal (3,1) is walled on its left; the nearest neighbour to walk to is above it, not the one the straight
+	// line points at.
+	Map map({".....",
+	         "..#..",
+	         "..#.."});
+	PathOptions options;
+	options.reachAdjacent = true;
+	const auto path = FindPath(map.registry, {0, 1}, {3, 1}, options);
+	REQUIRE_FALSE(path.empty());
+	CHECK(path.size() == 4); // (0,0) (1,0) (2,0) (3,0)
+	CHECK(path.back() == Cell{3, 0});
+}
