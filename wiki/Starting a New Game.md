@@ -6,7 +6,7 @@ A game lives in its own repository and takes the engine as a tagged release. Ful
 include(FetchContent)
 FetchContent_Declare(ecs_engine
     GIT_REPOSITORY https://github.com/brian-md-rose/ecs-engine.git
-    GIT_TAG        v0.9.0
+    GIT_TAG        v0.14.0
     GIT_SUBMODULES thirdparty/SDL   # add thirdparty/imgui for the editor
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(ecs_engine)
