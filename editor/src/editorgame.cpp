@@ -230,8 +230,17 @@ namespace engine::editor
 			dataGrid = BuildTableGrid(tables.TableAt(static_cast<std::size_t>(dataTable)));
 			gridTable = dataTable;
 			gridGeneration = tables.Generation();
+			dataShownFilter.clear();
+			dataShownStale = true;
 		}
-		const std::vector<std::size_t> shown = MatchingRows(dataGrid, dataFilter);
+		// The matching rows are worked out again only when the filter or the grid changed.
+		if (dataShownStale || dataShownFilter != dataFilter)
+		{
+			dataShown = MatchingRows(dataGrid, dataFilter);
+			dataShownFilter = dataFilter;
+			dataShownStale = false;
+		}
+		const std::vector<std::size_t>& shown = dataShown;
 		ImGui::TextDisabled("%zu of %zu rows. Edit the .json file; changes are picked up when it is saved.", shown.size(),
 		                    dataGrid.rows.size());
 		if (ImGui::BeginTable("##rows", static_cast<int>(dataGrid.columns.size()),

@@ -1,7 +1,9 @@
 #include "editor/tablegrid.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
+#include <charconv>
 #include <cstdint>
 #include <utility>
 
@@ -18,15 +20,10 @@ namespace engine::editor
 			if (const auto whole = value.AsInt()) return std::to_string(*whole);
 			if (const auto number = value.AsDouble())
 			{
-				std::string shown = std::to_string(*number);
-				// 1.500000 reads better as 1.5, and 2.000000 as 2.
-				if (shown.find('.') != std::string::npos)
-				{
-					while (shown.back() == '0')
-						shown.pop_back();
-					if (shown.back() == '.') shown.pop_back();
-				}
-				return shown;
+				// The shortest text that reads back as the same number: 1.5, 2, 0.0000004.
+				std::array<char, 40> buffer{};
+				const auto done = std::to_chars(buffer.data(), buffer.data() + buffer.size(), *number);
+				return std::string(buffer.data(), done.ptr);
 			}
 			if (const core::JsonArray* items = value.AsArray())
 			{

@@ -75,3 +75,17 @@ TEST_CASE("An empty table has only the id column", "[editor][data]")
 	CHECK(grid.columns.size() == 1);
 	CHECK(grid.rows.empty());
 }
+
+TEST_CASE("A field a row leaves out shows its default, and small numbers keep their digits", "[editor][data]")
+{
+	const auto table = MakeTable(R"({"rows":{
+		"a":{"name":"A"},
+		"b":{"name":"B","speed":0.0000004,"moves":["x"]}}})");
+	const editor::TableGrid grid = editor::BuildTableGrid(table);
+	REQUIRE(grid.columns.size() == 6); // id, name, hp, speed, boss, moves
+	CHECK(grid.columns[3] == "speed");
+	CHECK(grid.rows[0][3] == "1");   // the struct default
+	CHECK(grid.rows[0][5].empty()); // no moves
+	CHECK(grid.rows[1][3] == "4e-07");
+	CHECK(grid.rows[1][5] == "x");
+}

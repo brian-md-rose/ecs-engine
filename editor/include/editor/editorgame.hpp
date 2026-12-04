@@ -154,6 +154,9 @@ namespace engine::editor
 		std::uint64_t gridGeneration = ~std::uint64_t{0}; // the tables' generation dataGrid was built from
 		int gridTable = -1;             // the table dataGrid shows
 		TableGrid dataGrid;
+		std::vector<std::size_t> dataShown; // the rows of dataGrid that match dataFilter
+		std::string dataShownFilter;        // the filter dataShown was worked out for
+		bool dataShownStale = true;
 		std::vector<ShownIssue> shownIssues;
 		Action pendingAction = Action::None;
 		std::string pendingName;
