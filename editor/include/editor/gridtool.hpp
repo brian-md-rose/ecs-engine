@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <functional>
 #include <optional>
 #include <string>
@@ -79,6 +80,14 @@ namespace engine::editor
 	// The stamp's cells as they land with its top-left on at, leaving out any that fall outside the grid.
 	[[nodiscard]] std::vector<StampedCell> StampCells(const GridStamp& stamp, const GridInfo& grid, GridCell at);
 
+	// A colour wash the editor can lay over the cells, to show what the scene means by them (blocked cells, water). The
+	// colour is 0xRRGGBBAA; 0, or any colour with no alpha, draws nothing.
+	struct GridOverlay
+	{
+		std::string name;
+		std::function<std::uint32_t(ecs::World&, GridCell)> color;
+	};
+
 	// What a game gives the standalone editor to paint a scene made of grid cells (Tangle Run's maze). The editor
 	// shows a palette in the Viewport and calls these between frames, on the edit world only, never while playing.
 	struct GridTool
@@ -104,5 +113,14 @@ namespace engine::editor
 
 		// What is wrong with the scene as it stands, or an empty string; shown above the Viewport.
 		std::function<std::string(ecs::World&)> problems;
+
+		// Washes the editor can switch on over the grid, each with a checkbox. Drawn on the edit world only.
+		std::vector<GridOverlay> overlays;
+
+		// For a scene with several layers of cells: their names, in order (a combo box is shown when there are two or
+		// more), the one being painted, and a way to change it. Leave all three out for a single grid.
+		std::function<std::vector<std::string>(ecs::World&)> layers;
+		std::function<std::size_t(ecs::World&)> selectedLayer;
+		std::function<void(ecs::World&, std::size_t)> selectLayer;
 	};
 } // namespace engine::editor

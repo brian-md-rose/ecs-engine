@@ -763,6 +763,41 @@ namespace engine::editor
 			draw->AddLine(toWindow(grid.x, y), toWindow(grid.x + width, y), lineColor);
 		}
 
+		// The washes switched on: each cell the overlay colours is filled before the brush outline goes on top.
+		for (std::size_t i = 0; i < config.gridTool.overlays.size() && i < overlayOn.size(); ++i)
+		{
+			if (overlayOn[i] == 0 || !config.gridTool.overlays[i].color) continue;
+			// Only the cells on screen: the clip rectangle's corners, as cells.
+			const ImVec2 clipMin = draw->GetClipRectMin();
+			const ImVec2 clipMax = draw->GetClipRectMax();
+			const graphics::Position topLeft = view.ToPicture({clipMin.x, clipMin.y}, origin);
+			const graphics::Position bottomRight = view.ToPicture({clipMax.x, clipMax.y}, origin);
+			const auto cellRange = [](float from, float to, float start, float size, int count)
+			{
+				// Clamped as floats first: a huge or NaN clip rectangle must not reach the int conversion.
+				const auto cells = [&](float edge)
+				{
+					const float at = std::floor((edge - start) / size);
+					return at >= 0.0F ? (at < static_cast<float>(count) ? static_cast<int>(at) : count) : 0;
+				};
+				return std::pair{cells(from), std::min(cells(to) + 1, count)};
+			};
+			const auto [firstColumn, endColumn] = cellRange(topLeft.x, bottomRight.x, grid.x, grid.cellWidth, grid.columns);
+			const auto [firstRow, endRow] = cellRange(topLeft.y, bottomRight.y, grid.y, grid.cellHeight, grid.rows);
+			for (int row = firstRow; row < endRow; ++row)
+			{
+				for (int column = firstColumn; column < endColumn; ++column)
+				{
+					const std::uint32_t rgba = config.gridTool.overlays[i].color(edit->world, {column, row});
+					if ((rgba & 0xFFU) == 0) continue;
+					const float x = grid.x + static_cast<float>(column) * grid.cellWidth;
+					const float y = grid.y + static_cast<float>(row) * grid.cellHeight;
+					draw->AddRectFilled(toWindow(x, y), toWindow(x + grid.cellWidth, y + grid.cellHeight),
+					                    IM_COL32((rgba >> 24) & 0xFFU, (rgba >> 16) & 0xFFU, (rgba >> 8) & 0xFFU, (rgba & 0xFFU) / 2U));
+				}
+			}
+		}
+
 		const std::optional<GridCell> under = CellAt(grid, view.ToPicture({io.MousePos.x, io.MousePos.y}, origin));
 		if (under && ImGui::IsItemHovered())
 		{
@@ -1055,6 +1090,28 @@ namespace engine::editor
 					ImGui::SameLine();
 				}
 				ImGui::NewLine();
+			}
+			if (tool.layers && tool.selectLayer && tool.selectedLayer)
+			{
+				const std::vector<std::string> names = tool.layers(edit->world);
+				if (names.size() >= 2)
+				{
+					const std::size_t current = tool.selectedLayer(edit->world);
+					ImGui::SetNextItemWidth(160.0F);
+					if (ImGui::BeginCombo("Layer", current < names.size() ? names[current].c_str() : ""))
+					{
+						for (std::size_t i = 0; i < names.size(); ++i)
+							if (ImGui::Selectable(names[i].c_str(), i == current)) tool.selectLayer(edit->world, i);
+						ImGui::EndCombo();
+					}
+				}
+			}
+			overlayOn.resize(tool.overlays.size(), 0);
+			for (std::size_t i = 0; i < tool.overlays.size(); ++i)
+			{
+				ImGui::SameLine();
+				bool on = overlayOn[i] != 0;
+				if (ImGui::Checkbox(tool.overlays[i].name.c_str(), &on)) overlayOn[i] = on ? 1 : 0;
 			}
 			if (tool.problems)
 			{

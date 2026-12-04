@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "ecs/name.hpp"
 #include "ecs/world.hpp"
 #include "editor/tilelayertool.hpp"
 #include "graphics/transform.hpp"
@@ -95,4 +96,67 @@ TEST_CASE("A negative stored tile number reads as empty in the tile layer tool",
 	const auto tool = engine::editor::TileLayerTool(4);
 	CHECK_FALSE(tool.kindAt(world, {0, 0}).has_value());
 	CHECK(tool.kindAt(world, {1, 0}) == 0);
+}
+
+TEST_CASE("The tile layer tool lists its layers and paints the one chosen", "[editor][tilemap]")
+{
+	World world;
+	const Entity first = AddLayer(world, {0, 0}, 16, 3, 3);
+	const Entity second = AddLayer(world, {0, 0}, 16, 3, 3);
+	world.registry.Add<engine::ecs::Name>(second, engine::ecs::Name{"Roofs"});
+	const auto tool = engine::editor::TileLayerTool(4);
+
+	const auto names = tool.layers(world);
+	REQUIRE(names.size() == 2);
+	CHECK(names[1] == "Roofs");
+	CHECK(tool.selectedLayer(world) == 0);
+
+	tool.paint(world, 1, {0, 0});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(first), {0, 0}) == 2);
+
+	tool.selectLayer(world, 1);
+	CHECK(tool.selectedLayer(world) == 1);
+	tool.paint(world, 2, {1, 1});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(second), {1, 1}) == 3);
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(first), {1, 1}) == kNoTile);
+
+	tool.selectLayer(world, 9); // out of range: keeps the choice
+	CHECK(tool.selectedLayer(world) == 1);
+	world.registry.Destroy(second); // a chosen layer that is gone falls back to the first
+	CHECK(tool.selectedLayer(world) == 0);
+}
+
+TEST_CASE("The properties overlay colours cells by what their tiles mean", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 16, 5, 1);
+	auto& layer = world.registry.GetComponent<TileLayer>(entity);
+	auto& tileset = world.registry.GetComponent<Tileset>(layer.tileset);
+	tileset.flags = {kSolid, kWater, kOneWayUp, kFirstGameFlag};
+	tileset.source = {0, 0, 64, 16};
+	SetTile(layer, {0, 0}, 1);
+	SetTile(layer, {1, 0}, 2);
+	SetTile(layer, {2, 0}, 4);
+	SetTile(layer, {3, 0}, 3);
+	SetTile(layer, {4, 0}, 0);
+
+	const auto tool = engine::editor::TileLayerTool(4);
+	REQUIRE(tool.overlays.size() == 1);
+	const auto& color = tool.overlays[0].color;
+	CHECK(color(world, {0, 0}) == 0xE03030A0U);
+	CHECK(color(world, {1, 0}) == 0x3070E0A0U);
+	CHECK(color(world, {2, 0}) == 0x30C050A0U);
+	CHECK(color(world, {3, 0}) == 0xE0C030A0U); // one-way up: yellow
+	CHECK(color(world, {4, 0}) == 0);           // no tile, no flags
+}
+
+TEST_CASE("The properties overlay leaves cells no property layer covers undrawn", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 16, 2, 1);
+	const auto tool = engine::editor::TileLayerTool(4);
+	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // covered, no flags
+	CHECK(tool.overlays[0].color(world, {5, 5}) == 0); // outside every layer: CellFlags says solid, the overlay does not
+	world.registry.GetComponent<TileLayer>(entity).properties = false;
+	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // no layer with properties on
 }
