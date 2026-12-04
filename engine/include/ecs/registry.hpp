@@ -22,6 +22,30 @@ namespace engine::ecs
 
 	template <Component... Ts> inline constexpr Exclude<Ts...> Without{};
 
+	// A term for Registry::Each that may be missing: Each<Position, Optional<Velocity>>(...) visits every entity with a
+	// Position, and the callback gets a Velocity* that is null where the entity has none. The first term of an Each must
+	// be a required component (the lookup is driven by the required ones), and an Optional term never narrows the
+	// query or creates a pool.
+	template <Component T> struct Optional
+	{
+	};
+
+	namespace detail
+	{
+		template <typename T> struct QueryTerm
+		{
+			static constexpr bool kOptional = false;
+			using Component = T;
+			using Argument = T&;
+		};
+		template <typename T> struct QueryTerm<Optional<T>>
+		{
+			static constexpr bool kOptional = true;
+			using Component = T;
+			using Argument = T*;
+		};
+	} // namespace detail
+
 	class Registry
 	{
 		std::vector<std::uint32_t> generations;
@@ -223,14 +247,32 @@ namespace engine::ecs
 			auto& first = *pool;
 			[&](auto... rest) // look up the pools once, not per entity
 			{
-				if (!(rest && ...)) return;
+				// A pool that does not exist is fine for an Optional term (always absent), not for a required one.
+				if (!((detail::QueryTerm<Rest>::kOptional || rest != nullptr) && ...)) return;
+
+				// Whether the entity has what the term needs, and what the callback gets for it.
+				[[maybe_unused]] const auto has = [](Entity entity, auto term, const auto* termPool)
+				{
+					return decltype(term)::kOptional || termPool->HasComponent(entity);
+				};
+				[[maybe_unused]] const auto fetch = [](Entity entity, auto term, auto* termPool) -> typename decltype(term)::Argument
+				{
+					if constexpr (decltype(term)::kOptional)
+						return termPool != nullptr && termPool->HasComponent(entity) ? &termPool->GetComponent(entity) : nullptr;
+					else
+						return termPool->GetComponent(entity);
+				};
 
 				const std::span<const Entity> ents = first.Entities();
 
 				// Pick the smallest pool. Safe to hold the span: structural changes,
 				// which could reallocate it, assert while iterating.
 				std::span<const Entity> driver = ents;
-				((driver = rest->Entities().size() < driver.size() ? rest->Entities() : driver), ...);
+				[[maybe_unused]] const auto consider = [&driver](bool optional, const auto* termPool)
+				{
+					if (!optional && termPool->Entities().size() < driver.size()) driver = termPool->Entities();
+				};
+				(consider(detail::QueryTerm<Rest>::kOptional, rest), ...);
 
 				if (driver.data() == ents.data())
 				{
@@ -238,9 +280,9 @@ namespace engine::ecs
 					const std::span<First> data = first.Data();
 					for (std::size_t i = 0; i < ents.size(); ++i)
 					{
-						if ((rest->HasComponent(ents[i]) && ...) && !skip(ents[i]))
+						if ((has(ents[i], detail::QueryTerm<Rest>{}, rest) && ...) && !skip(ents[i]))
 						{
-							f(ents[i], data[i], rest->GetComponent(ents[i])...);
+							f(ents[i], data[i], fetch(ents[i], detail::QueryTerm<Rest>{}, rest)...);
 						}
 					}
 					return;
@@ -248,12 +290,12 @@ namespace engine::ecs
 
 				for (const Entity entity : driver)
 				{
-					if (first.HasComponent(entity) && (rest->HasComponent(entity) && ...) && !skip(entity))
+					if (first.HasComponent(entity) && (has(entity, detail::QueryTerm<Rest>{}, rest) && ...) && !skip(entity))
 					{
-						f(entity, first.GetComponent(entity), rest->GetComponent(entity)...);
+						f(entity, first.GetComponent(entity), fetch(entity, detail::QueryTerm<Rest>{}, rest)...);
 					}
 				}
-			}(FindPool<Rest>()...);
+			}(FindPool<typename detail::QueryTerm<Rest>::Component>()...);
 		}
 
 	public:
