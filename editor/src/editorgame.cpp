@@ -767,9 +767,22 @@ namespace engine::editor
 		for (std::size_t i = 0; i < config.gridTool.overlays.size() && i < overlayOn.size(); ++i)
 		{
 			if (overlayOn[i] == 0 || !config.gridTool.overlays[i].color) continue;
-			for (int row = 0; row < grid.rows; ++row)
+			// Only the cells on screen: the clip rectangle's corners, as cells.
+			const ImVec2 clipMin = draw->GetClipRectMin();
+			const ImVec2 clipMax = draw->GetClipRectMax();
+			const graphics::Position topLeft = view.ToPicture({clipMin.x, clipMin.y}, origin);
+			const graphics::Position bottomRight = view.ToPicture({clipMax.x, clipMax.y}, origin);
+			const auto cellRange = [](float from, float to, float start, float size, int count)
 			{
-				for (int column = 0; column < grid.columns; ++column)
+				const int first = static_cast<int>(std::floor((from - start) / size));
+				const int last = static_cast<int>(std::floor((to - start) / size));
+				return std::pair{std::clamp(first, 0, count), std::clamp(last + 1, 0, count)};
+			};
+			const auto [firstColumn, endColumn] = cellRange(topLeft.x, bottomRight.x, grid.x, grid.cellWidth, grid.columns);
+			const auto [firstRow, endRow] = cellRange(topLeft.y, bottomRight.y, grid.y, grid.cellHeight, grid.rows);
+			for (int row = firstRow; row < endRow; ++row)
+			{
+				for (int column = firstColumn; column < endColumn; ++column)
 				{
 					const std::uint32_t rgba = config.gridTool.overlays[i].color(edit->world, {column, row});
 					if ((rgba & 0xFFU) == 0) continue;

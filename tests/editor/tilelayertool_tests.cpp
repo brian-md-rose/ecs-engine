@@ -145,3 +145,14 @@ TEST_CASE("The properties overlay colours cells by what their tiles mean", "[edi
 	CHECK(color(world, {1, 0}) == 0x3070E0A0U);
 	CHECK(color(world, {2, 0}) == 0x30C050A0U);
 }
+
+TEST_CASE("The properties overlay leaves cells no property layer covers undrawn", "[editor][tilemap]")
+{
+	World world;
+	const Entity entity = AddLayer(world, {0, 0}, 16, 2, 1);
+	const auto tool = engine::editor::TileLayerTool(4);
+	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // covered, no flags
+	CHECK(tool.overlays[0].color(world, {5, 5}) == 0); // outside every layer: CellFlags says solid, the overlay does not
+	world.registry.GetComponent<TileLayer>(entity).properties = false;
+	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // no layer with properties on
+}

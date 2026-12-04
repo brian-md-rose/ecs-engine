@@ -63,7 +63,7 @@ To paint a layer, give the editor `TileLayerTool(tileCount)` as `EditorGameConfi
 first layer (or the one a callback picks). With two or more layers the Viewport shows a **Layer** list (layers are
 named by their `Name`, else "Layer <id>") to choose which one is painted, and a **Properties** checkbox that washes
 each cell by its flags (all layers with `properties` on, as `CellFlags` reads them): red solid, blue water, yellow
-ledge, green the game's own flags. Other tools can add washes through `GridTool::overlays`. The palette lists tile
+ledge, green the game's own flags. Cells no layer with `properties` covers are left plain, although `CellFlags` reads them as solid. Only the cells on screen are drawn. Other tools can add washes through `GridTool::overlays`. The palette lists tile
 numbers for now; a picture palette comes with the rest of the editor work for tile maps.
 
 ## Walking on the map: `GridActor`

@@ -128,6 +128,12 @@ namespace engine::editor
 		tool.overlays.push_back({.name = "Properties",
 		                         .color = [](ecs::World& world, GridCell cell)
 		{
+			// A cell no layer with `properties` covers reads as solid to CellFlags (the map edge), but nothing there
+			// declared it, so nothing is drawn.
+			bool covered = false;
+			world.registry.Each<TileLayer>([&](ecs::Entity, const TileLayer& layer)
+			{ covered = covered || (layer.properties && tilemap::InBounds(layer, {cell.column, cell.row})); });
+			if (!covered) return std::uint32_t{0};
 			return FlagColor(tilemap::CellFlags(world.registry, {cell.column, cell.row}));
 		}});
 		tool.layers = [](ecs::World& world)
