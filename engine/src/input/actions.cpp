@@ -1,6 +1,7 @@
 #include "input/actions.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "core/assert.hpp"
 #include "core/log.hpp"
@@ -138,6 +139,12 @@ namespace engine::input
 			Remove(action.buttons, button);
 	}
 
+	void ActionMap::UnbindEverywhere(PadDirection direction)
+	{
+		for (Action& action : actions)
+			Remove(action.directions, direction);
+	}
+
 	std::span<const Key> ActionMap::Keys(ActionId action) const
 	{
 		return At(action).keys;
@@ -169,6 +176,16 @@ namespace engine::input
 		for (std::size_t i = 0; i < actions.size(); ++i)
 		{
 			if (std::ranges::find(actions[i].buttons, button) != actions[i].buttons.end()) found.push_back(i);
+		}
+		return found;
+	}
+
+	std::vector<ActionId> ActionMap::ActionsUsing(PadDirection direction) const
+	{
+		std::vector<ActionId> found;
+		for (std::size_t i = 0; i < actions.size(); ++i)
+		{
+			if (std::ranges::find(actions[i].directions, direction) != actions[i].directions.end()) found.push_back(i);
 		}
 		return found;
 	}

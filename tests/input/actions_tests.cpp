@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <vector>
 
 #include "core/json.hpp"
 #include "input/actions.hpp"
@@ -345,4 +346,19 @@ TEST_CASE("Every pad button and direction has a name that finds it again", "[inp
 		CHECK_FALSE(PadButtonName(static_cast<PadButton>(i)).empty());
 	for (const PadDirection direction : {PadDirection::Up, PadDirection::Down, PadDirection::Left, PadDirection::Right})
 		CHECK(FindPadDirection(PadDirectionName(direction)) == direction);
+}
+
+TEST_CASE("Pad directions can be looked up and cleared everywhere", "[input][actions]")
+{
+	ActionMap actions;
+	const ActionId a = actions.Define("A");
+	const ActionId b = actions.Define("B");
+	actions.Bind(a, PadDirection::Up);
+	actions.Bind(b, PadDirection::Up);
+	actions.Bind(b, PadDirection::Down);
+	CHECK(actions.ActionsUsing(PadDirection::Up) == std::vector<ActionId>{a, b});
+	CHECK(actions.ActionsUsing(PadDirection::Left).empty());
+	actions.UnbindEverywhere(PadDirection::Up);
+	CHECK(actions.PadDirections(a).empty());
+	CHECK(actions.PadDirections(b).size() == 1);
 }

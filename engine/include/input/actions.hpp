@@ -65,6 +65,7 @@ namespace engine::input
 		void ClearBindings(ActionId action);
 		void UnbindEverywhere(Key key);
 		void UnbindEverywhere(PadButton button);
+		void UnbindEverywhere(PadDirection direction);
 
 		[[nodiscard]] std::span<const Key> Keys(ActionId action) const;
 		[[nodiscard]] std::span<const PadButton> PadButtons(ActionId action) const;
@@ -73,6 +74,7 @@ namespace engine::input
 		// The actions a key or button is bound to, for a rebinding screen to show a clash.
 		[[nodiscard]] std::vector<ActionId> ActionsUsing(Key key) const;
 		[[nodiscard]] std::vector<ActionId> ActionsUsing(PadButton button) const;
+		[[nodiscard]] std::vector<ActionId> ActionsUsing(PadDirection direction) const;
 
 		// Reads this update's devices. seconds is the time the update covers, for Repeated. The keyboard-only form
 		// ignores pads.

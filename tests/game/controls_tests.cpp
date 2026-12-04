@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "controls.hpp"
+#include "core/json.hpp"
 #include "input/keyboard.hpp"
 
 namespace
@@ -240,4 +241,15 @@ TEST_CASE("Controls binds one action per key and sets up the pad directions", "[
 	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveUp))[0] == PadDirection::Up);
 	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveRight))[0] == PadDirection::Right);
 	CHECK(map.PadDirections(static_cast<std::size_t>(Action::Confirm)).empty());
+}
+
+TEST_CASE("A file loaded straight into the bindings is not held to one action per key", "[game][controls]")
+{
+	Controls controls;
+	const auto parsed = engine::core::ParseJson(R"({ "actions": {
+	  "Confirm": { "keys": ["Q"] }, "Pause": { "keys": ["Q"] } } })");
+	REQUIRE(parsed.value.has_value());
+	REQUIRE(controls.Bindings().FromJson(*parsed.value));
+	CHECK(controls.Bindings().ActionsUsing(Key::Q).size() == 2); // the map allows it; Bind and BindPad do not
+	CHECK(controls.GetBinding(Key::Q) == Action::Pause);         // the first in Action order of the two
 }
