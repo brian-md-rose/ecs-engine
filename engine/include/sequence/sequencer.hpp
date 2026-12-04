@@ -66,8 +66,8 @@ namespace engine::sequence
 		// a Sequencer built by the caller and moved in.
 		template <typename... Branches> Sequencer& Together(Branches&&... branches)
 		{
-			static_assert((std::is_same_v<std::remove_cvref_t<Branches>, Sequencer> && ...),
-			              "Together takes Sequencers");
+			static_assert((std::is_same_v<Branches, Sequencer> && ...),
+			              "Together takes Sequencers by rvalue: pass std::move(branch) or a temporary");
 			Step step;
 			step.kind = Kind::Together;
 			(step.branches.push_back(std::make_unique<Sequencer>(std::move(branches))), ...);
