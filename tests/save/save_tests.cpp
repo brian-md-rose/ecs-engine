@@ -213,6 +213,12 @@ TEST_CASE("Slots list what is saved for a load screen, and delete cleanly", "[sa
 	CHECK(slots[1].meta.Find("name")->AsString() == "Ada");
 	CHECK(slots[2].status == LoadStatus::Corrupt);
 
+	// Only a damaged backup left: Corrupt here too, as LoadSave says, so a new game does not silently take the slot.
+	Write(save::SlotPath(folder.path, 1).string() + ".bak", "broken");
+	CHECK(save::ListSlots(folder.path, 3)[0].status == LoadStatus::Corrupt);
+	CHECK(save::LoadSave(save::SlotPath(folder.path, 1), 1).status == LoadStatus::Corrupt);
+	std::filesystem::remove(save::SlotPath(folder.path, 1).string() + ".bak");
+
 	REQUIRE(save::WriteSave(save::SlotPath(folder.path, 2), Document(4, 8))); // makes a backup too
 	CHECK(save::DeleteSlot(folder.path, 2));
 	CHECK(save::ListSlots(folder.path, 3)[1].status == LoadStatus::Missing);

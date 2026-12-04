@@ -71,6 +71,27 @@ namespace engine::save
 				parsed.document.entities = *entities;
 			return parsed;
 		}
+
+		// Reads file, or its ".bak" if the file is missing or bad. A save from a newer game is not replaced by its
+		// backup. A missing file with only a damaged backup is Corrupt, not Missing, so a slot picker and a loader agree.
+		[[nodiscard]] Parsed ReadWithFallback(const std::filesystem::path& file, bool& usedBackup)
+		{
+			usedBackup = false;
+			Parsed parsed = ReadDocument(file);
+			if (parsed.status == LoadStatus::Ok || parsed.status == LoadStatus::TooNew) return parsed;
+			Parsed backup = ReadDocument(BackupPath(file));
+			if (backup.status == LoadStatus::Ok)
+			{
+				usedBackup = true;
+				return backup;
+			}
+			if (parsed.status == LoadStatus::Missing && backup.status != LoadStatus::Missing)
+			{
+				parsed.status = LoadStatus::Corrupt; // only a damaged backup is left
+				parsed.message = "the backup save is unreadable: " + backup.message;
+			}
+			return parsed;
+		}
 	} // namespace
 
 	void Migrations::Add(int from, Step step)
@@ -122,22 +143,9 @@ namespace engine::save
 	LoadedSave LoadSave(const std::filesystem::path& file, int currentVersion, const Migrations& migrations)
 	{
 		LoadedSave loaded;
-		Parsed parsed = ReadDocument(file);
-		if (parsed.status != LoadStatus::Ok && parsed.status != LoadStatus::TooNew)
-		{
-			// The main file is missing or bad: the previous save may still be there.
-			Parsed backup = ReadDocument(BackupPath(file));
-			if (backup.status == LoadStatus::Ok)
-			{
-				parsed = std::move(backup);
-				loaded.usedBackup = true;
-			}
-			else if (parsed.status == LoadStatus::Missing && backup.status != LoadStatus::Missing)
-			{
-				parsed.status = LoadStatus::Corrupt; // only a damaged backup is left
-				parsed.message = "the backup save is unreadable: " + backup.message;
-			}
-		}
+		bool usedBackup = false;
+		Parsed parsed = ReadWithFallback(file, usedBackup);
+		loaded.usedBackup = usedBackup;
 		if (parsed.status != LoadStatus::Ok)
 		{
 			loaded.status = parsed.status;
@@ -180,12 +188,8 @@ namespace engine::save
 		for (int slot = 1; slot <= count; ++slot)
 		{
 			SlotInfo info{.slot = slot};
-			Parsed parsed = ReadDocument(SlotPath(folder, slot));
-			if (parsed.status != LoadStatus::Ok)
-			{
-				Parsed backup = ReadDocument(BackupPath(SlotPath(folder, slot)));
-				if (backup.status == LoadStatus::Ok) parsed = std::move(backup);
-			}
+			bool usedBackup = false;
+			Parsed parsed = ReadWithFallback(SlotPath(folder, slot), usedBackup);
 			info.status = parsed.status;
 			if (parsed.status == LoadStatus::Ok)
 			{
