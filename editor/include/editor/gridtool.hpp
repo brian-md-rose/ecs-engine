@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "ecs/world.hpp"
+#include "grid/direction.hpp"
 #include "graphics/transform.hpp"
 
 namespace engine::editor
@@ -88,6 +89,16 @@ namespace engine::editor
 		std::function<std::uint32_t(ecs::World&, GridCell)> color;
 	};
 
+	// A mark the editor draws on a cell: a coloured box, its label beside it, and a small arrow for a facing (a door, a
+	// spawn point, a character).
+	struct GridMarker
+	{
+		GridCell cell;
+		std::string label;
+		std::uint32_t color = 0xFFFFFFFFU; // 0xRRGGBBAA
+		grid::Direction facing = grid::Direction::None;
+	};
+
 	// What a game gives the standalone editor to paint a scene made of grid cells (Tangle Run's maze). The editor
 	// shows a palette in the Viewport and calls these between frames, on the edit world only, never while playing.
 	struct GridTool
@@ -113,6 +124,9 @@ namespace engine::editor
 
 		// What is wrong with the scene as it stands, or an empty string; shown above the Viewport.
 		std::function<std::string(ecs::World&)> problems;
+
+		// Marks to draw over the grid (warps, spawn points, actors); called every frame on the edit world.
+		std::function<std::vector<GridMarker>(ecs::World&)> markers;
 
 		// Washes the editor can switch on over the grid, each with a checkbox. Drawn on the edit world only.
 		std::vector<GridOverlay> overlays;

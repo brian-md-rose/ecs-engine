@@ -13,7 +13,8 @@ namespace engine::editor
 	// tileCount (the tileset's pictures are not drawn in it yet, only numbered); painting a number the layer's
 	// tileset does not have does nothing. Erase puts the empty tile (0).
 	//
-	// It paints one layer: the one `pick` returns for the edit world, or the TileLayer entity with the lowest
+	// It paints one layer: the one chosen in the Viewport's Layer list (which wins over `pick` once chosen, until that
+	// layer is gone), else the one `pick` returns for the edit world, or the TileLayer entity with the lowest
 	// id when `pick` is empty or returns a null entity. The grid is the layer's size from its Transform, with
 	// cells the size of its tileset's tiles, so a map of any tile size works. There is nothing to refresh, and
 	// the scene's problems are the layer's own (a missing tileset, a tiles array of the wrong length).

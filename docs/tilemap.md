@@ -66,6 +66,12 @@ each cell by its flags (all layers with `properties` on, as `CellFlags` reads th
 ledge, green the game's own flags. Cells no layer with `properties` covers are left plain, although `CellFlags` reads them as solid. Only the cells on screen are drawn. Other tools can add washes through `GridTool::overlays`. The palette lists tile
 numbers for now; a picture palette comes with the rest of the editor work for tile maps.
 
+For warps, spawn points and NPCs, wrap the tool: `WithMapObjects(TileLayerTool(tileCount))` (`editor/mapobjecttool.hpp`)
+adds **Warp** and **Spawn point** to the palette (a click puts one on the cell; set its target, spawn name and facing in
+the Inspector) and draws a marker for every `Warp`, `SpawnPoint` and `GridActor` on the Viewport: a box, an arrow for
+the way it faces and its name. The eraser removes the objects on a cell as well as the tile; Copy, Stamp and Fill
+work on tiles only. Other tools can add marks through `GridTool::markers`.
+
 ## Walking on the map: `GridActor`
 
 `engine::grid::GridActor` (`grid/gridactor.hpp`) is a character that steps one cell at a time. Put it on an entity
