@@ -27,3 +27,7 @@ world.resources.Get<NextState<Mode>>().Pop();              // back to the overwo
   for ones that should keep going, usually drawing. `State<T>::Depth()` and `IsOrBeneath(v)` answer the same
   questions in code.
 - Sub-states are not paused by a push: guard their systems with these conditions if they must stop.
+- `DespawnOnExit<T>{v}` is matched by value, so with the same value stacked twice, popping the top one also removes
+  the entities scoped to the one beneath it. Stack different values, or scope such entities with your own component.
+- Code that reads `NextState::requested` sees only `Set` requests; use `Pending()` to ask whether any change (`Set`,
+  `Push` or `Pop`) is waiting. `Clear()` drops all kinds.

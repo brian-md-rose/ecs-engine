@@ -324,8 +324,8 @@ namespace game
 		// that is already over.
 		bool AlreadyEnding(const World& world)
 		{
-			return world.resources.Get<NextState<Round>>().requested.has_value() ||
-			       world.resources.Get<NextState<Screen>>().requested.has_value();
+			return world.resources.Get<NextState<Round>>().Pending() ||
+			       world.resources.Get<NextState<Screen>>().Pending();
 		}
 	} // namespace
 

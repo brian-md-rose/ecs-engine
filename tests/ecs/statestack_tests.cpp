@@ -205,3 +205,18 @@ TEST_CASE("Pushing the value that is already on top stacks another copy", "[ecs]
 	CHECK(f.StateRes().value == Mode::Menu);
 	CHECK(f.StateRes().Depth() == 1);
 }
+
+TEST_CASE("Pending sees every kind of request and Clear drops them all", "[ecs][states][stack]")
+{
+	Fixture f;
+	CHECK_FALSE(f.Next().Pending());
+	f.Next().Push(Mode::Menu);
+	CHECK(f.Next().Pending());
+	CHECK_FALSE(f.Next().requested.has_value()); // requested is the Set request only
+	f.Next().Clear();
+	CHECK_FALSE(f.Next().Pending());
+	f.Next().Pop();
+	CHECK(f.Next().Pending());
+	f.Next().Clear();
+	CHECK_FALSE(f.Next().Pending());
+}
