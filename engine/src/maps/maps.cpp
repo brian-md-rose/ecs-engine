@@ -183,12 +183,26 @@ namespace engine::maps
 		}
 	}
 
+	void MapTransition::UpdateWithoutFade(ecs::World& world)
+	{
+		if (phase == Phase::Idle) return;
+		if (load)
+		{
+			const WarpTarget target = pending;
+			load(world, target);
+		}
+		phase = Phase::Idle;
+	}
+
 	void MapTransitionSystem(ecs::World& world, const ecs::FrameContext& context)
 	{
 		MapTransition* transition = world.resources.TryGet<MapTransition>();
 		graphics::ScreenFade* fade = world.resources.TryGet<graphics::ScreenFade>();
-		if (transition == nullptr || fade == nullptr) return;
-		transition->Update(world, *fade, context.dt);
+		if (transition == nullptr) return;
+		if (fade == nullptr)
+			transition->UpdateWithoutFade(world);
+		else
+			transition->Update(world, *fade, context.dt);
 	}
 
 	void WarpSystem(ecs::World& world, const ecs::FrameContext&)

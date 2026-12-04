@@ -45,7 +45,7 @@ scheduler.Add(ecs::Phase::Update, "MapTransition", maps::MapTransitionSystem);
 When a `WarpTrigger` actor finishes a step onto a `Warp`, `WarpSystem` calls `MapTransition::Request`. The screen
 fades to `ScreenFade`'s colour, `load` runs while it is covered (so nothing of either map shows), and it fades
 back. While `Busy()` the game should skip reading input, and `WarpSystem` ignores arrivals, so a step cannot be
-taken into a map that is about to go. `load` runs inside the update and must not touch the `MapTransition` resource itself. Game code can also call `Request` (a cutscene, a teleport spell).
+taken into a map that is about to go. `load` runs inside the update and must not touch the `MapTransition` resource itself. Without a `ScreenFade` resource the change simply happens at once. Game code can also call `Request` (a cutscene, a teleport spell).
 `PlaceActor` also sets the actor's `Interpolation` so it is drawn on its new cell at once; reset a
 `FollowCamera`'s `CameraFollowState` after a change too, so the camera cuts to the new map instead of gliding
 across it.

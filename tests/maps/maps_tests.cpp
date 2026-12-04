@@ -310,6 +310,18 @@ TEST_CASE("A transition with no load function still completes", "[maps]")
 	CHECK(fade.IsClear());
 }
 
+TEST_CASE("Without a ScreenFade the change happens at once instead of hanging", "[maps]")
+{
+	ecs::World world;
+	auto& transition = world.resources.Emplace<maps::MapTransition>();
+	int loads = 0;
+	transition.load = [&](ecs::World&, const maps::WarpTarget&) { ++loads; };
+	transition.Request({.map = "a", .column = 0, .row = 0, .facing = Direction::Down, .spawn = {}});
+	maps::MapTransitionSystem(world, ecs::FrameContext{.dt = kStep});
+	CHECK(loads == 1);
+	CHECK_FALSE(transition.Busy());
+}
+
 TEST_CASE("Only a WarpTrigger actor that has arrived takes a warp", "[maps]")
 {
 	ecs::Registry registry;

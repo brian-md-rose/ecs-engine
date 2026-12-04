@@ -149,13 +149,16 @@ namespace engine::maps
 		// Advances the change against fade and world. Called by MapTransitionSystem.
 		void Update(ecs::World& world, graphics::ScreenFade& fade, double dt);
 
+		// As Update for a game with no ScreenFade: the change happens at once, with no fade.
+		void UpdateWithoutFade(ecs::World& world);
+
 	private:
 		Phase phase = Phase::Idle;
 		WarpTarget pending{};
 	};
 
-	// Add to Phase::Update after GridActorSystem. Runs MapTransition (resource) against ScreenFade (resource), when
-	// both exist.
+	// Add to Phase::Update after GridActorSystem. Runs MapTransition (resource) against ScreenFade (resource); with no
+	// ScreenFade a change happens at once.
 	void MapTransitionSystem(ecs::World& world, const ecs::FrameContext& context);
 
 	// Add to Phase::Update after GridActorSystem and before MapTransitionSystem. When a WarpTrigger actor has
