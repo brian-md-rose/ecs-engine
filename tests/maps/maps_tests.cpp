@@ -166,6 +166,14 @@ TEST_CASE("PlaceActor stands the actor on the target cell and draws it there at 
 	CHECK(transform.position.y == 2.0f * kTile);
 	CHECK_FALSE(registry.GetComponent<graphics::Interpolation>(player).hasPrevious);
 
+	// Another actor with a request waiting is not disturbed by the placement.
+	const Entity npc = registry.Create();
+	registry.Add<graphics::Transform>(npc, graphics::Position{});
+	registry.Add<grid::GridActor>(npc, grid::GridActor{.column = 0, .row = 0});
+	grid::Request(registry.GetComponent<grid::GridActor>(npc), Direction::Down);
+	maps::PlaceActor(registry, player, {.map = "town", .column = 2, .row = 2, .facing = Direction::Left, .spawn = {}});
+	CHECK(registry.GetComponent<grid::GridActor>(npc).wanted == Direction::Down);
+
 	maps::PlaceActor(registry, registry.Create(), {}); // no GridActor: nothing happens
 }
 

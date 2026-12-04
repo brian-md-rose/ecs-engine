@@ -115,7 +115,7 @@ namespace engine::maps
 		grid.wanted = grid::Direction::None;
 		grid.bumped = false;
 		grid.arrived = false;
-		grid::UpdateGridActors(registry, 0.0f); // puts every Transform on its cell, this one included
+		grid::SnapActorToCell(registry, actor); // only this actor, other actors keep their requests
 		if (registry.HasComponent<graphics::Interpolation>(actor))
 			registry.GetComponent<graphics::Interpolation>(actor).hasPrevious = false;
 	}
