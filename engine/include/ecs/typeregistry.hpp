@@ -312,6 +312,45 @@ namespace engine::ecs
 		}
 	};
 
+	// A list of strings is written as a JSON array of strings (names of items, moves). Marked Custom.
+	template <> struct FieldCodec<std::vector<std::string>>
+	{
+		static constexpr FieldKind kind = FieldKind::Custom;
+		static bool Save(const std::vector<std::string>& value, const IEntityIds&, core::JsonValue& out, std::string&)
+		{
+			core::JsonArray items;
+			items.reserve(value.size());
+			for (const std::string& item : value)
+				items.emplace_back(item);
+			out = core::JsonValue(std::move(items));
+			return true;
+		}
+		static bool Load(std::vector<std::string>& value, const core::JsonValue& in, const IEntityIds&,
+		                 std::string& error)
+		{
+			const core::JsonArray* items = in.AsArray();
+			if (items == nullptr)
+			{
+				error = detail::Expected("an array of strings", in);
+				return false;
+			}
+			std::vector<std::string> loaded;
+			loaded.reserve(items->size());
+			for (const core::JsonValue& item : *items)
+			{
+				const auto text = item.AsString();
+				if (!text)
+				{
+					error = detail::Expected("a string", item);
+					return false;
+				}
+				loaded.emplace_back(*text);
+			}
+			value = std::move(loaded);
+			return true;
+		}
+	};
+
 	// A field as the registry stores it: what an inspector needs to draw it, and the two functions
 	// that move it to and from JSON. The functions take a pointer to the component that owns it.
 	struct FieldInfo

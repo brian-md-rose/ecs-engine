@@ -1,0 +1,238 @@
+#include "data/table.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <unordered_set>
+
+#include "core/text.hpp"
+
+namespace engine::data
+{
+	namespace
+	{
+		[[nodiscard]] std::string FieldPath(const std::string& rowPath, std::string_view field)
+		{
+			return field.empty() ? rowPath : rowPath + "." + std::string(field);
+		}
+
+		[[nodiscard]] std::string Number(double value)
+		{
+			if (std::floor(value) == value && std::fabs(value) < 1e15)
+				return std::to_string(static_cast<long long>(value));
+			return std::to_string(value);
+		}
+	} // namespace
+
+	void RowReport::Error(std::string_view field, std::string message)
+	{
+		issues.errors.push_back({FieldPath(rowPath, field), std::move(message)});
+	}
+
+	void RowReport::Warning(std::string_view field, std::string message)
+	{
+		issues.warnings.push_back({FieldPath(rowPath, field), std::move(message)});
+	}
+
+	bool TableBase::Load(const core::JsonValue& doc, ecs::Issues& issues)
+	{
+		std::unique_ptr<Pending> pending = Parse(doc, issues);
+		if (pending == nullptr) return false;
+		Commit(std::move(pending));
+		return true;
+	}
+
+	namespace detail
+	{
+		const core::JsonObject* RowsOf(const core::JsonValue& doc, std::string_view table, ecs::Issues& issues)
+		{
+			const core::JsonValue* rows = doc.IsObject() ? doc.Find("rows") : nullptr;
+			if (rows == nullptr || !rows->IsObject())
+			{
+				issues.errors.push_back({std::string(table), "expected an object with a \"rows\" object"});
+				return nullptr;
+			}
+			for (const auto& [key, value] : *doc.AsObject())
+			{
+				if (key != "rows" && key != "version")
+					issues.warnings.push_back({std::string(table), "unknown top-level key \"" + key + "\""});
+			}
+			return rows->AsObject();
+		}
+
+		bool LoadRow(void* row, const std::vector<Column>& columns, const core::JsonValue& json,
+		             const std::string& path, ecs::Issues& issues)
+		{
+			bool ok = true;
+			for (const Column& column : columns)
+			{
+				const std::string field = FieldPath(path, column.name);
+				const core::JsonValue* value = json.Find(column.name);
+				if (value == nullptr)
+				{
+					if (column.options.required)
+					{
+						issues.errors.push_back({field, "missing required field"});
+						ok = false;
+					}
+					continue;
+				}
+				std::string error;
+				if (!column.load(row, *value, error))
+				{
+					issues.errors.push_back({field, error});
+					ok = false;
+					continue;
+				}
+				if (column.number)
+				{
+					const double number = *column.number(row);
+					if (column.options.min && !(number >= *column.options.min)) // not >=, so a NaN is an error too
+					{
+						issues.errors.push_back(
+						    {field, Number(number) + " is below the minimum " + Number(*column.options.min)});
+						ok = false;
+					}
+					else if (column.options.max && !(number <= *column.options.max))
+					{
+						issues.errors.push_back(
+						    {field, Number(number) + " is above the maximum " + Number(*column.options.max)});
+						ok = false;
+					}
+				}
+			}
+			for (const auto& [key, ignored] : *json.AsObject())
+			{
+				const bool known = std::ranges::any_of(columns, [&](const Column& column)
+				{
+					return column.name == key;
+				});
+				if (!known) issues.warnings.push_back({FieldPath(path, key), "unknown field"});
+			}
+			return ok;
+		}
+
+		void CollectReferences(const void* row, const std::vector<Column>& columns, const std::string& id,
+		                       std::vector<Reference>& out)
+		{
+			for (const Column& column : columns)
+			{
+				if (!column.references) continue;
+				std::vector<std::string> ids;
+				column.references(row, ids);
+				for (std::string& named : ids)
+				{
+					if (named.empty()) continue; // "none"
+					out.push_back(
+					    {.row = id, .field = column.name, .table = column.options.refTable, .id = std::move(named)});
+				}
+			}
+		}
+	} // namespace detail
+
+	TableBase* DataTables::FindBase(std::string_view name)
+	{
+		for (Entry& entry : entries)
+		{
+			if (entry.table->Name() == name) return entry.table.get();
+		}
+		return nullptr;
+	}
+
+	const TableBase* DataTables::FindBase(std::string_view name) const
+	{
+		for (const Entry& entry : entries)
+		{
+			if (entry.table->Name() == name) return entry.table.get();
+		}
+		return nullptr;
+	}
+
+	bool DataTables::Load(const std::filesystem::path& folder, ecs::Issues& issues)
+	{
+		// Stamp the files before reading them, so a write that lands during the load is seen as a change next time. A
+		// failed load is not retried until a file changes again.
+		Look(folder);
+		const std::size_t errorsBefore = issues.errors.size();
+		std::vector<std::unique_ptr<Pending>> pending(entries.size());
+		std::vector<bool> failed(entries.size(), false);
+
+		for (std::size_t i = 0; i < entries.size(); ++i)
+		{
+			const std::string& name = entries[i].table->Name();
+			const std::filesystem::path file = folder / (name + ".json");
+			core::JsonResult parsed = core::LoadJson(file);
+			if (!parsed.value)
+			{
+				issues.errors.push_back({name, core::FormatError(file.string(), parsed.error)});
+				failed[i] = true;
+				continue;
+			}
+			pending[i] = entries[i].table->Parse(*parsed.value, issues);
+			failed[i] = pending[i] == nullptr;
+		}
+
+		// References between tables, against the rows that are about to replace the old ones.
+		for (std::size_t i = 0; i < entries.size(); ++i)
+		{
+			if (pending[i] == nullptr) continue;
+			const std::string& name = entries[i].table->Name();
+			for (const Reference& reference : pending[i]->References())
+			{
+				const std::string path = name + "." + reference.row + "." + reference.field;
+				std::size_t target = entries.size();
+				for (std::size_t j = 0; j < entries.size(); ++j)
+				{
+					if (entries[j].table->Name() == reference.table) target = j;
+				}
+				if (target == entries.size())
+				{
+					issues.errors.push_back(
+					    {path, "refers to the table \"" + reference.table + "\", which does not exist"});
+					continue;
+				}
+				if (failed[target]) continue; // its own errors are already listed; do not pile on
+				if (!pending[target]->Contains(reference.id))
+				{
+					issues.errors.push_back(
+					    {path, "no row \"" + reference.id + "\" in the table \"" + reference.table + "\""});
+				}
+			}
+		}
+
+		if (issues.errors.size() != errorsBefore) return false;
+		for (std::size_t i = 0; i < entries.size(); ++i)
+			entries[i].table->Commit(std::move(pending[i]));
+		++generation;
+		return true;
+	}
+
+	void DataTables::Look(const std::filesystem::path& folder)
+	{
+		for (Entry& entry : entries)
+		{
+			std::error_code error;
+			const auto time = std::filesystem::last_write_time(folder / (entry.table->Name() + ".json"), error);
+			entry.stamp = error ? std::nullopt : std::optional(time);
+			entry.looked = true;
+		}
+	}
+
+	bool DataTables::Changed(const std::filesystem::path& folder) const
+	{
+		for (const Entry& entry : entries)
+		{
+			if (!entry.looked) return true;
+			std::error_code error;
+			const auto time = std::filesystem::last_write_time(folder / (entry.table->Name() + ".json"), error);
+			const std::optional<std::filesystem::file_time_type> now = error ? std::nullopt : std::optional(time);
+			if (now != entry.stamp) return true;
+		}
+		return false;
+	}
+
+	DataTables::Reload DataTables::ReloadIfChanged(const std::filesystem::path& folder, ecs::Issues& issues)
+	{
+		if (!Changed(folder)) return Reload::Unchanged;
+		return Load(folder, issues) ? Reload::Reloaded : Reload::Failed;
+	}
+} // namespace engine::data
