@@ -350,3 +350,59 @@ TEST_CASE("Min and max apply to floats, doubles and small integers", "[data]")
 	CHECK(HasError(issues, "weather.g.level")); // does not fit an unsigned char at all
 	CHECK(table.Find("ok") != nullptr);         // the failed load changed nothing
 }
+
+TEST_CASE("Lookups work with a string_view of a longer text", "[data]")
+{
+	Table<Move> table("moves", MoveSchema());
+	ecs::Issues issues;
+	REQUIRE(table.Load(Parse(R"({ "rows": { "a_move_with_a_rather_long_identifier_name": { "name": "Long" } } })"),
+	                   issues));
+	const std::string text = "xx a_move_with_a_rather_long_identifier_name yy";
+	const std::string_view id = std::string_view(text).substr(3, 41);
+	CHECK(table.Contains(id));
+	REQUIRE(table.Find(id) != nullptr);
+	CHECK(table.Get(id).name == "Long");
+	CHECK_FALSE(table.Contains(std::string_view(text).substr(3, 40)));
+}
+
+TEST_CASE("A file that appears later, is fixed, or is deleted triggers a reload", "[data][reload]")
+{
+	const TempFolder folder("reload2");
+	folder.Write("types.json", kTypes);
+	folder.Write("moves.json", kMoves);
+	// monsters.json does not exist yet
+	DataTables tables = MakeTables();
+	ecs::Issues issues;
+	CHECK(tables.ReloadIfChanged(folder.path, issues) == DataTables::Reload::Failed);
+	CHECK(HasError(issues, "monsters"));
+	ecs::Issues quiet;
+	CHECK(tables.ReloadIfChanged(folder.path, quiet) == DataTables::Reload::Unchanged); // reported once
+
+	folder.Write("monsters.json", "{ half written");
+	std::filesystem::last_write_time(folder.path / "monsters.json",
+	                                 std::filesystem::file_time_type::clock::now() + std::chrono::seconds(5));
+	ecs::Issues broken;
+	CHECK(tables.ReloadIfChanged(folder.path, broken) == DataTables::Reload::Failed); // it appeared, but is bad
+	folder.Write("monsters.json", kMonsters);
+	std::filesystem::last_write_time(folder.path / "monsters.json",
+	                                 std::filesystem::file_time_type::clock::now() + std::chrono::seconds(10));
+	ecs::Issues fixed;
+	CHECK(tables.ReloadIfChanged(folder.path, fixed) == DataTables::Reload::Reloaded); // the fix is noticed
+	CHECK(tables.Find<Monster>("monsters")->Size() == 2);
+
+	std::filesystem::remove(folder.path / "monsters.json");
+	ecs::Issues gone;
+	CHECK(tables.ReloadIfChanged(folder.path, gone) == DataTables::Reload::Failed); // a deleted file is a change
+	CHECK(HasError(gone, "monsters"));
+	CHECK(tables.Find<Monster>("monsters")->Size() == 2); // the rows stay in use
+}
+
+TEST_CASE("A list of strings must hold only strings", "[data]")
+{
+	Table<Monster> table("monsters", MonsterSchema());
+	ecs::Issues issues;
+	CHECK_FALSE(table.Load(Parse(R"({ "rows": { "a": { "name": "A", "hp": 5, "moves": ["ember", 7] } } })"), issues));
+	CHECK(HasError(issues, "monsters.a.moves"));
+	CHECK_FALSE(table.Load(Parse(R"({ "rows": { "b": { "name": "B", "hp": 5, "moves": "ember" } } })"), issues));
+	CHECK(HasError(issues, "monsters.b.moves"));
+}

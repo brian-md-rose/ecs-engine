@@ -118,6 +118,17 @@ namespace engine::data
 			[[nodiscard]] std::optional<ecs::Entity> EntityOf(std::int64_t) const override { return std::nullopt; }
 		};
 
+		// Looks a row up by string_view without building a std::string (heterogeneous lookup).
+		struct StringHash
+		{
+			using is_transparent = void;
+			[[nodiscard]] std::size_t operator()(std::string_view text) const noexcept
+			{
+				return std::hash<std::string_view>{}(text);
+			}
+		};
+		using RowIndex = std::unordered_map<std::string, std::size_t, StringHash, std::equal_to<>>;
+
 		inline const NoEntityIds& NoEntities()
 		{
 			static const NoEntityIds ids;
@@ -349,15 +360,15 @@ namespace engine::data
 		struct Loaded final : Pending
 		{
 			std::vector<Row> rows;
-			std::unordered_map<std::string, std::size_t> index;
+			detail::RowIndex index;
 			std::vector<Reference> references;
-			[[nodiscard]] bool Contains(std::string_view id) const override { return index.contains(std::string(id)); }
+			[[nodiscard]] bool Contains(std::string_view id) const override { return index.contains(id); }
 			[[nodiscard]] const std::vector<Reference>& References() const override { return references; }
 		};
 
 		[[nodiscard]] std::optional<std::size_t> IndexOf(std::string_view id) const
 		{
-			const auto found = index.find(std::string(id));
+			const auto found = index.find(id);
 			if (found == index.end()) return std::nullopt;
 			return found->second;
 		}
@@ -365,7 +376,7 @@ namespace engine::data
 		std::string name;
 		Schema<T> schema;
 		std::vector<Row> rows;
-		std::unordered_map<std::string, std::size_t> index;
+		detail::RowIndex index;
 		std::vector<Reference> references;
 	};
 
