@@ -320,3 +320,29 @@ TEST_CASE("A held pad direction repeats, and the delay can change", "[input][act
 	CHECK(fired >= 3); // the delay of 0.2, then every 0.1
 	CHECK(fired <= 5);
 }
+
+TEST_CASE("Repeat starts its delay on a hold that began without a press", "[input][actions][repeat]")
+{
+	Harness h;
+	h.actions.repeatDelay = 0.4f;
+	h.actions.repeatInterval = 0.1f;
+	h.input.keyboard.OnKeyDown(Key::Tab); // down before it is bound to anything
+	h.Update(0.016);
+	h.actions.Bind(h.down, Key::Tab);
+	h.Update(0.016); // held now, but nothing was pressed
+	CHECK(h.actions.Held(h.down));
+	CHECK_FALSE(h.actions.Pressed(h.down));
+	CHECK_FALSE(h.actions.Repeated(h.down)); // not at once
+	h.Update(0.1);
+	CHECK_FALSE(h.actions.Repeated(h.down)); // still inside the delay
+	h.Update(0.4);
+	CHECK(h.actions.Repeated(h.down));
+}
+
+TEST_CASE("Every pad button and direction has a name that finds it again", "[input][names]")
+{
+	for (std::size_t i = 0; i < kPadButtonCount; ++i)
+		CHECK_FALSE(PadButtonName(static_cast<PadButton>(i)).empty());
+	for (const PadDirection direction : {PadDirection::Up, PadDirection::Down, PadDirection::Left, PadDirection::Right})
+		CHECK(FindPadDirection(PadDirectionName(direction)) == direction);
+}

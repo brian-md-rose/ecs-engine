@@ -14,7 +14,21 @@ namespace engine::input
 		    "South", "East",   "West",   "North", "Start", "Back",  "L1",
 		    "R1",    "LStick", "RStick", "DUp",   "DDown", "DLeft", "DRight"};
 
-		constexpr std::array<std::string_view, 4> kPadDirectionNames = {"Up", "Down", "Left", "Right"};
+		constexpr std::size_t kPadDirectionCount = static_cast<std::size_t>(PadDirection::Right) + 1;
+		constexpr std::array<std::string_view, kPadDirectionCount> kPadDirectionNames = {"Up", "Down", "Left", "Right"};
+
+		// A name missing from a list above (a value added to its enum) is an empty string, which would not compile away
+		// silently.
+		constexpr bool AllNamed(const auto& names)
+		{
+			for (const std::string_view name : names)
+			{
+				if (name.empty()) return false;
+			}
+			return true;
+		}
+		static_assert(AllNamed(kKeyNames) && AllNamed(kPadButtonNames) && AllNamed(kPadDirectionNames),
+		              "every key, pad button and pad direction needs a name in input/names.cpp");
 	} // namespace
 
 	std::string_view KeyName(Key key) noexcept

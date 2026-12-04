@@ -218,7 +218,9 @@ namespace engine::input
 			action.hadPress = anyPressed;
 
 			action.repeated = action.pressed;
-			if (action.pressed)
+			// A fresh hold starts the delay, also one that began without a press (a key already down when it was
+			// bound).
+			if (action.pressed || (action.held && !wasHeld))
 			{
 				action.repeatTimer = repeatDelay;
 			}
