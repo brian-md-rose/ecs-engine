@@ -77,7 +77,9 @@ namespace engine::save
 
 	// Writes document to file atomically (a crash leaves the old file whole). If the file already holds a valid
 	// save it is first copied to file + ".bak", so one bad write or one bad save cannot lose everything. The
-	// folder is made if needed. False if anything failed; the reason is logged.
+	// folder is made if needed. False if anything failed; the reason is logged. A file already holding a save with a higher
+	// version than document is left alone and false is returned, so an older game cannot destroy a newer game's save
+	// (DeleteSlot removes one on purpose).
 	bool WriteSave(const std::filesystem::path& file, const SaveDocument& document);
 
 	// Reads a save, upgrading it with migrations to currentVersion. If the file is missing or corrupt, the

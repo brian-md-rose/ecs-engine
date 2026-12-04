@@ -100,8 +100,17 @@ namespace engine::save
 
 	bool WriteSave(const std::filesystem::path& file, const SaveDocument& document)
 	{
+		const Parsed existing = ReadDocument(file);
+		// A save from a newer game is never overwritten, or a downgrade would destroy it. DeleteSlot clears one on purpose.
+		if (existing.status == LoadStatus::Ok && existing.document.version > document.version)
+		{
+			core::LogWarning("not overwriting " + file.string() + ": it was saved by a newer version of the game (save version " +
+			                 std::to_string(existing.document.version) + ", this game writes " +
+			                 std::to_string(document.version) + ")");
+			return false;
+		}
 		// Keep the last good save as the backup, but never replace it with a file that is itself bad.
-		if (ReadDocument(file).status == LoadStatus::Ok)
+		if (existing.status == LoadStatus::Ok)
 		{
 			std::error_code error;
 			std::filesystem::copy_file(file, BackupPath(file), std::filesystem::copy_options::overwrite_existing, error);

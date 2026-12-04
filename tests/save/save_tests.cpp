@@ -136,6 +136,12 @@ TEST_CASE("A save from a newer game is refused and left alone", "[save]")
 	CHECK(loaded.status == LoadStatus::TooNew);
 	CHECK(loaded.message.find("newer") != std::string::npos);
 	CHECK(save::LoadSave(file, 5).Ok()); // still there, readable by the version that wrote it
+
+	// Saving over it is refused too, and its backup is not replaced.
+	CHECK_FALSE(save::WriteSave(file, Document(3, 1)));
+	CHECK(save::LoadSave(file, 5).Ok());
+	CHECK(save::LoadSave(file, 5).document.version == 5);
+	CHECK(save::WriteSave(file, Document(5, 11))); // the same or a newer game may save
 }
 
 TEST_CASE("Writing keeps the previous good save as a backup", "[save][backup]")

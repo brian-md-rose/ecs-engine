@@ -45,7 +45,7 @@ holds a valid save it is first copied to `<file>.bak`; a file that is already ba
 backup. `LoadSave` falls back to the `.bak` when the main file is missing or unreadable (`usedBackup`).
 
 `LoadStatus` says what happened: `Ok`, `Missing` (a new game), `Corrupt` (neither file could be read),
-`TooNew` (written by a newer game: refused and left untouched so a downgrade does not destroy it) and `Failed`
+`TooNew` (written by a newer game: refused and left untouched so a downgrade does not destroy it; `WriteSave` refuses to overwrite one too) and `Failed`
 (a migration failed). `message` explains.
 
 ## Migrations
