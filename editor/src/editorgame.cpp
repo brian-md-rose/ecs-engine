@@ -763,6 +763,24 @@ namespace engine::editor
 			draw->AddLine(toWindow(grid.x, y), toWindow(grid.x + width, y), lineColor);
 		}
 
+		// The washes switched on: each cell the overlay colours is filled before the brush outline goes on top.
+		for (std::size_t i = 0; i < config.gridTool.overlays.size() && i < overlayOn.size(); ++i)
+		{
+			if (overlayOn[i] == 0 || !config.gridTool.overlays[i].color) continue;
+			for (int row = 0; row < grid.rows; ++row)
+			{
+				for (int column = 0; column < grid.columns; ++column)
+				{
+					const std::uint32_t rgba = config.gridTool.overlays[i].color(edit->world, {column, row});
+					if ((rgba & 0xFFU) == 0) continue;
+					const float x = grid.x + static_cast<float>(column) * grid.cellWidth;
+					const float y = grid.y + static_cast<float>(row) * grid.cellHeight;
+					draw->AddRectFilled(toWindow(x, y), toWindow(x + grid.cellWidth, y + grid.cellHeight),
+					                    IM_COL32((rgba >> 24) & 0xFFU, (rgba >> 16) & 0xFFU, (rgba >> 8) & 0xFFU, (rgba & 0xFFU) / 2U));
+				}
+			}
+		}
+
 		const std::optional<GridCell> under = CellAt(grid, view.ToPicture({io.MousePos.x, io.MousePos.y}, origin));
 		if (under && ImGui::IsItemHovered())
 		{
@@ -1055,6 +1073,28 @@ namespace engine::editor
 					ImGui::SameLine();
 				}
 				ImGui::NewLine();
+			}
+			if (tool.layers && tool.selectLayer && tool.selectedLayer)
+			{
+				const std::vector<std::string> names = tool.layers(edit->world);
+				if (names.size() >= 2)
+				{
+					const std::size_t current = tool.selectedLayer(edit->world);
+					ImGui::SetNextItemWidth(160.0F);
+					if (ImGui::BeginCombo("Layer", current < names.size() ? names[current].c_str() : ""))
+					{
+						for (std::size_t i = 0; i < names.size(); ++i)
+							if (ImGui::Selectable(names[i].c_str(), i == current)) tool.selectLayer(edit->world, i);
+						ImGui::EndCombo();
+					}
+				}
+			}
+			overlayOn.resize(tool.overlays.size(), 0);
+			for (std::size_t i = 0; i < tool.overlays.size(); ++i)
+			{
+				ImGui::SameLine();
+				bool on = overlayOn[i] != 0;
+				if (ImGui::Checkbox(tool.overlays[i].name.c_str(), &on)) overlayOn[i] = on ? 1 : 0;
 			}
 			if (tool.problems)
 			{

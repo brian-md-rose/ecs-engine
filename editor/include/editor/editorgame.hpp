@@ -177,6 +177,7 @@ namespace engine::editor
 		static constexpr int kBrushCopy = -3;  // drag a rectangle of cells to copy it as a stamp
 		static constexpr int kBrushStamp = -4; // click to put the copied cells down
 		int brush = kBrushSelect;
+		std::vector<char> overlayOn; // which of the grid tool's overlays are switched on
 		GridShape gridShape = GridShape::Freehand; // how a palette brush or the eraser is dragged
 		std::optional<GridCell> shapeStart;        // where a line, rectangle or copy drag began
 		GridStamp stamp;                           // the cells last copied
