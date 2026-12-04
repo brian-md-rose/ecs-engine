@@ -38,6 +38,17 @@ namespace engine::audio
 		return 1.0f + variance * (2.0f * r - 1.0f);
 	}
 
+	float StepDuck(float current, bool active, const DuckSettings& settings, float seconds) noexcept
+	{
+		const float level = ClampVolume(settings.level);
+		const float now = std::clamp(std::isfinite(current) ? current : 1.0f, level, 1.0f);
+		const float target = active ? level : 1.0f;
+		const float time = active ? settings.attackSeconds : settings.releaseSeconds;
+		if (!(time > 0.0f)) return target;
+		const float step = std::isfinite(seconds) && seconds > 0.0f ? (1.0f - level) * seconds / time : 0.0f;
+		return target < now ? std::max(target, now - step) : std::min(target, now + step);
+	}
+
 	CrossfadeGains Crossfade(float t) noexcept
 	{
 		constexpr float kHalfPi = 1.5707963267948966f;

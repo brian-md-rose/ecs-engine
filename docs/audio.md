@@ -24,7 +24,7 @@ audio.SetBusVolume(Bus::Music, 0.5f);   // live: applied to what is already play
 audio.SetMasterVolume(0.8f);
 ```
 
-- Three buses, `Music`, `Sfx` and `Ui`, each with a volume from 0 to 1, and a master volume over all of them. A voice's
+- Four buses, `Music`, `Sfx`, `Ui` and `Jingle`, each with a volume from 0 to 1, and a master volume over all of them. A voice's
   gain is its own volume times its bus's times the master (`VoiceGain`), set with `SDL_SetAudioStreamGain`. Volumes outside
   0 to 1, and NaN, are clamped.
 - `pitchVariance` of 0.1 plays each sound at a random speed between 0.9 and 1.1 of normal (`SDL_SetAudioStreamFrequencyRatio`),
@@ -34,6 +34,19 @@ audio.SetMasterVolume(0.8f);
   (`ChooseVoice`).
 - Per-sound cooldowns ("don't play the pickup sound twice in 50 ms") are not here: they are a rule about which sounds a game
   plays, so they belong in the game's own table of sounds.
+
+## Jingles and ducking
+
+```cpp
+audio.SetDuck({.level = 0.3f, .attackSeconds = 0.08f, .releaseSeconds = 0.8f});   // optional: these are the defaults
+audio.Play(levelUp, {.bus = Bus::Jingle});   // the music drops to 30% while it plays, then swells back
+```
+
+`Bus::Jingle` is for short fanfares (a level-up, a caught monster, an item). While any sound on it is playing, the music
+is scaled down to `level` over `attackSeconds`, and back up over `releaseSeconds` once the jingle is over (`StepDuck`,
+straight lines, never overshooting). A time of 0 is instant. The Jingle bus has its own volume slider
+(`SetBusVolume(Bus::Jingle, ...)`), and the Music bus and master volumes still apply on top of the duck. The ducking moves
+forward in `audio.Update()`, so call it once a frame as you already do for music; `DuckGain()` says where it is.
 
 ## Music
 

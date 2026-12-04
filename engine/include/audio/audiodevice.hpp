@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -37,7 +38,15 @@ namespace engine::audio
 		std::array<Voice, kVoices> voices{};
 		std::uint64_t nextSerial = 1;
 		std::uint32_t randomState = 0x9e3779b9u; // for pitch variance
-		std::array<float, kBusCount> busVolumes{{1.0f, 1.0f, 1.0f}};
+		std::array<float, kBusCount> busVolumes = []
+		{
+			std::array<float, kBusCount> all{};
+			all.fill(1.0f);
+			return all;
+		}();
+		DuckSettings duckSettings;
+		float duckGain = 1.0f; // what the music is scaled by now (1 when no jingle plays)
+		std::chrono::steady_clock::time_point lastUpdate{};
 		float masterVolume = 1.0f;
 		bool subsystemStarted = false;
 
@@ -75,8 +84,15 @@ namespace engine::audio
 		void SetMasterVolume(float volume);
 		[[nodiscard]] float MasterVolume() const noexcept { return masterVolume; }
 
+		// How far, and how fast, the music gives way while a sound on Bus::Jingle plays (see DuckSettings).
+		void SetDuck(const DuckSettings& settings);
+		[[nodiscard]] const DuckSettings& Duck() const noexcept { return duckSettings; }
+		// What the music is scaled by right now because of ducking: 1 for none. For tests and meters.
+		[[nodiscard]] float DuckGain() const noexcept { return duckGain; }
+
 		// Call once a frame: removes the tracks that have finished fading out, which would otherwise keep their stream
-		// and decoder until the next PlayMusic or StopMusic.
+		// and decoder until the next PlayMusic or StopMusic, and moves the music's ducking along by the time since the
+		// last call. (Without calls the music is not ducked or let back up.)
 		void Update();
 		// How many tracks are still fading out, for tests.
 		[[nodiscard]] std::size_t FadingTrackCount() const noexcept { return leaving.size(); }
