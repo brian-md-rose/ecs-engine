@@ -1,6 +1,6 @@
 # Releases
 
-Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0, minor releases may break things. Latest tag: **v0.9.0** (2026-11-24). Details: [CHANGELOG.md](https://github.com/brian-md-rose/ecs-engine/blob/main/CHANGELOG.md), [releasing.md](https://github.com/brian-md-rose/ecs-engine/blob/main/docs/releasing.md).
+Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0, minor releases may break things. Latest tag: **v0.14.0** (2026-12-04). Details: [CHANGELOG.md](https://github.com/brian-md-rose/ecs-engine/blob/main/CHANGELOG.md), [releasing.md](https://github.com/brian-md-rose/ecs-engine/blob/main/docs/releasing.md).
 
 | Tag | Date | Headline |
 |---|---|---|
@@ -8,6 +8,7 @@ Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0
 | v0.7.0 | 2026-11-19 | optional Dear ImGui overlay, Hierarchy and Inspector |
 | v0.8.0 | 2026-11-19 | standalone editor: Play/Stop, Viewport, undo |
 | v0.9.0 | 2026-11-24 | Assets, Console, Profiler, Build settings, docking, rotation and scale |
+| v0.14.0 | 2026-12-04 | tile maps, grid movement, UTF-8 text and dialogue, saves, sequencer, input actions, data tables, tile-map editor tools, pathfinding, jingle ducking |
 
 ## Cutting a release
 
