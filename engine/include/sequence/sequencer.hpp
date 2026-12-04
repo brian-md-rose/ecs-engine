@@ -77,7 +77,7 @@ namespace engine::sequence
 
 		// Moves the sequence on by seconds, running every step that comes due. Returns the time left over once it
 		// is empty (all of seconds for an empty one), 0 while it is not. A run of steps that take no time is
-		// stopped after a few thousand, with a warning, in case a Call keeps appending itself.
+		// stopped after 10 000, with a warning, in case a Call keeps appending itself.
 		double Update(double seconds);
 
 		// Finishes everything now: waits end, WaitUntil conditions are not asked, Calls run, Tweens set their end
