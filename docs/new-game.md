@@ -3,7 +3,7 @@
 A game lives in its own repository and takes the engine as a tagged release. This page is the whole
 path from an empty folder to a window with the editor around it. It was checked by building a
 throwaway project outside this repository against the engine's `main` after v0.9.0, with
-`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag; the missing-imgui message and this page itself arrive with the next release.
+`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag; the missing-imgui message and this page itself arrive with v0.14.0.
 
 ## Layout
 
@@ -25,7 +25,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(FetchContent)
 FetchContent_Declare(ecs_engine
     GIT_REPOSITORY https://github.com/brian-md-rose/ecs-engine.git
-    GIT_TAG        v0.9.0                              # pin a release, never a branch
+    GIT_TAG        v0.14.0                             # pin a release, never a branch
     GIT_SUBMODULES thirdparty/SDL thirdparty/imgui     # imgui only matters when the editor is on
     GIT_SHALLOW    TRUE)
 set(ENGINE_BUILD_EDITOR ON)                            # optional; leave it out for a shipping-only build
