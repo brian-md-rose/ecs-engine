@@ -3,7 +3,8 @@
 A game lives in its own repository and takes the engine as a tagged release. This page is the whole
 path from an empty folder to a window with the editor around it. It was checked by building a
 throwaway project outside this repository against the engine's `main` after v0.9.0, with
-`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag; the missing-imgui message and this page itself arrive with v0.14.0.
+`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag. The `v0.14.0` tag used below is
+the first to include this page and the missing-imgui message; it was not yet pushed when this was written.
 
 ## Layout
 
