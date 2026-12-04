@@ -129,7 +129,7 @@ TEST_CASE("The tile layer tool lists its layers and paints the one chosen", "[ed
 TEST_CASE("The properties overlay colours cells by what their tiles mean", "[editor][tilemap]")
 {
 	World world;
-	const Entity entity = AddLayer(world, {0, 0}, 16, 3, 1);
+	const Entity entity = AddLayer(world, {0, 0}, 16, 5, 1);
 	auto& layer = world.registry.GetComponent<TileLayer>(entity);
 	auto& tileset = world.registry.GetComponent<Tileset>(layer.tileset);
 	tileset.flags = {kSolid, kWater, kOneWayUp, kFirstGameFlag};
@@ -137,6 +137,8 @@ TEST_CASE("The properties overlay colours cells by what their tiles mean", "[edi
 	SetTile(layer, {0, 0}, 1);
 	SetTile(layer, {1, 0}, 2);
 	SetTile(layer, {2, 0}, 4);
+	SetTile(layer, {3, 0}, 3);
+	SetTile(layer, {4, 0}, 0);
 
 	const auto tool = engine::editor::TileLayerTool(4);
 	REQUIRE(tool.overlays.size() == 1);
@@ -144,6 +146,8 @@ TEST_CASE("The properties overlay colours cells by what their tiles mean", "[edi
 	CHECK(color(world, {0, 0}) == 0xE03030A0U);
 	CHECK(color(world, {1, 0}) == 0x3070E0A0U);
 	CHECK(color(world, {2, 0}) == 0x30C050A0U);
+	CHECK(color(world, {3, 0}) == 0xE0C030A0U); // one-way up: yellow
+	CHECK(color(world, {4, 0}) == 0);           // no tile, no flags
 }
 
 TEST_CASE("The properties overlay leaves cells no property layer covers undrawn", "[editor][tilemap]")

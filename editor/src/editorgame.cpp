@@ -774,9 +774,13 @@ namespace engine::editor
 			const graphics::Position bottomRight = view.ToPicture({clipMax.x, clipMax.y}, origin);
 			const auto cellRange = [](float from, float to, float start, float size, int count)
 			{
-				const int first = static_cast<int>(std::floor((from - start) / size));
-				const int last = static_cast<int>(std::floor((to - start) / size));
-				return std::pair{std::clamp(first, 0, count), std::clamp(last + 1, 0, count)};
+				// Clamped as floats first: a huge or NaN clip rectangle must not reach the int conversion.
+				const auto cells = [&](float edge)
+				{
+					const float at = std::floor((edge - start) / size);
+					return at >= 0.0F ? (at < static_cast<float>(count) ? static_cast<int>(at) : count) : 0;
+				};
+				return std::pair{cells(from), std::min(cells(to) + 1, count)};
 			};
 			const auto [firstColumn, endColumn] = cellRange(topLeft.x, bottomRight.x, grid.x, grid.cellWidth, grid.columns);
 			const auto [firstRow, endRow] = cellRange(topLeft.y, bottomRight.y, grid.y, grid.cellHeight, grid.rows);
