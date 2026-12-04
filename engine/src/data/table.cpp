@@ -86,13 +86,13 @@ namespace engine::data
 				if (column.number)
 				{
 					const double number = *column.number(row);
-					if (column.options.min && number < *column.options.min)
+					if (column.options.min && !(number >= *column.options.min)) // not >=, so a NaN is an error too
 					{
 						issues.errors.push_back(
 						    {field, Number(number) + " is below the minimum " + Number(*column.options.min)});
 						ok = false;
 					}
-					else if (column.options.max && number > *column.options.max)
+					else if (column.options.max && !(number <= *column.options.max))
 					{
 						issues.errors.push_back(
 						    {field, Number(number) + " is above the maximum " + Number(*column.options.max)});

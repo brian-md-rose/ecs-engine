@@ -22,6 +22,13 @@ namespace
 		int power = 0;
 	};
 
+	struct Weather
+	{
+		float chance = 0.5f;
+		double wind = 0;
+		unsigned char level = 1;
+	};
+
 	struct Monster
 	{
 		std::string name;
@@ -314,4 +321,32 @@ TEST_CASE("ReloadIfChanged reloads when a file is written and reports a mistake 
 	ecs::Issues again;
 	CHECK(tables.ReloadIfChanged(folder.path, again) == DataTables::Reload::Unchanged); // not reported again
 	CHECK(again.Ok());
+}
+
+TEST_CASE("Min and max apply to floats, doubles and small integers", "[data]")
+{
+	Schema<Weather> schema;
+	schema.Field("chance", &Weather::chance, {.min = 0, .max = 1})
+	    .Field("wind", &Weather::wind, {.min = -10.5, .max = 10.5})
+	    .Field("level", &Weather::level, {.min = 1, .max = 9});
+	Table<Weather> table("weather", schema);
+	ecs::Issues issues;
+	CHECK(table.Load(Parse(R"({ "rows": { "ok": { "chance": 1.0, "wind": -10.5, "level": 9 } } })"), issues));
+	CHECK_FALSE(table.Load(Parse(R"({ "rows": {
+	  "a": { "chance": 1.5 },
+	  "b": { "chance": -0.1 },
+	  "c": { "wind": 11 },
+	  "d": { "wind": -10.6 },
+	  "e": { "level": 0 },
+	  "f": { "level": 10 },
+	  "g": { "level": 300 } } })"),
+	                       issues));
+	CHECK(HasError(issues, "weather.a.chance"));
+	CHECK(HasError(issues, "weather.b.chance"));
+	CHECK(HasError(issues, "weather.c.wind"));
+	CHECK(HasError(issues, "weather.d.wind"));
+	CHECK(HasError(issues, "weather.e.level"));
+	CHECK(HasError(issues, "weather.f.level"));
+	CHECK(HasError(issues, "weather.g.level")); // does not fit an unsigned char at all
+	CHECK(table.Find("ok") != nullptr);         // the failed load changed nothing
 }
