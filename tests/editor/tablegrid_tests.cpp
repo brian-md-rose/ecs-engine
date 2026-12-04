@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace
 		std::vector<std::string> moves;
 	};
 
-	data::Table<Monster> MakeTable(const char* text)
+	std::unique_ptr<data::Table<Monster>> MakeTable(const char* text)
 	{
 		data::Schema<Monster> schema;
 		schema.Field("name", &Monster::name)
@@ -28,11 +29,11 @@ namespace
 		    .Field("speed", &Monster::speed)
 		    .Field("boss", &Monster::boss)
 		    .Field("moves", &Monster::moves);
-		data::Table<Monster> table("monsters", schema);
+		auto table = std::make_unique<data::Table<Monster>>("monsters", schema);
 		ecs::Issues issues;
 		const auto parsed = core::ParseJson(text);
 		REQUIRE(parsed.value.has_value());
-		REQUIRE(table.Load(*parsed.value, issues));
+		REQUIRE(table->Load(*parsed.value, issues));
 		return table;
 	}
 } // namespace
@@ -42,7 +43,7 @@ TEST_CASE("A table grid has an id column and one per field, a row per row", "[ed
 	const auto table = MakeTable(R"({"rows":{
 		"embat":{"name":"Embat","hp":20,"speed":1.5,"boss":true,"moves":["bite","glow"]},
 		"mossle":{"name":"Mossle","hp":35}}})");
-	const editor::TableGrid grid = editor::BuildTableGrid(table);
+	const editor::TableGrid grid = editor::BuildTableGrid(*table);
 	REQUIRE(grid.columns.size() == 6);
 	CHECK(grid.columns[0] == "id");
 	CHECK(grid.columns[1] == "name");
@@ -59,7 +60,7 @@ TEST_CASE("A table grid has an id column and one per field, a row per row", "[ed
 TEST_CASE("Filtering a table grid matches any cell, ignoring case", "[editor][data]")
 {
 	const auto table = MakeTable(R"({"rows":{"embat":{"name":"Embat","hp":20},"mossle":{"name":"Mossle","hp":35}}})");
-	const editor::TableGrid grid = editor::BuildTableGrid(table);
+	const editor::TableGrid grid = editor::BuildTableGrid(*table);
 	CHECK(editor::MatchingRows(grid, "").size() == 2);
 	const auto found = editor::MatchingRows(grid, "MOSS");
 	REQUIRE(found.size() == 1);
@@ -71,7 +72,7 @@ TEST_CASE("Filtering a table grid matches any cell, ignoring case", "[editor][da
 TEST_CASE("An empty table has only the id column", "[editor][data]")
 {
 	const auto table = MakeTable(R"({"rows":{}})");
-	const editor::TableGrid grid = editor::BuildTableGrid(table);
+	const editor::TableGrid grid = editor::BuildTableGrid(*table);
 	CHECK(grid.columns.size() == 1);
 	CHECK(grid.rows.empty());
 }
@@ -81,7 +82,7 @@ TEST_CASE("A field a row leaves out shows its default, and small numbers keep th
 	const auto table = MakeTable(R"({"rows":{
 		"a":{"name":"A"},
 		"b":{"name":"B","speed":0.0000004,"moves":["x"]}}})");
-	const editor::TableGrid grid = editor::BuildTableGrid(table);
+	const editor::TableGrid grid = editor::BuildTableGrid(*table);
 	REQUIRE(grid.columns.size() == 6); // id, name, hp, speed, boss, moves
 	CHECK(grid.columns[3] == "speed");
 	CHECK(grid.rows[0][3] == "1");   // the struct default
