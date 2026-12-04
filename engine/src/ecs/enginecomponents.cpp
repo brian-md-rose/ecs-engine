@@ -13,6 +13,7 @@
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
 #include "grid/gridactor.hpp"
+#include "maps/maps.hpp"
 #include "tilemap/tilemap.hpp"
 #include "ui/ninepatch.hpp"
 #include "ui/ui.hpp"
@@ -229,6 +230,29 @@ namespace engine::ecs
 		    .Field("solid", &grid::GridActor::solid, {.tooltip = "other actors cannot step onto its cell"})
 		    .Field("blockedBy", &grid::GridActor::blockedBy,
 		           {.tooltip = "tile flags that stop it: bit 0 solid, 1 water, 2-5 one-way; 8 and up are the game's own"});
+		const auto facingNames = std::initializer_list<std::pair<std::string_view, grid::Direction>>{
+		    {"Up", grid::Direction::Up},
+		    {"Down", grid::Direction::Down},
+		    {"Left", grid::Direction::Left},
+		    {"Right", grid::Direction::Right},
+		    {"None", grid::Direction::None}};
+		types.Register<maps::MapOwner>("MapOwner")
+		    .Field("map", &maps::MapOwner::map, {.tooltip = "the map this entity belongs to; a map change removes it"});
+		types.RegisterTag<maps::Persistent>("Persistent");
+		types.RegisterTag<maps::WarpTrigger>("WarpTrigger");
+		types.Register<maps::Warp>("Warp")
+		    .Field("column", &maps::Warp::column, {.tooltip = "the cell that triggers it"})
+		    .Field("row", &maps::Warp::row)
+		    .Field("toMap", &maps::Warp::toMap)
+		    .Field("toColumn", &maps::Warp::toColumn)
+		    .Field("toRow", &maps::Warp::toRow)
+		    .EnumField("toFacing", &maps::Warp::toFacing, facingNames)
+		    .Field("toSpawn", &maps::Warp::toSpawn, {.tooltip = "a SpawnPoint name in the target map; overrides toColumn and toRow"});
+		types.Register<maps::SpawnPoint>("SpawnPoint")
+		    .Field("name", &maps::SpawnPoint::name)
+		    .Field("column", &maps::SpawnPoint::column)
+		    .Field("row", &maps::SpawnPoint::row)
+		    .EnumField("facing", &maps::SpawnPoint::facing, facingNames);
 		types.Register<YSort>("YSort").Field("offset", &YSort::offset,
 		                                     {.tooltip = "added to the sprite's bottom edge to decide what it stands in front of"});
 		types.Register<ClipRect>("ClipRect").Field("rect", &ClipRect::rect);

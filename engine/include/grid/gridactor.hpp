@@ -113,6 +113,10 @@ namespace engine::grid
 	// UpdateGridActors for a Scheduler: add it to Phase::Update, after the systems that Request steps.
 	void GridActorSystem(ecs::World& world, const ecs::FrameContext& context);
 
+	// Puts entity's Transform (if it has one) on its actor's cell, as UpdateGridActors does, without moving any
+	// actor or consuming any request. For placing one actor (a warp, a respawn). Does nothing without a tile map.
+	void SnapActorToCell(ecs::Registry& registry, ecs::Entity entity);
+
 	// Where a standing or stepping actor is, in world pixels (its cell's top-left, moved along the step), for a map
 	// laid out as grid.
 	[[nodiscard]] graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor) noexcept;

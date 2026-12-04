@@ -1,6 +1,7 @@
 #include "grid/gridactor.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <vector>
 
 #include "ecs/registry.hpp"
@@ -151,6 +152,15 @@ namespace engine::grid
 					transform->position = ActorPosition(*grid, actor);
 			}
 		}
+	}
+
+	void SnapActorToCell(ecs::Registry& registry, ecs::Entity entity)
+	{
+		if (!registry.IsAlive(entity) || !registry.HasComponent<GridActor>(entity)) return;
+		const std::optional<tilemap::MapGrid> grid = tilemap::FindMapGrid(registry);
+		if (!grid) return;
+		if (auto* transform = registry.TryGetComponent<graphics::Transform>(entity))
+			transform->position = ActorPosition(*grid, registry.GetComponent<GridActor>(entity));
 	}
 
 	void GridActorSystem(ecs::World& world, const ecs::FrameContext& context)
