@@ -407,6 +407,12 @@ namespace engine::data
 		[[nodiscard]] TableBase* FindBase(std::string_view name);
 		[[nodiscard]] const TableBase* FindBase(std::string_view name) const;
 		[[nodiscard]] std::size_t TableCount() const noexcept { return entries.size(); }
+		// The index-th table, in the order they were added (index below TableCount()), for listing them.
+		[[nodiscard]] const TableBase& TableAt(std::size_t index) const
+		{
+			ENGINE_VERIFY(index < entries.size(), "a data table index out of range");
+			return *entries[index].table;
+		}
 
 		// Reads every table's file from folder, then checks the references between tables. Only if all of it is
 		// good do the tables change: otherwise every one keeps its rows and issues says what is wrong, each with a

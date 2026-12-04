@@ -79,6 +79,8 @@ reported once, not on every call: nothing is tried again until a file changes. `
 changed the tables, so something built from the rows can tell it is stale. Rows are held by pointer-stable
 `const T*` only until the next load: keep ids, not pointers, across a reload.
 
+The editor does this for you: see *Data tables* in [docs/editor.md](editor.md).
+
 `Table<T>::ToJson` writes the rows back in this format (an editor's table view will use it).
 
 A single `Table<T>` can be used without `DataTables` (`Load(json, issues)`), but references to other tables are then

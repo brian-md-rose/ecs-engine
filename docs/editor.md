@@ -31,6 +31,10 @@ The **Build settings** panel (Panels menu, standalone editor, Windows) packages 
 
 The **Profiler** panel (Panels menu) plots the frame time of the last 240 frames, with a second graph for the share spent in the game's Update (only while Play runs), and shows the FPS, average and worst frame time and the entity count. The table lists how many entities have each component in the world being shown (the played one while playing), biggest first; *Hide empty* drops components nobody has. *Pause* freezes the graph, *Clear* empties it. Frames are recorded only while the panel is open. "Other" is everything that is not Update: drawing, the editor UI and waiting for vsync. An overlay game calls `AddProfilerPanel(editor, worldFunction)`; the standalone editor adds it itself. While Play runs, a **Systems** table lists every system of the played game with its smoothed time per run (about the last 20 runs) and phase, slowest first (untick *Slowest first* for run order); a system whose run condition was false last time shows *(skipped)*. Outside Play the table asks you to press Play, since the edit world runs no systems. `AddProfilerPanel` takes an optional scheduler function for this.
 
+## Data tables
+
+A game with `engine::data` tables ([docs/data-tables.md](data-tables.md)) sets `EditorGameConfig::dataTables` and `dataFolder`, and the standalone editor adds a **Data tables** panel: pick a table, filter its rows (any cell, ignoring case), and read it as a grid with the id first. It is read-only: edit the `.json` file in a text editor. The editor looks at the files about once a second, reloads when one was written, and lists what is wrong in the **Issues** panel (the tables keep their old rows). **Reload** reads them now.
+
 ## Hierarchy and Inspector
 
 `AddEntityPanels(editor, world)` (`editor/entitypanels.hpp`) adds both panels for a `ecs::World`. The world needs a `TypeRegistry` resource with the components registered (see [scenes](scenes.md)); only registered components are shown.

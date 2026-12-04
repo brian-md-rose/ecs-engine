@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -10,12 +11,14 @@
 
 #include "application/application.hpp"
 #include "application/scheduledgame.hpp"
+#include "data/table.hpp"
 #include "ecs/entity.hpp"
 #include "editor/assetthumbnails.hpp"
 #include "editor/editor.hpp"
 #include "editor/entitypanels.hpp"
 #include "editor/gridtool.hpp"
 #include "editor/profilerpanel.hpp"
+#include "editor/tablegrid.hpp"
 #include "editor/viewport.hpp"
 #include "graphics/renderer.hpp"
 
@@ -59,6 +62,13 @@ namespace engine::editor
 		// A scene in sceneFolder to open at start instead of the last one (".json" is added if missing), such as one
 		// named on the command line. If it can't be opened the message says so and the editor starts on a new scene.
 		std::string openOnStart = {};
+
+		// A game's data tables (engine::data) and the folder they load from, for the Data tables panel: a read-only view
+		// of every table's rows, with a filter and a Reload button. The editor also looks at the files about once a
+		// second and reloads them when one changed (the tables keep their old rows if the new files have mistakes), and
+		// puts what is wrong in the Issues panel. Null, the default, adds no panel. The tables must outlive the editor.
+		data::DataTables* dataTables = nullptr;
+		std::filesystem::path dataFolder = {};
 
 		// Called on the play world after its scene is loaded and afterLoad has run, before its first update, for a game
 		// that needs to start itself on what the scene holds (Tangle Run starts on its maze when the scene is one).
@@ -138,6 +148,15 @@ namespace engine::editor
 			std::string message;
 		};
 		std::string issuesSource; // what the issues are about, such as "opening level1.json"
+		double dataLookTimer = 0.0;     // seconds since the data files were last looked at
+		int dataTable = 0;              // the table the Data tables panel shows
+		std::string dataFilter;         // the Data tables panel's row filter
+		std::uint64_t gridGeneration = ~std::uint64_t{0}; // the tables' generation dataGrid was built from
+		int gridTable = -1;             // the table dataGrid shows
+		TableGrid dataGrid;
+		std::vector<std::size_t> dataShown; // the rows of dataGrid that match dataFilter
+		std::string dataShownFilter;        // the filter dataShown was worked out for
+		bool dataShownStale = true;
 		std::vector<ShownIssue> shownIssues;
 		Action pendingAction = Action::None;
 		std::string pendingName;
@@ -245,6 +264,7 @@ namespace engine::editor
 		void TakeAssetDrop(graphics::Position origin);
 		void DrawIssues();
 		void DrawSceneSettings();
+		void DrawDataTables();
 		[[nodiscard]] std::filesystem::path AutosavePath() const;
 		void DropAutosave();
 		void OfferRecovery();

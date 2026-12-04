@@ -139,6 +139,11 @@ namespace engine::editor
 		{
 			DrawSceneSettings();
 		});
+		if (config.dataTables != nullptr)
+			editor.AddPanel("Data tables", [this]
+			{
+				DrawDataTables();
+			});
 		editor.SetPanelSize("Viewport", 700, 480);
 		editor.SetPanelDock("Viewport", Editor::DockArea::Center);
 		editor.SetPanelSize("Game", 480, 360);
@@ -187,6 +192,82 @@ namespace engine::editor
 		for (const ecs::Issue& issue : issues.warnings)
 			shownIssues.push_back({false, issue.path, issue.message});
 		if (!shownIssues.empty()) editor.SetPanelOpen("Issues", true);
+	}
+
+	// The data tables, one at a time, as a grid of text: pick a table, filter its rows, Reload by hand.
+	void EditorGame::DrawDataTables()
+	{
+		data::DataTables& tables = *config.dataTables;
+		if (tables.TableCount() == 0)
+		{
+			ImGui::TextDisabled("No data tables were added.");
+			return;
+		}
+		dataTable = std::clamp(dataTable, 0, static_cast<int>(tables.TableCount()) - 1);
+		ImGui::SetNextItemWidth(180.0F);
+		if (ImGui::BeginCombo("Table", tables.TableAt(static_cast<std::size_t>(dataTable)).Name().c_str()))
+		{
+			for (std::size_t i = 0; i < tables.TableCount(); ++i)
+				if (ImGui::Selectable(tables.TableAt(i).Name().c_str(), static_cast<int>(i) == dataTable))
+					dataTable = static_cast<int>(i);
+			ImGui::EndCombo();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Reload"))
+		{
+			ecs::Issues issues;
+			if (tables.Load(config.dataFolder, issues))
+				message = "reloaded the data tables";
+			ShowIssues("reloading the data tables", issues);
+		}
+		if (ImGui::IsItemHovered())
+			ImGui::SetTooltip("Read the files again now. They are also read when they change on disk.");
+		ImGui::SameLine();
+		ImGui::SetNextItemWidth(160.0F);
+		ImGui::InputTextWithHint("##filter", "filter rows", &dataFilter);
+		if (gridTable != dataTable || gridGeneration != tables.Generation())
+		{
+			dataGrid = BuildTableGrid(tables.TableAt(static_cast<std::size_t>(dataTable)));
+			gridTable = dataTable;
+			gridGeneration = tables.Generation();
+			dataShownFilter.clear();
+			dataShownStale = true;
+		}
+		// The matching rows are worked out again only when the filter or the grid changed.
+		if (dataShownStale || dataShownFilter != dataFilter)
+		{
+			dataShown = MatchingRows(dataGrid, dataFilter);
+			dataShownFilter = dataFilter;
+			dataShownStale = false;
+		}
+		const std::vector<std::size_t>& shown = dataShown;
+		ImGui::TextDisabled("%zu of %zu rows. Edit the .json file; changes are picked up when it is saved.", shown.size(),
+		                    dataGrid.rows.size());
+		if (ImGui::BeginTable("##rows", static_cast<int>(dataGrid.columns.size()),
+		                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX |
+		                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable))
+		{
+			ImGui::TableSetupScrollFreeze(1, 1);
+			for (const std::string& column : dataGrid.columns)
+				ImGui::TableSetupColumn(column.c_str());
+			ImGui::TableHeadersRow();
+			ImGuiListClipper clipper;
+			clipper.Begin(static_cast<int>(shown.size()));
+			while (clipper.Step())
+			{
+				for (int line = clipper.DisplayStart; line < clipper.DisplayEnd; ++line)
+				{
+					ImGui::TableNextRow();
+					const auto& cells = dataGrid.rows[shown[static_cast<std::size_t>(line)]];
+					for (std::size_t column = 0; column < cells.size(); ++column)
+					{
+						ImGui::TableSetColumnIndex(static_cast<int>(column));
+						ImGui::TextUnformatted(cells[column].c_str());
+					}
+				}
+			}
+			ImGui::EndTable();
+		}
 	}
 
 	void EditorGame::DrawSceneSettings()
@@ -625,6 +706,19 @@ namespace engine::editor
 
 	void EditorGame::Update(double dt, const input::Input& input, audio::AudioDevice* audio)
 	{
+		if (config.dataTables != nullptr)
+		{
+			// Hot reload: look at the files about once a second.
+			dataLookTimer += dt;
+			if (dataLookTimer >= 1.0)
+			{
+				dataLookTimer = 0.0;
+				ecs::Issues issues;
+				const auto result = config.dataTables->ReloadIfChanged(config.dataFolder, issues);
+				if (result == data::DataTables::Reload::Reloaded) message = "reloaded the data tables";
+				if (result == data::DataTables::Reload::Failed) ShowIssues("reloading the data tables", issues);
+			}
+		}
 		if (!play) return; // an edited scene is still
 		// The editor window takes the real mouse events, so the game gets the pointer over the viewport instead.
 		// If the viewport was not drawn (closed, behind another tab), nothing is held or hovered for the game.
