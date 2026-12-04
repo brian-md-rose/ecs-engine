@@ -150,3 +150,28 @@ edge (plus `YSort::offset`, negative to sort by a point above the feet). A chara
 is higher on the screen and behind what is lower. Everything without `YSort` in the layer (tiles, shapes, text)
 draws first. Set `TileLayer::ySort` to sort a layer's tiles the same way, each by its own bottom edge: build a
 tree as a column of tiles in a y-sorted layer and the character passes behind its top and in front of its base.
+
+## Paths and line of sight
+
+`grid/pathfinding.hpp` finds ways across the map and the lines an actor looks along. It reads the map the way
+`GridActor` moves on it (`CellFlags`, ledges, solid edges), so a path found here is a path an actor can walk.
+
+```cpp
+const auto path = grid::FindPath(world.registry, grid::CellOf(npc), target);   // cells to step on, not the start
+if (!path.empty()) grid::Request(npc, grid::DirectionTo(grid::CellOf(npc), path.front()));
+
+if (grid::SeesInFacing(world.registry, grid::CellOf(trainer), trainer.facing, 5, grid::CellOf(player)))
+    StartBattle();
+```
+
+`FindPath` is A* over four directions and returns an empty path if there is none. `PathOptions` sets the flags that
+stop the walker (`blockedBy`, as `GridActor::blockedBy`, so a swimmer clears `kWater`), a search budget
+(`maxVisited`, 4096 cells by default, so a walled-off goal costs a bounded search), `avoidActors` (go round standing
+solid actors; `ignore` is the walker itself) and `reachAdjacent` (end next to the goal, for walking up to an NPC or a
+sign whose cell cannot be entered). Call it when the goal changes, not every update, and follow the path with
+`Request`. Tangle Run's `SteerAlongPath` is separate.
+
+`CellsInFacing(from, facing, range)` lists the cells seen looking in a straight line, nearest first, stopping before
+the first cell with a flag in `opaque` (`kSolid` by default); `SeesInFacing` asks whether a target is among them.
+`HasLineOfSight(a, b)` checks the straight line between any two cells (`LineCells`, Bresenham). The two ends are not
+looked at, so a wall can be seen.
