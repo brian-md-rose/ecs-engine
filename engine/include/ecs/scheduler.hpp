@@ -141,6 +141,13 @@ namespace engine::ecs
 		// with DespawnOnExit are removed after it.
 		template <StateValue T> void AddOnExit(T value, std::string_view name, System system);
 
+		// Runs system when something is pushed over T's state value (NextState::Push), before the new
+		// value's enter systems. The value is covered, not exited.
+		template <StateValue T> void AddOnPause(T value, std::string_view name, System system);
+
+		// Runs system when T's state value is on top again after a Pop, after the popped value's exit systems.
+		template <StateValue T> void AddOnResume(T value, std::string_view name, System system);
+
 		// Applies every state change requested through NextState since the last call: exit
 		// systems of the old value, then enter systems of the new one, parents before their
 		// sub-states on the way in and after them on the way out. Then applies world.commands
