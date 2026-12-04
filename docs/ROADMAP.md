@@ -110,6 +110,7 @@ See [screens.md](screens.md).
 ## Phase 9 – ECS queries, hooks and hierarchy
 
 - [x] Exclusion filters: `Each<Enemy>(Without<Frightened>, ...)` skips entities with the listed components.
+- [x] Optional terms: `Each<Position, Optional<Velocity>>(...)` gives a `Velocity*` that is null where the entity has none.
 - [x] Component hooks: `OnAdd<T>` and `OnRemove<T>` run when a component is added or removed, including by `Destroy` and a `CommandBuffer`.
 - [x] Parent and child entities: `ecs::Parent` and `graphics::LocalTransform`, with world positions worked out after every update; the debug panel's text is a child of its background.
 

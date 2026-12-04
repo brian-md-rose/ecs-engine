@@ -595,3 +595,84 @@ TEST_CASE("Registry asserts on structural changes inside a hook", "[ecs][registr
 	// Once the hook has unwound, structural changes are allowed again.
 	CHECK_NOTHROW(registry.Add<Hidden>(e));
 }
+
+TEST_CASE("Registry::Each with Optional gives a pointer that is null where the component is missing", "[ecs][registry]")
+{
+	using engine::ecs::Optional;
+	using engine::ecs::Without;
+
+	Registry registry;
+	const Entity both = registry.Create();
+	const Entity only = registry.Create();
+	const Entity velocityOnly = registry.Create();
+	registry.Add<Position>(both);
+	registry.Add<Velocity>(both, 1.0f, 2.0f);
+	registry.Add<Position>(only);
+	registry.Add<Velocity>(velocityOnly, 5.0f, 5.0f);
+
+	std::vector<Entity> visited;
+	std::vector<bool> hadVelocity;
+	registry.Each<Position, Optional<Velocity>>(
+	    [&](Entity e, Position&, Velocity* velocity)
+	    {
+		    visited.push_back(e);
+		    hadVelocity.push_back(velocity != nullptr);
+	    });
+	REQUIRE(visited.size() == 2); // the entity with only a Velocity is not visited: Position is required
+	for (std::size_t i = 0; i < visited.size(); ++i)
+		CHECK(hadVelocity[i] == (visited[i] == both));
+
+	SECTION("the pointer reaches the component, so it can be changed")
+	{
+		registry.Each<Position, Optional<Velocity>>(
+		    [](Entity, Position&, Velocity* velocity)
+		    {
+			    if (velocity != nullptr) velocity->x = 9.0f;
+		    });
+		CHECK(registry.GetComponent<Velocity>(both).x == 9.0f);
+	}
+
+	SECTION("it mixes with required terms and Without, in any position")
+	{
+		struct Frozen2
+		{
+		};
+		registry.Add<Frozen2>(only);
+		std::size_t count = 0;
+		registry.Each<Position, Optional<Velocity>>(Without<Frozen2>, [&](Entity, Position&, Velocity*) { ++count; });
+		CHECK(count == 1);
+
+		count = 0;
+		registry.Each<Velocity, Optional<Position>, Optional<Frozen2>>(
+		    [&](Entity, Velocity&, Position* position, Frozen2* frozen)
+		    {
+			    ++count;
+			    CHECK(frozen == nullptr);
+			    (void)position;
+		    });
+		CHECK(count == 2);
+	}
+}
+
+TEST_CASE("An Optional term whose pool does not exist is always null and creates no pool", "[ecs][registry]")
+{
+	using engine::ecs::Optional;
+
+	struct Never
+	{
+	};
+	Registry registry;
+	const Entity entity = registry.Create();
+	registry.Add<Position>(entity);
+	REQUIRE(registry.PoolCount() == 1);
+
+	std::size_t count = 0;
+	registry.Each<Position, Optional<Never>>(
+	    [&](Entity, Position&, Never* never)
+	    {
+		    ++count;
+		    CHECK(never == nullptr);
+	    });
+	CHECK(count == 1);
+	CHECK(registry.PoolCount() == 1);
+}
