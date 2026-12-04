@@ -216,3 +216,28 @@ TEST_CASE("Pad buttons can be rebound, and the keyboard alone ignores pads", "[g
 	other.Update(empty);
 	CHECK_FALSE(other.IsHeld(game::Action::Confirm));
 }
+
+TEST_CASE("Two directions first pressed in one update: the later action wins the buffer", "[game][controls]")
+{
+	Harness h;
+	h.keyboard.OnKeyDown(Key::Right);
+	h.keyboard.OnKeyDown(Key::Up);
+	h.Update();
+	CHECK(h.controls.BufferedDirection() == Direction::Right); // MoveRight comes after MoveUp in Action order
+}
+
+TEST_CASE("Controls binds one action per key and sets up the pad directions", "[game][controls][pad]")
+{
+	using engine::input::PadDirection;
+	Controls controls;
+	controls.Bind(Key::Q, Action::Confirm);
+	controls.Bind(Key::Q, Action::Pause); // moves the key
+	CHECK(controls.GetBinding(Key::Q) == Action::Pause);
+	CHECK(controls.Bindings().ActionsUsing(Key::Q).size() == 1);
+
+	const auto& map = controls.Bindings();
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveUp)).size() == 1);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveUp))[0] == PadDirection::Up);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveRight))[0] == PadDirection::Right);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::Confirm)).empty());
+}

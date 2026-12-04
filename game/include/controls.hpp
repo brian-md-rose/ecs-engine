@@ -61,6 +61,8 @@ namespace game
 
 		// The engine action map behind this: for saving and loading the bindings (ActionMap::Save, Load), or for a
 		// rebinding screen. An action's id is its Action value.
+		// Bind and BindPad keep one action per key or button; the map itself does not, so a file loaded straight into
+		// it can put one key on several actions (GetBinding then returns the first), and can clear the pad directions.
 		[[nodiscard]] engine::input::ActionMap& Bindings() noexcept { return map; }
 		[[nodiscard]] const engine::input::ActionMap& Bindings() const noexcept { return map; }
 

@@ -302,3 +302,21 @@ TEST_CASE("Bindings go to a file and come back", "[input][actions][save]")
 	CHECK_FALSE(other.Load(folder.path / "broken.json"));
 	CHECK(other.Keys(confirm).size() == 1);
 }
+
+TEST_CASE("A held pad direction repeats, and the delay can change", "[input][actions][repeat]")
+{
+	Harness h;
+	h.actions.repeatDelay = 0.2f;
+	h.actions.repeatInterval = 0.1f;
+	h.input.pads[0].OnAxis(PadAxis::LeftY, 1.0f);
+	h.Update(0.016);
+	CHECK(h.actions.Repeated(h.down));
+	int fired = 0;
+	for (int i = 0; i < 10; ++i) // 0.5 s
+	{
+		h.Update(0.05);
+		if (h.actions.Repeated(h.down)) ++fired;
+	}
+	CHECK(fired >= 3); // the delay of 0.2, then every 0.1
+	CHECK(fired <= 5);
+}
