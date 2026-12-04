@@ -38,6 +38,24 @@
 //
 // The first RunTransitions runs the enter systems of the initial value.
 //
+// A state stack lets a screen sit over another that stays alive underneath: a menu, a dialogue or a
+// battle over the overworld, which is paused but still drawn, and comes back as it was.
+//
+//     scheduler.AddOnPause(Screen::Overworld, "FreezeNpcs", FreezeNpcs);   // optional
+//     scheduler.AddOnResume(Screen::Overworld, "ThawNpcs", ThawNpcs);      // optional
+//     scheduler.Add(Phase::Update, "Walk", Walk, InState<Screen::Overworld>);              // only on top
+//     scheduler.Add(Phase::Render, "Fog", Fog, InStateOrBeneath<Screen::Overworld>);       // on top or covered
+//
+//     next.Push(Screen::Menu);   // Overworld is paused, not exited: it keeps its entities
+//     next.Pop();                // Menu exits (its DespawnOnExit entities go), Overworld resumes
+//
+// Push runs the covered value's pause systems, then the new value's enter systems. Pop runs the top
+// value's exit systems, then the resumed value's resume systems; its enter systems do not run again.
+// InState is true only for the value on top, so a covered screen's systems stop; use InStateOrBeneath
+// for the ones that should keep running (drawing). Set replaces only the top value, leaving what is
+// beneath alone. Pop with nothing beneath is ignored. Sub-states belong to the value they were added
+// for and are not paused by a push: guard their systems with the stack's conditions if they must stop.
+//
 // A sub-state (AddSubState) exists only while its parent is in one value, like "Paused" while
 // "Playing". It starts again from its initial value on every entry to the parent value, and
 // while the parent is elsewhere InState is false for all its values.
@@ -49,22 +67,67 @@ namespace engine::ecs
 	{
 		T value{};
 		bool active = true; // false for a sub-state while its parent is not in the value it needs
+		std::vector<T> beneath{}; // values covered by a push, the one just under the top last
 
 		State() = default;
 		State(T initial, bool isActive) noexcept : value(initial), active(isActive) {}
 
 		// True if the machine is running and in v.
 		[[nodiscard]] bool Is(T v) const noexcept { return active && value == v; }
+
+		// True if the machine is running and v is the top value or covered by a push.
+		[[nodiscard]] bool IsOrBeneath(T v) const noexcept
+		{
+			if (Is(v)) return true;
+			if (!active) return false;
+			for (const T& covered : beneath)
+			{
+				if (covered == v) return true;
+			}
+			return false;
+		}
+
+		// How many values are covered by pushes.
+		[[nodiscard]] std::size_t Depth() const noexcept { return beneath.size(); }
 	};
 
 	// Resource: the change asked for, applied at the start of the next update.
 	template <StateValue T> struct NextState
 	{
-		std::optional<T> requested;
+		std::optional<T> requested;  // Set: replace the top value
+		std::optional<T> pushed;     // Push: cover the top value with this one
+		bool popRequested = false;   // Pop: leave the top value and resume the one beneath
 
-		// Asks for v. The last request before the update wins.
-		void Set(T v) noexcept { requested = v; }
-		void Clear() noexcept { requested.reset(); }
+		// Asks for v in place of the top value. The last request before the update wins, of any kind.
+		void Set(T v) noexcept
+		{
+			Clear();
+			requested = v;
+		}
+
+		// Asks to put v on top, keeping the current value alive beneath it.
+		void Push(T v) noexcept
+		{
+			Clear();
+			pushed = v;
+		}
+
+		// Asks to remove the top value and resume the one beneath it.
+		void Pop() noexcept
+		{
+			Clear();
+			popRequested = true;
+		}
+
+		void Clear() noexcept
+		{
+			requested.reset();
+			pushed.reset();
+			popRequested = false;
+		}
+
+		// Whether any change is waiting.
+		[[nodiscard]] bool Pending() const noexcept { return requested.has_value() || pushed.has_value() || popRequested; }
 	};
 
 	// Component: destroy the entity when T's state leaves value, after the exit systems have
@@ -102,6 +165,16 @@ namespace engine::ecs
 	[[nodiscard]] bool NotInState(const World& world)
 	{
 		return !InState<First, Rest...>(world);
+	}
+
+	// True while T's machine is running and any of the values is on top or covered by a push, so a covered
+	// screen can keep drawing.
+	template <auto First, auto... Rest>
+	    requires(StateValue<decltype(First)> && (std::is_same_v<decltype(First), decltype(Rest)> && ...))
+	[[nodiscard]] bool InStateOrBeneath(const World& world)
+	{
+		const auto& state = world.resources.Get<State<decltype(First)>>();
+		return state.IsOrBeneath(First) || (state.IsOrBeneath(Rest) || ...);
 	}
 
 	namespace detail
@@ -161,6 +234,8 @@ namespace engine::ecs
 			bool started = false;
 			std::map<T, std::vector<Hook>> enter;
 			std::map<T, std::vector<Hook>> exit;
+			std::map<T, std::vector<Hook>> pause;
+			std::map<T, std::vector<Hook>> resume;
 			std::vector<Child> children;
 			State<T>* state;
 			NextState<T>* next;
@@ -215,9 +290,21 @@ namespace engine::ecs
 			{
 			}
 
-			void AddHook(bool onEnter, T value, std::string_view name, System system)
+			enum class HookKind
 			{
-				(onEnter ? enter : exit)[value].push_back({.system = system, .name = std::string(name)});
+				Enter,
+				Exit,
+				Pause,
+				Resume
+			};
+
+			void AddHook(HookKind kind, T value, std::string_view name, System system)
+			{
+				auto& hooks = kind == HookKind::Enter ? enter
+				              : kind == HookKind::Exit ? exit
+				              : kind == HookKind::Pause ? pause
+				                                        : resume;
+				hooks[value].push_back({.system = system, .name = std::string(name)});
 			}
 
 			void AddChild(T parentValue, IStateMachine* machine) { children.push_back({parentValue, machine}); }
@@ -233,6 +320,26 @@ namespace engine::ecs
 				{
 					started = true;
 					Enter(state->value, world, context);
+				}
+				else if (next->pushed)
+				{
+					const T target = *next->pushed;
+					next->Clear();
+					RunHooks(HooksOf(pause, state->value), world, context);
+					state->beneath.push_back(state->value);
+					state->value = target;
+					Enter(target, world, context);
+				}
+				else if (next->popRequested)
+				{
+					next->Clear();
+					if (!state->beneath.empty())
+					{
+						Exit(state->value, world, context);
+						state->value = state->beneath.back();
+						state->beneath.pop_back();
+						RunHooks(HooksOf(resume, state->value), world, context);
+					}
 				}
 				else if (next->requested)
 				{
@@ -254,6 +361,7 @@ namespace engine::ecs
 			void Activate(World& world, const FrameContext& context) override
 			{
 				state->value = initial;
+				state->beneath.clear();
 				state->active = true;
 				started = true;
 				next->Clear();
@@ -265,12 +373,13 @@ namespace engine::ecs
 				if (!state->active) return;
 				Exit(state->value, world, context);
 				state->active = false;
+				state->beneath.clear();
 				next->Clear();
 			}
 
 			void BeginPass() noexcept override
 			{
-				for (auto* hooks : {&enter, &exit})
+				for (auto* hooks : {&enter, &exit, &pause, &resume})
 				{
 					for (auto& entry : *hooks)
 					{
@@ -284,7 +393,7 @@ namespace engine::ecs
 
 			void AppendTimings(std::vector<Scheduler::SystemTiming>& out) const override
 			{
-				for (const auto* hooks : {&enter, &exit})
+				for (const auto* hooks : {&enter, &exit, &pause, &resume})
 				{
 					for (const auto& entry : *hooks)
 					{
@@ -339,13 +448,27 @@ namespace engine::ecs
 	{
 		ENGINE_VERIFY(system != nullptr, "cannot add a null system");
 		ENGINE_ASSERT(!running, "cannot add systems while a phase is running");
-		detail::MachineOf<T>(machineOf).AddHook(true, value, name, system);
+		detail::MachineOf<T>(machineOf).AddHook(detail::StateMachine<T>::HookKind::Enter, value, name, system);
 	}
 
 	template <StateValue T> void Scheduler::AddOnExit(T value, std::string_view name, System system)
 	{
 		ENGINE_VERIFY(system != nullptr, "cannot add a null system");
 		ENGINE_ASSERT(!running, "cannot add systems while a phase is running");
-		detail::MachineOf<T>(machineOf).AddHook(false, value, name, system);
+		detail::MachineOf<T>(machineOf).AddHook(detail::StateMachine<T>::HookKind::Exit, value, name, system);
+	}
+
+	template <StateValue T> void Scheduler::AddOnPause(T value, std::string_view name, System system)
+	{
+		ENGINE_VERIFY(system != nullptr, "cannot add a null system");
+		ENGINE_ASSERT(!running, "cannot add systems while a phase is running");
+		detail::MachineOf<T>(machineOf).AddHook(detail::StateMachine<T>::HookKind::Pause, value, name, system);
+	}
+
+	template <StateValue T> void Scheduler::AddOnResume(T value, std::string_view name, System system)
+	{
+		ENGINE_VERIFY(system != nullptr, "cannot add a null system");
+		ENGINE_ASSERT(!running, "cannot add systems while a phase is running");
+		detail::MachineOf<T>(machineOf).AddHook(detail::StateMachine<T>::HookKind::Resume, value, name, system);
 	}
 } // namespace engine::ecs
