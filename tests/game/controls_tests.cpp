@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include "controls.hpp"
+#include "core/json.hpp"
 #include "input/keyboard.hpp"
 
 namespace
@@ -215,4 +216,40 @@ TEST_CASE("Pad buttons can be rebound, and the keyboard alone ignores pads", "[g
 	empty.pads[2].OnButton(PadButton::South, true);
 	other.Update(empty);
 	CHECK_FALSE(other.IsHeld(game::Action::Confirm));
+}
+
+TEST_CASE("Two directions first pressed in one update: the later action wins the buffer", "[game][controls]")
+{
+	Harness h;
+	h.keyboard.OnKeyDown(Key::Right);
+	h.keyboard.OnKeyDown(Key::Up);
+	h.Update();
+	CHECK(h.controls.BufferedDirection() == Direction::Right); // MoveRight comes after MoveUp in Action order
+}
+
+TEST_CASE("Controls binds one action per key and sets up the pad directions", "[game][controls][pad]")
+{
+	using engine::input::PadDirection;
+	Controls controls;
+	controls.Bind(Key::Q, Action::Confirm);
+	controls.Bind(Key::Q, Action::Pause); // moves the key
+	CHECK(controls.GetBinding(Key::Q) == Action::Pause);
+	CHECK(controls.Bindings().ActionsUsing(Key::Q).size() == 1);
+
+	const auto& map = controls.Bindings();
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveUp)).size() == 1);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveUp))[0] == PadDirection::Up);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::MoveRight))[0] == PadDirection::Right);
+	CHECK(map.PadDirections(static_cast<std::size_t>(Action::Confirm)).empty());
+}
+
+TEST_CASE("A file loaded straight into the bindings is not held to one action per key", "[game][controls]")
+{
+	Controls controls;
+	const auto parsed = engine::core::ParseJson(R"({ "actions": {
+	  "Confirm": { "keys": ["Q"] }, "Pause": { "keys": ["Q"] } } })");
+	REQUIRE(parsed.value.has_value());
+	REQUIRE(controls.Bindings().FromJson(*parsed.value));
+	CHECK(controls.Bindings().ActionsUsing(Key::Q).size() == 2); // the map allows it; Bind and BindPad do not
+	CHECK(controls.GetBinding(Key::Q) == Action::Pause);         // the first in Action order of the two
 }

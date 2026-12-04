@@ -6,6 +6,7 @@
 #include <optional>
 
 #include "grid/direction.hpp"
+#include "input/actions.hpp"
 #include "input/gamepad.hpp"
 #include "input/input.hpp"
 #include "input/keyboard.hpp"
@@ -31,14 +32,10 @@ namespace game
 	// then query actions for the rest of it.
 	class Controls
 	{
-		std::array<std::optional<Action>, engine::input::kKeyCount> bindings{};
-		std::array<std::optional<Action>, engine::input::kPadButtonCount> padBindings{};
-		std::array<bool, kActionCount> held{};
-		std::array<bool, kActionCount> pressed{};
-		std::array<bool, kActionCount> released{};
+		engine::input::ActionMap map; // one action per Action, in order
 		engine::grid::Direction bufferedDirection = engine::grid::Direction::None;
 
-		void Update(const engine::input::Keyboard& keyboard, const engine::input::Input* input);
+		void BufferDirections();
 
 	public:
 		// Starts with the default bindings: arrows and WASD to move, P or Escape to pause,
@@ -61,6 +58,13 @@ namespace game
 		void Update(const engine::input::Keyboard& keyboard);
 		// The keyboard, and the pads in the input too.
 		void Update(const engine::input::Input& input);
+
+		// The engine action map behind this: for saving and loading the bindings (ActionMap::Save, Load), or for a
+		// rebinding screen. An action's id is its Action value.
+		// Bind and BindPad keep one action per key or button; the map itself does not, so a file loaded straight into
+		// it can put one key on several actions (GetBinding then returns the first), and can clear the pad directions.
+		[[nodiscard]] engine::input::ActionMap& Bindings() noexcept { return map; }
+		[[nodiscard]] const engine::input::ActionMap& Bindings() const noexcept { return map; }
 
 		// At least one bound key is down.
 		[[nodiscard]] bool IsHeld(Action action) const;

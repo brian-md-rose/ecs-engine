@@ -1,6 +1,6 @@
 #include "controls.hpp"
 
-#include <utility>
+#include <array>
 
 #include "core/assert.hpp"
 
@@ -11,16 +11,11 @@ namespace game
 	namespace
 	{
 		using engine::input::Key;
-		using engine::input::kKeyCount;
 
-		std::size_t Index(Key key)
-		{
-			const auto index = static_cast<std::size_t>(key);
-			ENGINE_ASSERT(index < kKeyCount, "invalid key");
-			return index;
-		}
+		constexpr std::array<const char*, kActionCount> kActionNames = {
+		    "MoveUp", "MoveDown", "MoveLeft", "MoveRight", "Pause", "Confirm", "ToggleStressTest"};
 
-		std::size_t Index(Action action)
+		engine::input::ActionId Id(Action action)
 		{
 			const auto index = static_cast<std::size_t>(action);
 			ENGINE_ASSERT(index < kActionCount, "invalid action");
@@ -39,6 +34,10 @@ namespace game
 
 	Controls::Controls()
 	{
+		using engine::input::PadDirection;
+		for (const char* name : kActionNames)
+			(void)map.Define(name);
+
 		Bind(Key::Up, Action::MoveUp);
 		Bind(Key::Down, Action::MoveDown);
 		Bind(Key::Left, Action::MoveLeft);
@@ -52,6 +51,11 @@ namespace game
 		Bind(Key::Enter, Action::Confirm);
 		Bind(Key::Space, Action::Confirm);
 		Bind(Key::F1, Action::ToggleStressTest);
+		// The d-pad and the left stick are the same thing to the game: a direction.
+		map.Bind(Id(Action::MoveUp), PadDirection::Up);
+		map.Bind(Id(Action::MoveDown), PadDirection::Down);
+		map.Bind(Id(Action::MoveLeft), PadDirection::Left);
+		map.Bind(Id(Action::MoveRight), PadDirection::Right);
 		BindPad(engine::input::PadButton::South, Action::Confirm);
 		BindPad(engine::input::PadButton::Start, Action::Pause);
 		BindPad(engine::input::PadButton::Back, Action::Pause);
@@ -59,119 +63,84 @@ namespace game
 
 	void Controls::BindPad(engine::input::PadButton button, Action action)
 	{
-		ENGINE_ASSERT(static_cast<std::size_t>(action) < kActionCount, "invalid action");
 		ENGINE_ASSERT(static_cast<std::size_t>(button) < engine::input::kPadButtonCount, "invalid pad button");
-		padBindings[static_cast<std::size_t>(button)] = action;
+		map.UnbindEverywhere(button); // a button serves one action here
+		map.Bind(Id(action), button);
 	}
 
 	void Controls::UnbindPad(engine::input::PadButton button)
 	{
 		ENGINE_ASSERT(static_cast<std::size_t>(button) < engine::input::kPadButtonCount, "invalid pad button");
-		padBindings[static_cast<std::size_t>(button)].reset();
+		map.UnbindEverywhere(button);
 	}
 
 	std::optional<Action> Controls::GetPadBinding(engine::input::PadButton button) const
 	{
 		ENGINE_ASSERT(static_cast<std::size_t>(button) < engine::input::kPadButtonCount, "invalid pad button");
-		return padBindings[static_cast<std::size_t>(button)];
+		const std::vector<engine::input::ActionId> users = map.ActionsUsing(button);
+		if (users.empty()) return std::nullopt;
+		return static_cast<Action>(users.front());
 	}
 
 	void Controls::Bind(Key key, Action action)
 	{
-		ENGINE_ASSERT(static_cast<std::size_t>(action) < kActionCount, "invalid action");
-		bindings[Index(key)] = action;
+		ENGINE_ASSERT(static_cast<std::size_t>(key) < engine::input::kKeyCount, "invalid key");
+		map.UnbindEverywhere(key); // a key serves one action here
+		map.Bind(Id(action), key);
 	}
 
 	void Controls::Unbind(Key key)
 	{
-		bindings[Index(key)].reset();
+		ENGINE_ASSERT(static_cast<std::size_t>(key) < engine::input::kKeyCount, "invalid key");
+		map.UnbindEverywhere(key);
 	}
 
 	std::optional<Action> Controls::GetBinding(Key key) const
 	{
-		return bindings[Index(key)];
+		ENGINE_ASSERT(static_cast<std::size_t>(key) < engine::input::kKeyCount, "invalid key");
+		const std::vector<engine::input::ActionId> users = map.ActionsUsing(key);
+		if (users.empty()) return std::nullopt;
+		return static_cast<Action>(users.front());
 	}
 
 	void Controls::Update(const engine::input::Keyboard& keyboard)
 	{
-		Update(keyboard, nullptr);
+		map.Update(keyboard);
+		BufferDirections();
 	}
 
 	void Controls::Update(const engine::input::Input& input)
 	{
-		Update(input.keyboard, &input);
+		map.Update(input);
+		BufferDirections();
 	}
 
-	void Controls::Update(const engine::input::Keyboard& keyboard, const engine::input::Input* input)
+	void Controls::BufferDirections()
 	{
-		std::array<bool, kActionCount> anyDown{};
-		std::array<bool, kActionCount> anyPressed{};
-		for (std::size_t k = 0; k < kKeyCount; ++k)
-		{
-			if (!bindings[k]) continue;
-			const Key key = static_cast<Key>(k);
-			const std::size_t a = Index(*bindings[k]);
-			anyDown[a] = anyDown[a] || keyboard.IsDown(key);
-			anyPressed[a] = anyPressed[a] || keyboard.WasPressed(key);
-		}
-
-		if (input != nullptr)
-		{
-			using engine::input::PadDirection;
-			for (std::size_t b = 0; b < engine::input::kPadButtonCount; ++b)
-			{
-				if (!padBindings[b]) continue;
-				const auto button = static_cast<engine::input::PadButton>(b);
-				const std::size_t a = Index(*padBindings[b]);
-				anyDown[a] = anyDown[a] || input->PadDown(button);
-				anyPressed[a] = anyPressed[a] || input->PadPressed(button);
-			}
-			// The d-pad and the left stick are the same thing to the game: a direction.
-			const std::array<std::pair<PadDirection, Action>, 4> directions = {
-			    {{PadDirection::Up, Action::MoveUp},
-			     {PadDirection::Down, Action::MoveDown},
-			     {PadDirection::Left, Action::MoveLeft},
-			     {PadDirection::Right, Action::MoveRight}}};
-			for (const auto& [direction, action] : directions)
-			{
-				const std::size_t a = Index(action);
-				anyDown[a] = anyDown[a] || input->PadDirectionHeld(direction);
-				anyPressed[a] = anyPressed[a] || input->PadPushed(direction);
-			}
-		}
-
+		// Every new press of a direction counts, even if the action is already held; if two are first pressed in the
+		// same update, the later one in Action order wins.
 		for (std::size_t a = 0; a < kActionCount; ++a)
 		{
-			const bool wasHeld = held[a];
-			held[a] = anyDown[a];
-			// anyPressed rather than held && !wasHeld, so a tap that went down and up between
-			// two updates still counts as a press.
-			pressed[a] = anyPressed[a] && !wasHeld;
-			released[a] = (wasHeld || pressed[a]) && !held[a];
-
-			// Every new press of a direction key counts, even if the action is already held.
-			if (anyPressed[a])
+			if (!map.HadPress(a)) continue;
+			if (const Direction direction = ToDirection(static_cast<Action>(a)); direction != Direction::None)
 			{
-				if (const Direction direction = ToDirection(static_cast<Action>(a)); direction != Direction::None)
-				{
-					bufferedDirection = direction;
-				}
+				bufferedDirection = direction;
 			}
 		}
 	}
 
 	bool Controls::IsHeld(Action action) const
 	{
-		return held[Index(action)];
+		return map.Held(Id(action));
 	}
 
 	bool Controls::WasPressed(Action action) const
 	{
-		return pressed[Index(action)];
+		return map.Pressed(Id(action));
 	}
 
 	bool Controls::WasReleased(Action action) const
 	{
-		return released[Index(action)];
+		return map.Released(Id(action));
 	}
 } // namespace game
