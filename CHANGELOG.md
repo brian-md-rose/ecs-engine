@@ -14,6 +14,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Tangle Run draws its walls as one `TileLayer`** instead of one sprite entity per wall (the game and the editor's Play; the editor viewport and the scene files are unchanged). The wall tiles are one strip in the atlas, `SpriteClips::wallStrip`, used as the layer's `Tileset`.
 
 ### Added
+- **Grid pathfinding and line of sight** (`grid/pathfinding.hpp`, [docs/tilemap.md](docs/tilemap.md)): `FindPath` (A* over the map's flags, with actor avoidance and a search budget), `CellsInFacing`, `SeesInFacing` and `HasLineOfSight`.
 - **Editor: Data tables panel.** `EditorGameConfig::dataTables` and `dataFolder` add a read-only grid of every table with a row filter, hot reload about once a second, and load problems in the Issues panel. `DataTables::TableAt` lists the tables.
 - **Editor: warps, spawn points and NPCs on tile maps.** `WithMapObjects(TileLayerTool(...))` adds Warp and Spawn point to the palette and draws markers with a facing arrow for warps, spawn points and grid actors. `GridTool` gains `markers`.
 - **Editor: layer list and properties overlay for tile maps.** `TileLayerTool` lets the Viewport choose which `TileLayer` to paint and draws the cells' flags (solid, water, ledge, game flags) over the map. `GridTool` gains `overlays` and `layers`/`selectedLayer`/`selectLayer` for other tools.
