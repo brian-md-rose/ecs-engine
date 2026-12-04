@@ -798,6 +798,45 @@ namespace engine::editor
 			}
 		}
 
+		// Warps, spawn points and the like: a box on the cell, an arrow for the way it faces, and its name.
+		if (config.gridTool.markers)
+		{
+			for (const GridMarker& marker : config.gridTool.markers(edit->world))
+			{
+				const float x = grid.x + static_cast<float>(marker.cell.column) * grid.cellWidth;
+				const float y = grid.y + static_cast<float>(marker.cell.row) * grid.cellHeight;
+				const ImVec2 a = toWindow(x, y);
+				const ImVec2 b = toWindow(x + grid.cellWidth, y + grid.cellHeight);
+				const ImU32 color = IM_COL32((marker.color >> 24) & 0xFFU, (marker.color >> 16) & 0xFFU,
+				                             (marker.color >> 8) & 0xFFU, marker.color & 0xFFU);
+				draw->AddRectFilled(a, b, IM_COL32((marker.color >> 24) & 0xFFU, (marker.color >> 16) & 0xFFU,
+				                                   (marker.color >> 8) & 0xFFU, 70));
+				draw->AddRect(a, b, color, 0.0F, 2.0F);
+				const ImVec2 middle((a.x + b.x) * 0.5F, (a.y + b.y) * 0.5F);
+				const float reach = std::min(b.x - a.x, b.y - a.y) * 0.35F;
+				float dx = 0.0F;
+				float dy = 0.0F;
+				switch (marker.facing)
+				{
+				case grid::Direction::Up: dy = -1.0F; break;
+				case grid::Direction::Down: dy = 1.0F; break;
+				case grid::Direction::Left: dx = -1.0F; break;
+				case grid::Direction::Right: dx = 1.0F; break;
+				case grid::Direction::None: break;
+				}
+				if (dx != 0.0F || dy != 0.0F)
+				{
+					const ImVec2 tip(middle.x + dx * reach, middle.y + dy * reach);
+					const ImVec2 left(middle.x - dx * reach * 0.4F - dy * reach * 0.6F,
+					                  middle.y - dy * reach * 0.4F + dx * reach * 0.6F);
+					const ImVec2 right(middle.x - dx * reach * 0.4F + dy * reach * 0.6F,
+					                   middle.y - dy * reach * 0.4F - dx * reach * 0.6F);
+					draw->AddTriangleFilled(tip, left, right, color);
+				}
+				if (!marker.label.empty() && b.x - a.x >= 14.0F) draw->AddText(ImVec2(a.x + 2.0F, a.y + 1.0F), color, marker.label.c_str());
+			}
+		}
+
 		const std::optional<GridCell> under = CellAt(grid, view.ToPicture({io.MousePos.x, io.MousePos.y}, origin));
 		if (under && ImGui::IsItemHovered())
 		{
