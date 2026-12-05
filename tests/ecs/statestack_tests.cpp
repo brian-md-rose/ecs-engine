@@ -220,3 +220,30 @@ TEST_CASE("Pending sees every kind of request and Clear drops them all", "[ecs][
 	f.Next().Clear();
 	CHECK_FALSE(f.Next().Pending());
 }
+
+TEST_CASE("SetAll leaves every pushed value, top first, and enters the new one", "[ecs][states][stack]")
+{
+	Fixture f;
+	f.Next().Push(Mode::Menu);
+	f.Update();
+	f.Next().Push(Mode::Dialogue);
+	f.Update();
+	f.Calls().clear();
+
+	f.Next().SetAll(Mode::Battle);
+	f.Update();
+	CHECK(f.StateRes().value == Mode::Battle);
+	CHECK(f.StateRes().Depth() == 0);
+	// Dialogue, Menu, then Overworld exit; Battle has no systems of its own here.
+	CHECK(f.Calls() == std::vector<int>{22, 21, 20});
+}
+
+TEST_CASE("SetAll with nothing beneath behaves like Set", "[ecs][states][stack]")
+{
+	Fixture f;
+	f.Update();
+	f.Calls().clear();
+	f.Next().SetAll(Mode::Overworld);
+	f.Update();
+	CHECK(f.Calls() == std::vector<int>{91, 92});
+}

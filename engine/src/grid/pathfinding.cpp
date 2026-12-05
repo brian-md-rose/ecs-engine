@@ -13,8 +13,8 @@ namespace engine::grid
 {
 	namespace
 	{
-		constexpr std::array<Direction, 4> kDirections{Direction::Up, Direction::Down, Direction::Left,
-		                                               Direction::Right};
+		constexpr std::array<Direction, 4> kDirections{{Direction::Up, Direction::Down, Direction::Left,
+		                                               Direction::Right}};
 
 		using Cell = tilemap::Cell;
 

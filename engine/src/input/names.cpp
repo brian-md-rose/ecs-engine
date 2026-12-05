@@ -7,15 +7,15 @@ namespace engine::input
 	namespace
 	{
 #define ENGINE_KEY_NAME_ENTRY(name, sdl) #name,
-		constexpr std::array<std::string_view, kKeyCount> kKeyNames = {ENGINE_KEY_LIST(ENGINE_KEY_NAME_ENTRY)};
+		constexpr std::array<std::string_view, kKeyCount> kKeyNames = {{ENGINE_KEY_LIST(ENGINE_KEY_NAME_ENTRY)}};
 #undef ENGINE_KEY_NAME_ENTRY
 
-		constexpr std::array<std::string_view, kPadButtonCount> kPadButtonNames = {
+		constexpr std::array<std::string_view, kPadButtonCount> kPadButtonNames = {{
 		    "South", "East",   "West",   "North", "Start", "Back",  "L1",
-		    "R1",    "LStick", "RStick", "DUp",   "DDown", "DLeft", "DRight"};
+		    "R1",    "LStick", "RStick", "DUp",   "DDown", "DLeft", "DRight"}};
 
 		constexpr std::size_t kPadDirectionCount = static_cast<std::size_t>(PadDirection::Right) + 1;
-		constexpr std::array<std::string_view, kPadDirectionCount> kPadDirectionNames = {"Up", "Down", "Left", "Right"};
+		constexpr std::array<std::string_view, kPadDirectionCount> kPadDirectionNames = {{"Up", "Down", "Left", "Right"}};
 
 		// A name missing from a list above (a value added to its enum) is an empty string, which would not compile away
 		// silently.

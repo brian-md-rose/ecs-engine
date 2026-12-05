@@ -72,7 +72,7 @@ namespace
 	};
 }
 
-int main()
+int main(int, char**)
 {
 	engine::application::Application app({});   // a window config goes here
 	engine::editor::Editor editor;

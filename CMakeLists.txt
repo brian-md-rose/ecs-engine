@@ -131,10 +131,14 @@ if(ENGINE_BUILD_BENCHMARKS)
 endif()
 
 # Group the projects of the generated Visual Studio solution into solution folders
-# (other generators ignore this). Done last so every target already exists.
-if(ENGINE_IS_TOP_LEVEL)
+# (other generators ignore this). Done last so every target already exists. Also done when the engine is
+# fetched by a game, so its targets are in Engine and ThirdParty folders there too; the game can move them
+# afterwards. Only the top-level project owns the predefined targets (ALL_BUILD, ZERO_CHECK).
+block()
     set_property(GLOBAL PROPERTY USE_FOLDERS ON)
-    set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMakePredefinedTargets")
+    if(ENGINE_IS_TOP_LEVEL)
+        set_property(GLOBAL PROPERTY PREDEFINED_TARGETS_FOLDER "CMakePredefinedTargets")
+    endif()
 
     # Every target created under `dir`, including its subdirectories.
     function(engine_set_folder_recursive dir folder)
@@ -172,4 +176,4 @@ if(ENGINE_IS_TOP_LEVEL)
     if(catch2_SOURCE_DIR)
         engine_set_folder_recursive(${catch2_SOURCE_DIR} "ThirdParty/Catch2")
     endif()
-endif()
+endblock()
