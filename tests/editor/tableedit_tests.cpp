@@ -268,3 +268,25 @@ TEST_CASE("Putting a cell back to what it was is not a change", "[editor][data]"
 	REQUIRE(edit.SetCell(0, 2, "20", f.tables, error));
 	CHECK_FALSE(edit.Dirty());
 }
+
+TEST_CASE("A key written before rows stays before it", "[editor][data]")
+{
+	Fixture f;
+	f.Write("monsters.json", R"({"version":2,"rows":{"embat":{"name":"Embat"}},"notes":1})");
+	std::string error;
+	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	CHECK_FALSE(edit.Dirty());
+	REQUIRE(edit.SetCell(0, 2, "3", f.tables, error));
+	ecs::Issues issues;
+	REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
+	const std::string text = f.Read("monsters.json");
+	CHECK(text.find("\"version\"") < text.find("\"rows\""));
+	CHECK(text.find("\"rows\"") < text.find("\"notes\""));
+}
+
+TEST_CASE("A document with no rows is written with an empty rows", "[editor][data]")
+{
+	const core::JsonResult doc = core::ParseJson(R"({"version":1})");
+	REQUIRE(doc.value.has_value());
+	CHECK(data::FormatTableFile(*doc.value) == "{\n  \"rows\": {},\n  \"version\": 1\n}");
+}

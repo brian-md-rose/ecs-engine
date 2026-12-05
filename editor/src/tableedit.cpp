@@ -153,7 +153,10 @@ namespace engine::editor
 		{
 			for (const auto& [key, value] : *top)
 			{
-				if (key != "rows") otherTopLevel.emplace_back(key, value);
+				if (key == "rows")
+					rowsPosition = otherTopLevel.size();
+				else
+					otherTopLevel.emplace_back(key, value);
 			}
 		}
 		const core::JsonValue* rowsValue = doc.Find("rows");
@@ -364,9 +367,12 @@ namespace engine::editor
 		for (const RowData& row : rows)
 			objects.Set(row.id, core::JsonValue(row.fields));
 		core::JsonValue doc = core::JsonValue::Object();
-		doc.Set("rows", std::move(objects));
-		for (const auto& [key, value] : otherTopLevel)
-			doc.Set(key, value);
+		// "rows" stays where the file had it among the other keys.
+		for (std::size_t i = 0; i <= otherTopLevel.size(); ++i)
+		{
+			if (i == rowsPosition) doc.Set("rows", std::move(objects));
+			if (i < otherTopLevel.size()) doc.Set(otherTopLevel[i].first, otherTopLevel[i].second);
+		}
 		return doc;
 	}
 

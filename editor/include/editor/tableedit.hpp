@@ -86,6 +86,7 @@ namespace engine::editor
 		std::vector<std::string> refTables;
 		std::vector<RowData> rows;
 		core::JsonObject otherTopLevel; // keys of the file besides "rows", kept as they were
+		std::size_t rowsPosition = 0;   // how many of those keys come before "rows" in the file
 		core::JsonValue saved;
 		bool changed = false; // Document() != saved, worked out after each edit so Dirty() is cheap
 	};
