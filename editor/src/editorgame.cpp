@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cfloat>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -204,6 +205,9 @@ namespace engine::editor
 			return;
 		}
 		dataTable = std::clamp(dataTable, 0, static_cast<int>(tables.TableCount()) - 1);
+		const bool editing = dataEdit.has_value();
+		const bool locked = editing && dataEdit->Dirty(); // unsaved edits: stay on this table
+		if (locked) ImGui::BeginDisabled();
 		ImGui::SetNextItemWidth(180.0F);
 		if (ImGui::BeginCombo("Table", tables.TableAt(static_cast<std::size_t>(dataTable)).Name().c_str()))
 		{
@@ -212,6 +216,9 @@ namespace engine::editor
 					dataTable = static_cast<int>(i);
 			ImGui::EndCombo();
 		}
+		if (locked) ImGui::EndDisabled();
+		if (editing && !locked && dataEdit->Name() != tables.TableAt(static_cast<std::size_t>(dataTable)).Name())
+			dataEdit.reset();
 		ImGui::SameLine();
 		if (ImGui::Button("Reload"))
 		{
@@ -222,9 +229,27 @@ namespace engine::editor
 		}
 		if (ImGui::IsItemHovered())
 			ImGui::SetTooltip("Read the files again now. They are also read when they change on disk.");
+		if (!config.dataFolder.empty() && !dataEdit)
+		{
+			ImGui::SameLine();
+			if (ImGui::Button("Edit"))
+			{
+				std::string error;
+				dataEdit.emplace(TableEdit::Open(tables.TableAt(static_cast<std::size_t>(dataTable)), config.dataFolder, error));
+				dataEditRow = -1;
+				dataCellRow = -1;
+				dataEditError = error;
+			}
+			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change rows here and save them to the table's .json file.");
+		}
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(160.0F);
 		ImGui::InputTextWithHint("##filter", "filter rows", &dataFilter);
+		if (dataEdit)
+		{
+			DrawDataTableEdit(tables);
+			return;
+		}
 		if (gridTable != dataTable || gridGeneration != tables.Generation())
 		{
 			dataGrid = BuildTableGrid(tables.TableAt(static_cast<std::size_t>(dataTable)));
@@ -264,6 +289,135 @@ namespace engine::editor
 						ImGui::TableSetColumnIndex(static_cast<int>(column));
 						ImGui::TextUnformatted(cells[column].c_str());
 					}
+				}
+			}
+			ImGui::EndTable();
+		}
+	}
+
+	// The Data tables panel in edit mode: the rows as text boxes. Add, Duplicate, Delete and the arrows act on the
+	// selected row (click any cell); Save checks the table with its schema, writes the file one row to a line and
+	// loads the tables again, so references to other tables are checked too.
+	void EditorGame::DrawDataTableEdit(data::DataTables& tables)
+	{
+		TableEdit& rows = *dataEdit;
+		const data::TableBase& table = tables.TableAt(static_cast<std::size_t>(dataTable));
+		const bool unsaved = rows.Dirty();
+		const auto selected = static_cast<std::size_t>(std::max(dataEditRow, 0));
+		const bool hasSelection = dataEditRow >= 0 && selected < rows.RowCount();
+
+		if (ImGui::Button("Add row"))
+		{
+			if (rows.AddRow(rows.FreshId("new_row"), dataEditError))
+			{
+				dataEditRow = static_cast<int>(rows.RowCount()) - 1;
+				dataEditError.clear();
+			}
+		}
+		ImGui::SameLine();
+		if (!hasSelection) ImGui::BeginDisabled();
+		if (ImGui::Button("Duplicate") && rows.DuplicateRow(selected, rows.FreshId(rows.IdOf(selected) + "_copy"), dataEditError))
+		{
+			++dataEditRow;
+			dataEditError.clear();
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Delete") && rows.DeleteRow(selected, tables, dataEditError))
+		{
+			dataEditRow = -1;
+			dataEditError.clear();
+		}
+		ImGui::SameLine();
+		if (ImGui::ArrowButton("##up", ImGuiDir_Up) && rows.MoveRow(selected, -1)) --dataEditRow;
+		ImGui::SameLine();
+		if (ImGui::ArrowButton("##down", ImGuiDir_Down) && rows.MoveRow(selected, 1)) ++dataEditRow;
+		if (!hasSelection) ImGui::EndDisabled();
+
+		ImGui::SameLine(0.0F, 24.0F);
+		if (!unsaved) ImGui::BeginDisabled();
+		if (ImGui::Button("Save"))
+		{
+			ecs::Issues issues;
+			if (rows.Save(table, config.dataFolder, issues))
+			{
+				ecs::Issues loadIssues;
+				if (tables.Load(config.dataFolder, loadIssues)) message = "saved " + table.Name();
+				ShowIssues("loading the data tables after saving " + table.Name(), loadIssues);
+				dataEditError.clear();
+			}
+			else
+			{
+				ShowIssues("saving " + table.Name(), issues);
+			}
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Revert"))
+		{
+			std::string error;
+			dataEdit.emplace(TableEdit::Open(table, config.dataFolder, error));
+			dataEditRow = -1;
+			dataCellRow = -1;
+			dataEditError = error;
+			return;
+		}
+		if (!unsaved) ImGui::EndDisabled();
+		ImGui::SameLine();
+		if (unsaved) ImGui::BeginDisabled();
+		if (ImGui::Button("Done"))
+		{
+			dataEdit.reset();
+			dataCellRow = -1;
+			return;
+		}
+		if (unsaved) ImGui::EndDisabled();
+		if (unsaved && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+			ImGui::SetTooltip("Save or revert first.");
+
+		if (!dataEditError.empty()) ImGui::TextColored(ImVec4(1.0F, 0.4F, 0.4F, 1.0F), "%s", dataEditError.c_str());
+		ImGui::TextDisabled("%zu rows%s. Lists are separated by commas; an empty cell leaves the field out.", rows.RowCount(),
+		                    unsaved ? ", unsaved changes" : "");
+
+		if (ImGui::BeginTable("##editrows", static_cast<int>(rows.Columns().size()),
+		                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX |
+		                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable))
+		{
+			ImGui::TableSetupScrollFreeze(1, 1);
+			for (const std::string& column : rows.Columns())
+				ImGui::TableSetupColumn(column.c_str(), ImGuiTableColumnFlags_WidthFixed, 120.0F);
+			ImGui::TableHeadersRow();
+			for (std::size_t row = 0; row < rows.RowCount(); ++row)
+			{
+				ImGui::TableNextRow();
+				if (static_cast<int>(row) == dataEditRow)
+					ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImGuiCol_Header));
+				for (std::size_t column = 0; column < rows.Columns().size(); ++column)
+				{
+					ImGui::TableSetColumnIndex(static_cast<int>(column));
+					ImGui::PushID(static_cast<int>(row * 1000 + column));
+					const bool typing = dataCellRow == static_cast<int>(row) && dataCellColumn == static_cast<int>(column);
+					std::string text = typing ? dataCellText : rows.Cell(row, column);
+					ImGui::SetNextItemWidth(-FLT_MIN);
+					ImGui::InputText("##cell", &text);
+					if (ImGui::IsItemActivated())
+					{
+						dataCellRow = static_cast<int>(row);
+						dataCellColumn = static_cast<int>(column);
+						dataEditRow = static_cast<int>(row);
+					}
+					if (ImGui::IsItemActive()) dataCellText = text;
+					if (ImGui::IsItemDeactivatedAfterEdit())
+					{
+						// Refused text goes back to what the cell held (the reason is shown above).
+						std::string error;
+						if (rows.SetCell(row, column, text, tables, error)) dataEditError.clear();
+						else dataEditError = error;
+					}
+					if (ImGui::IsItemDeactivated() && typing)
+					{
+						dataCellRow = -1;
+						dataCellColumn = -1;
+					}
+					ImGui::PopID();
 				}
 			}
 			ImGui::EndTable();
