@@ -84,6 +84,8 @@ namespace engine::data
 		[[nodiscard]] virtual const std::vector<Reference>& References() const = 0;
 	};
 
+	struct Column;
+
 	class TableBase
 	{
 	public:
@@ -95,6 +97,8 @@ namespace engine::data
 		[[nodiscard]] virtual std::vector<std::string> Ids() const = 0;
 		// The references the loaded rows hold, for a check across tables.
 		[[nodiscard]] virtual const std::vector<Reference>& References() const = 0;
+		// The fields of a row, in the order a file writes them (for tools that show or edit rows).
+		[[nodiscard]] virtual const std::vector<Column>& Columns() const = 0;
 
 		// Reads doc into a Pending without touching the table: null, with the errors in issues, if anything is
 		// wrong. Commit makes it the table's rows.
@@ -142,10 +146,41 @@ namespace engine::data
 		                                             ecs::Issues& issues);
 	} // namespace detail
 
+	// What a column holds, for tools that show or edit it as text.
+	enum class ColumnKind : std::uint8_t
+	{
+		Bool,
+		Integer,
+		Number, // a floating-point number
+		Text,
+		TextList,    // a list of strings
+		IntegerList, // a list of integers
+		Other        // a type with a codec of your own: edited as JSON text
+	};
+
+	[[nodiscard]] std::string_view ColumnKindName(ColumnKind kind) noexcept;
+
+	namespace detail
+	{
+		template <typename F> constexpr ColumnKind KindOf() noexcept
+		{
+			if constexpr (std::is_same_v<F, bool>) return ColumnKind::Bool;
+			else if constexpr (std::is_integral_v<F>) return ColumnKind::Integer;
+			else if constexpr (std::is_floating_point_v<F>) return ColumnKind::Number;
+			else if constexpr (std::is_same_v<F, std::string>) return ColumnKind::Text;
+			else if constexpr (std::is_same_v<F, std::vector<std::string>>) return ColumnKind::TextList;
+			else if constexpr (requires { typename F::value_type; } && std::is_integral_v<typename F::value_type> &&
+			                   !std::is_same_v<typename F::value_type, bool> && std::is_same_v<F, std::vector<typename F::value_type>>)
+				return ColumnKind::IntegerList;
+			else return ColumnKind::Other;
+		}
+	} // namespace detail
+
 	// One field of a row type: its name, how it reads and writes, and what it must satisfy.
 	struct Column
 	{
 		std::string name;
+		ColumnKind kind = ColumnKind::Other;
 		ColumnOptions options;
 		std::function<bool(void* row, const core::JsonValue& in, std::string& error)> load;
 		std::function<bool(const void* row, core::JsonValue& out, std::string& error)> save;
@@ -171,6 +206,7 @@ namespace engine::data
 			Column column;
 			column.name = std::string(name);
 			column.options = std::move(options);
+			column.kind = detail::KindOf<F>();
 			column.load = [member](void* row, const core::JsonValue& in, std::string& error)
 			{
 				return ecs::FieldCodec<F>::Load(static_cast<T*>(row)->*member, in, detail::NoEntities(), error);
@@ -262,6 +298,7 @@ namespace engine::data
 			return ids;
 		}
 		[[nodiscard]] const std::vector<Reference>& References() const override { return references; }
+		[[nodiscard]] const std::vector<Column>& Columns() const override { return schema.Columns(); }
 
 		// The row called id, or nullptr. The pointer stays valid until the table loads again.
 		[[nodiscard]] const T* Find(std::string_view id) const
@@ -448,4 +485,18 @@ namespace engine::data
 		std::vector<Entry> entries;
 		std::uint64_t generation = 0;
 	};
+
+	// The schema of a table as JSON, for tools outside the engine (editors, validators, documentation):
+	// { "table": "monsters", "columns": [ { "name": "hp", "type": "integer", "required": true, "min": 1, "max": 999,
+	// "refTable": "types" }, ... ] }. A row's id is its key and is not listed. The type is one of bool, integer,
+	// number, text, text list, integer list, other.
+	[[nodiscard]] core::JsonValue SchemaToJson(const TableBase& table);
+	// Every table's schema: { "tables": [ ... ] }, in the order they were added.
+	[[nodiscard]] core::JsonValue SchemasToJson(const DataTables& tables);
+
+	// The text of a table file for doc ({ "rows": { id: row, ... } }): one row to a line, in order, so a change to
+	// one row is a change to one line of a diff. Reads back as the same document.
+	[[nodiscard]] std::string FormatTableFile(const core::JsonValue& doc);
+	// Writes FormatTableFile(doc) and a final newline to file, atomically. False if anything failed.
+	bool WriteTableFile(const std::filesystem::path& file, const core::JsonValue& doc);
 } // namespace engine::data

@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/json.hpp"
 #include "data/table.hpp"
 
 namespace engine::editor
@@ -17,6 +18,9 @@ namespace engine::editor
 		std::vector<std::string> columns;
 		std::vector<std::vector<std::string>> rows; // each row has columns.size() cells
 	};
+
+	// One value as the text of a cell: see TableGrid.
+	[[nodiscard]] std::string CellText(const core::JsonValue& value);
 
 	[[nodiscard]] TableGrid BuildTableGrid(const data::TableBase& table);
 

@@ -49,6 +49,11 @@ namespace engine::editor
 		}
 	} // namespace
 
+	std::string CellText(const core::JsonValue& value)
+	{
+		return Text(value);
+	}
+
 	TableGrid BuildTableGrid(const data::TableBase& table)
 	{
 		TableGrid grid;

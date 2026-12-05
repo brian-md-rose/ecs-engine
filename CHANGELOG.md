@@ -11,6 +11,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 - **`NextState<T>::SetAll(value)`** replaces the whole state stack in one request: the top value and every value pushed beneath it exit, top first, then the new value is entered. Leaving a pushed menu for the title no longer takes a pop, a wait and a set.
+- **Editor: edit data tables.** The Data tables panel's **Edit** button makes the cells text boxes, with Add row, Duplicate, Delete, move up and down, Save and Revert. Save checks the table with its schema, writes the file one row to a line (fields the schema doesn't know are kept, and a file saved without changes is unchanged), and loads the tables so references between tables are checked. A row that another table refers to can't be deleted or renamed. `TableEdit` (`editor/tableedit.hpp`) does the work without a window.
+- **`data::SchemaToJson` / `SchemasToJson`** export a table's fields, types, limits and references as JSON for outside tools, and `data::FormatTableFile` / `WriteTableFile` write a table file one row to a line. `Column` gains `kind` (`ColumnKind`) and `TableBase::Columns()`.
 
 ### Fixed
 - **Builds with MSVC 14.51**: braces added to the `std::array` initialisers that C5246 turned into errors under `/Wall /WX` (`grid/pathfinding.cpp`, `input/names.cpp`).

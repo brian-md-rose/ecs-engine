@@ -19,6 +19,7 @@
 #include "editor/gridtool.hpp"
 #include "editor/profilerpanel.hpp"
 #include "editor/tablegrid.hpp"
+#include "editor/tableedit.hpp"
 #include "editor/viewport.hpp"
 #include "graphics/renderer.hpp"
 
@@ -157,6 +158,13 @@ namespace engine::editor
 		std::vector<std::size_t> dataShown; // the rows of dataGrid that match dataFilter
 		std::string dataShownFilter;        // the filter dataShown was worked out for
 		bool dataShownStale = true;
+		std::optional<TableEdit> dataEdit; // the table being edited in the Data tables panel, if any
+		int dataEditRow = -1;              // the selected row of dataEdit
+		std::uint64_t dataEditGeneration = 0; // the tables' generation dataEdit was opened at
+		int dataCellRow = -1;              // the cell being typed in, if any
+		int dataCellColumn = -1;
+		std::string dataCellText;
+		std::string dataEditError;         // why the last edit was refused
 		std::vector<ShownIssue> shownIssues;
 		Action pendingAction = Action::None;
 		std::string pendingName;
@@ -269,6 +277,9 @@ namespace engine::editor
 		void DropAutosave();
 		void OfferRecovery();
 		void ShowIssues(const std::string& source, const ecs::Issues& issues);
+		void DrawDataTableEdit(data::DataTables& tables);
+		bool OpenDataEdit(const data::DataTables& tables);
+		void ResetDataEditView();
 		void PaintStroke(const GridInfo& grid, graphics::Position origin, ImDrawList* draw);
 
 		[[nodiscard]] ecs::World& CurrentWorld() { return play && !split ? play->world : edit->world; }

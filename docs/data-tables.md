@@ -81,7 +81,7 @@ changed the tables, so something built from the rows can tell it is stale. Rows 
 
 The editor does this for you: see *Data tables* in [docs/editor.md](editor.md).
 
-`Table<T>::ToJson` writes the rows back in this format (an editor's table view will use it).
+`Table<T>::ToJson` writes the rows back in this format. `data::FormatTableFile` and `WriteTableFile` write a document one row to a line, the form the editor saves in. Each `Column` has a `kind` (`ColumnKind`), and `data::SchemaToJson(table)` / `SchemasToJson(tables)` give the fields, types, limits and references as JSON for tools outside the engine (a Python editor or a validator can read the schema instead of repeating it).
 
 A single `Table<T>` can be used without `DataTables` (`Load(json, issues)`), but references to other tables are then
 not checked.

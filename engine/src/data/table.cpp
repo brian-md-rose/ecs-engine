@@ -4,6 +4,7 @@
 #include <cmath>
 #include <unordered_set>
 
+#include "core/files.hpp"
 #include "core/text.hpp"
 
 namespace engine::data
@@ -234,5 +235,94 @@ namespace engine::data
 	{
 		if (!Changed(folder)) return Reload::Unchanged;
 		return Load(folder, issues) ? Reload::Reloaded : Reload::Failed;
+	}
+
+	std::string_view ColumnKindName(ColumnKind kind) noexcept
+	{
+		switch (kind)
+		{
+		case ColumnKind::Bool: return "bool";
+		case ColumnKind::Integer: return "integer";
+		case ColumnKind::Number: return "number";
+		case ColumnKind::Text: return "text";
+		case ColumnKind::TextList: return "text list";
+		case ColumnKind::IntegerList: return "integer list";
+		case ColumnKind::Other: return "other";
+		}
+		return "other";
+	}
+
+	core::JsonValue SchemaToJson(const TableBase& table)
+	{
+		core::JsonValue columns = core::JsonValue::Array();
+		for (const Column& column : table.Columns())
+		{
+			core::JsonValue json = core::JsonValue::Object();
+			json.Set("name", column.name);
+			json.Set("type", ColumnKindName(column.kind));
+			json.Set("required", column.options.required);
+			if (column.options.min) json.Set("min", *column.options.min);
+			if (column.options.max) json.Set("max", *column.options.max);
+			if (!column.options.refTable.empty()) json.Set("refTable", column.options.refTable);
+			columns.Append(std::move(json));
+		}
+		core::JsonValue doc = core::JsonValue::Object();
+		doc.Set("table", table.Name());
+		doc.Set("columns", std::move(columns));
+		return doc;
+	}
+
+	core::JsonValue SchemasToJson(const DataTables& tables)
+	{
+		core::JsonValue list = core::JsonValue::Array();
+		for (std::size_t i = 0; i < tables.TableCount(); ++i)
+			list.Append(SchemaToJson(tables.TableAt(i)));
+		core::JsonValue doc = core::JsonValue::Object();
+		doc.Set("tables", std::move(list));
+		return doc;
+	}
+
+	std::string FormatTableFile(const core::JsonValue& doc)
+	{
+		// Each top-level key on its own line, in the document's order; "rows" has one row to a line, any other key
+		// is written on one line. A document without "rows" gets an empty one first.
+		std::vector<std::string> parts;
+		const core::JsonObject* top = doc.AsObject();
+		bool wroteRows = false;
+		const core::JsonObject none;
+		for (const auto& [key, value] : top != nullptr ? *top : none)
+		{
+			if (key != "rows")
+			{
+				parts.push_back("  " + core::FormatJson(core::JsonValue(key), 0) + ": " + core::FormatJson(value, 0));
+				continue;
+			}
+			wroteRows = true;
+			const core::JsonObject* objects = value.AsObject();
+			if (objects == nullptr || objects->empty())
+			{
+				parts.emplace_back("  \"rows\": {}");
+				continue;
+			}
+			std::string text = "  \"rows\": {\n";
+			for (std::size_t i = 0; i < objects->size(); ++i)
+			{
+				const auto& [id, row] = (*objects)[i];
+				text += "    " + core::FormatJson(core::JsonValue(id), 0) + ": " + core::FormatJson(row, 0);
+				text += i + 1 < objects->size() ? ",\n" : "\n";
+			}
+			text += "  }";
+			parts.push_back(std::move(text));
+		}
+		if (!wroteRows) parts.insert(parts.begin(), "  \"rows\": {}");
+		std::string text = "{\n";
+		for (std::size_t i = 0; i < parts.size(); ++i)
+			text += parts[i] + (i + 1 < parts.size() ? ",\n" : "\n");
+		return text + "}";
+	}
+
+	bool WriteTableFile(const std::filesystem::path& file, const core::JsonValue& doc)
+	{
+		return core::WriteFileAtomic(file, FormatTableFile(doc) + "\n");
 	}
 } // namespace engine::data
