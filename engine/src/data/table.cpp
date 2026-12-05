@@ -289,7 +289,8 @@ namespace engine::data
 		std::vector<std::string> parts;
 		const core::JsonObject* top = doc.AsObject();
 		bool wroteRows = false;
-		for (const auto& [key, value] : top != nullptr ? *top : core::JsonObject{})
+		const core::JsonObject none;
+		for (const auto& [key, value] : top != nullptr ? *top : none)
 		{
 			if (key != "rows")
 			{
