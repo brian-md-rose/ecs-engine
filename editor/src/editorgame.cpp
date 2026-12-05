@@ -218,7 +218,7 @@ namespace engine::editor
 		}
 		if (locked) ImGui::EndDisabled();
 		if (editing && !locked && dataEdit->Name() != tables.TableAt(static_cast<std::size_t>(dataTable)).Name())
-			dataEdit.reset();
+			ResetDataEditView();
 		ImGui::SameLine();
 		if (ImGui::Button("Reload"))
 		{
@@ -294,6 +294,16 @@ namespace engine::editor
 	// The Data tables panel in edit mode: the rows as text boxes. Add, Duplicate, Delete and the arrows act on the
 	// selected row (click any cell); Save checks the table with its schema, writes the file one row to a line and
 	// loads the tables again, so references to other tables are checked too.
+	// Closes the edit and forgets the selection and typing state that went with it.
+	void EditorGame::ResetDataEditView()
+	{
+		dataEdit.reset();
+		dataEditRow = -1;
+		dataCellRow = -1;
+		dataCellColumn = -1;
+		dataEditError.clear();
+	}
+
 	// Opens the edit for the table the panel shows, from its file. A file that can't be read is reported in the Issues
 	// panel and leaves the edit as it was.
 	bool EditorGame::OpenDataEdit(const data::DataTables& tables)
@@ -324,22 +334,27 @@ namespace engine::editor
 		const bool reloaded = tables.Generation() != dataEditGeneration;
 		if (reloaded && !dataEdit->Dirty() && dataCellRow < 0 && !OpenDataEdit(tables))
 		{
-			dataEdit.reset();
+			ResetDataEditView();
 			return;
 		}
 		TableEdit& rows = *dataEdit;
 		// A cell still being typed in counts as a change, and is committed before anything that saves or closes.
 		const bool pending = dataCellRow >= 0 && dataCellColumn >= 0;
 		const bool unsaved = rows.Dirty() || pending;
+		// False, with the reason shown and the cell left as typed, if the text is not valid for its column.
 		const auto commitTyping = [&]
 		{
-			if (!pending) return;
+			if (!pending) return true;
 			std::string error;
 			if (!rows.SetCell(static_cast<std::size_t>(dataCellRow), static_cast<std::size_t>(dataCellColumn),
 			                  dataCellText, tables, error))
+			{
 				dataEditError = error;
+				return false;
+			}
 			dataCellRow = -1;
 			dataCellColumn = -1;
+			return true;
 		};
 		const auto selected = static_cast<std::size_t>(std::max(dataEditRow, 0));
 		const bool hasSelection = dataEditRow >= 0 && selected < rows.RowCount();
@@ -376,9 +391,12 @@ namespace engine::editor
 		if (!unsaved) ImGui::BeginDisabled();
 		if (ImGui::Button("Save"))
 		{
-			commitTyping();
 			ecs::Issues issues;
-			if (rows.Save(table, config.dataFolder, issues))
+			if (!commitTyping())
+			{
+				// the reason is shown below; nothing is saved
+			}
+			else if (rows.Save(table, config.dataFolder, issues))
 			{
 				ecs::Issues loadIssues;
 				if (tables.Load(config.dataFolder, loadIssues)) message = "saved " + table.Name();
@@ -403,9 +421,7 @@ namespace engine::editor
 		if (unsaved) ImGui::BeginDisabled();
 		if (ImGui::Button("Done"))
 		{
-			commitTyping();
-			dataEdit.reset();
-			dataCellRow = -1;
+			ResetDataEditView();
 			return;
 		}
 		if (unsaved) ImGui::EndDisabled();
