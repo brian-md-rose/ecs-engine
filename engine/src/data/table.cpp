@@ -284,18 +284,40 @@ namespace engine::data
 
 	std::string FormatTableFile(const core::JsonValue& doc)
 	{
-		const core::JsonValue* rows = doc.Find("rows");
-		const core::JsonObject* objects = rows != nullptr ? rows->AsObject() : nullptr;
-		if (objects == nullptr || objects->empty()) return "{\n  \"rows\": {}\n}";
-		std::string text = "{\n  \"rows\": {\n";
-		for (std::size_t i = 0; i < objects->size(); ++i)
+		// Each top-level key on its own line, in the document's order; "rows" has one row to a line, any other key
+		// is written on one line. A document without "rows" gets an empty one first.
+		std::vector<std::string> parts;
+		const core::JsonObject* top = doc.AsObject();
+		bool wroteRows = false;
+		for (const auto& [key, value] : top != nullptr ? *top : core::JsonObject{})
 		{
-			const auto& [id, row] = (*objects)[i];
-			text += "    " + core::FormatJson(core::JsonValue(id), 0) + ": " + core::FormatJson(row, 0);
-			text += i + 1 < objects->size() ? ",\n" : "\n";
+			if (key != "rows")
+			{
+				parts.push_back("  " + core::FormatJson(core::JsonValue(key), 0) + ": " + core::FormatJson(value, 0));
+				continue;
+			}
+			wroteRows = true;
+			const core::JsonObject* objects = value.AsObject();
+			if (objects == nullptr || objects->empty())
+			{
+				parts.emplace_back("  \"rows\": {}");
+				continue;
+			}
+			std::string text = "  \"rows\": {\n";
+			for (std::size_t i = 0; i < objects->size(); ++i)
+			{
+				const auto& [id, row] = (*objects)[i];
+				text += "    " + core::FormatJson(core::JsonValue(id), 0) + ": " + core::FormatJson(row, 0);
+				text += i + 1 < objects->size() ? ",\n" : "\n";
+			}
+			text += "  }";
+			parts.push_back(std::move(text));
 		}
-		text += "  }\n}";
-		return text;
+		if (!wroteRows) parts.insert(parts.begin(), "  \"rows\": {}");
+		std::string text = "{\n";
+		for (std::size_t i = 0; i < parts.size(); ++i)
+			text += parts[i] + (i + 1 < parts.size() ? ",\n" : "\n");
+		return text + "}";
 	}
 
 	bool WriteTableFile(const std::filesystem::path& file, const core::JsonValue& doc)

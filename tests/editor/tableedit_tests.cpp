@@ -238,3 +238,33 @@ TEST_CASE("A table's schema is exported as JSON", "[editor][data]")
 	CHECK((*columns)[4].Find("refTable")->AsString() == "moves");
 	CHECK(data::SchemasToJson(f.tables).Find("tables")->Size() == 2);
 }
+
+TEST_CASE("A file's other top-level keys survive a save", "[editor][data]")
+{
+	Fixture f;
+	f.Write("monsters.json", R"({"version":2,"rows":{"embat":{"name":"Embat","hp":20}},"notes":["a","b"]})");
+	std::string error;
+	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	REQUIRE(edit.SetCell(0, 2, "21", f.tables, error));
+	ecs::Issues issues;
+	REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
+
+	const core::JsonResult written = core::ParseJson(f.Read("monsters.json"));
+	REQUIRE(written.value.has_value());
+	CHECK(written.value->Find("version")->AsInt() == 2);
+	CHECK(written.value->Find("notes")->Size() == 2);
+	CHECK(written.value->Find("rows")->Find("embat")->Find("hp")->AsInt() == 21);
+	// Written once, it reads back as the same document.
+	CHECK(data::FormatTableFile(*written.value) + "\n" == f.Read("monsters.json"));
+}
+
+TEST_CASE("Putting a cell back to what it was is not a change", "[editor][data]")
+{
+	Fixture f;
+	std::string error;
+	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	REQUIRE(edit.SetCell(0, 2, "21", f.tables, error));
+	CHECK(edit.Dirty());
+	REQUIRE(edit.SetCell(0, 2, "20", f.tables, error));
+	CHECK_FALSE(edit.Dirty());
+}

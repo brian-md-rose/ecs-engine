@@ -385,39 +385,48 @@ namespace engine::editor
 			for (const std::string& column : rows.Columns())
 				ImGui::TableSetupColumn(column.c_str(), ImGuiTableColumnFlags_WidthFixed, 120.0F);
 			ImGui::TableHeadersRow();
-			for (std::size_t row = 0; row < rows.RowCount(); ++row)
+			ImGuiListClipper clipper;
+			clipper.Begin(static_cast<int>(rows.RowCount()));
+			while (clipper.Step())
 			{
-				ImGui::TableNextRow();
-				if (static_cast<int>(row) == dataEditRow)
-					ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImGuiCol_Header));
-				for (std::size_t column = 0; column < rows.Columns().size(); ++column)
+				for (int line = clipper.DisplayStart; line < clipper.DisplayEnd; ++line)
 				{
-					ImGui::TableSetColumnIndex(static_cast<int>(column));
-					ImGui::PushID(static_cast<int>(row * 1000 + column));
-					const bool typing = dataCellRow == static_cast<int>(row) && dataCellColumn == static_cast<int>(column);
-					std::string text = typing ? dataCellText : rows.Cell(row, column);
-					ImGui::SetNextItemWidth(-FLT_MIN);
-					ImGui::InputText("##cell", &text);
-					if (ImGui::IsItemActivated())
+					const auto row = static_cast<std::size_t>(line);
+					ImGui::TableNextRow();
+					if (static_cast<int>(row) == dataEditRow)
+						ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1, ImGui::GetColorU32(ImGuiCol_Header));
+					for (std::size_t column = 0; column < rows.Columns().size(); ++column)
 					{
-						dataCellRow = static_cast<int>(row);
-						dataCellColumn = static_cast<int>(column);
-						dataEditRow = static_cast<int>(row);
+						ImGui::TableSetColumnIndex(static_cast<int>(column));
+						ImGui::PushID(static_cast<int>(row * 1000 + column));
+						const bool typing =
+						    dataCellRow == static_cast<int>(row) && dataCellColumn == static_cast<int>(column);
+						std::string text = typing ? dataCellText : rows.Cell(row, column);
+						ImGui::SetNextItemWidth(-FLT_MIN);
+						ImGui::InputText("##cell", &text);
+						if (ImGui::IsItemActivated())
+						{
+							dataCellRow = static_cast<int>(row);
+							dataCellColumn = static_cast<int>(column);
+							dataEditRow = static_cast<int>(row);
+						}
+						if (ImGui::IsItemActive()) dataCellText = text;
+						if (ImGui::IsItemDeactivatedAfterEdit())
+						{
+							// Refused text goes back to what the cell held (the reason is shown above).
+							std::string error;
+							if (rows.SetCell(row, column, text, tables, error))
+								dataEditError.clear();
+							else
+								dataEditError = error;
+						}
+						if (ImGui::IsItemDeactivated() && typing)
+						{
+							dataCellRow = -1;
+							dataCellColumn = -1;
+						}
+						ImGui::PopID();
 					}
-					if (ImGui::IsItemActive()) dataCellText = text;
-					if (ImGui::IsItemDeactivatedAfterEdit())
-					{
-						// Refused text goes back to what the cell held (the reason is shown above).
-						std::string error;
-						if (rows.SetCell(row, column, text, tables, error)) dataEditError.clear();
-						else dataEditError = error;
-					}
-					if (ImGui::IsItemDeactivated() && typing)
-					{
-						dataCellRow = -1;
-						dataCellColumn = -1;
-					}
-					ImGui::PopID();
 				}
 			}
 			ImGui::EndTable();

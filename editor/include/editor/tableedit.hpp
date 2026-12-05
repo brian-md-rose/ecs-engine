@@ -78,6 +78,7 @@ namespace engine::editor
 		};
 		[[nodiscard]] const core::JsonValue* FieldOf(const RowData& row, std::string_view name) const;
 		[[nodiscard]] bool IdTaken(std::string_view id) const;
+		void Touch();
 
 		std::string name;
 		std::vector<std::string> columnNames;
@@ -86,5 +87,6 @@ namespace engine::editor
 		std::vector<RowData> rows;
 		core::JsonObject otherTopLevel; // keys of the file besides "rows", kept as they were
 		core::JsonValue saved;
+		bool changed = false; // Document() != saved, worked out after each edit so Dirty() is cheap
 	};
 } // namespace engine::editor

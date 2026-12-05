@@ -162,6 +162,7 @@ namespace engine::editor
 			}
 		}
 		saved = Document();
+		changed = false;
 	}
 
 	TableEdit TableEdit::Open(const data::TableBase& table, const std::filesystem::path& folder, std::string& error)
@@ -259,17 +260,20 @@ namespace engine::editor
 				return false;
 			}
 			data.id = std::string(id);
+			Touch();
 			return true;
 		}
 		const std::string_view trimmed = kinds[column] == data::ColumnKind::Text ? text : Trim(text);
 		if (trimmed.empty())
 		{
 			RemoveField(data.fields, columnNames[column]);
+			Touch();
 			return true;
 		}
 		std::optional<core::JsonValue> value = FromText(kinds[column], trimmed, error);
 		if (!value) return false;
 		SetField(data.fields, columnNames[column], std::move(*value));
+		Touch();
 		return true;
 	}
 
@@ -287,6 +291,7 @@ namespace engine::editor
 			return false;
 		}
 		rows.push_back({.id = std::string(trimmed), .fields = {}});
+		Touch();
 		return true;
 	}
 
@@ -306,6 +311,7 @@ namespace engine::editor
 		RowData copy = rows[row];
 		copy.id = std::string(trimmed);
 		rows.insert(rows.begin() + static_cast<std::ptrdiff_t>(row) + 1, std::move(copy));
+		Touch();
 		return true;
 	}
 
@@ -322,6 +328,7 @@ namespace engine::editor
 			return false;
 		}
 		rows.erase(rows.begin() + static_cast<std::ptrdiff_t>(row));
+		Touch();
 		return true;
 	}
 
@@ -332,6 +339,7 @@ namespace engine::editor
 		                                               static_cast<std::ptrdiff_t>(rows.size()) - 1);
 		if (static_cast<std::size_t>(target) == row) return false;
 		std::swap(rows[row], rows[static_cast<std::size_t>(target)]);
+		Touch();
 		return true;
 	}
 
@@ -359,7 +367,12 @@ namespace engine::editor
 
 	bool TableEdit::Dirty() const
 	{
-		return Document() != saved;
+		return changed;
+	}
+
+	void TableEdit::Touch()
+	{
+		changed = Document() != saved;
 	}
 
 	bool TableEdit::Validate(const data::TableBase& table, ecs::Issues& issues) const
@@ -378,6 +391,7 @@ namespace engine::editor
 			return false;
 		}
 		saved = doc;
+		changed = false;
 		return true;
 	}
 } // namespace engine::editor
