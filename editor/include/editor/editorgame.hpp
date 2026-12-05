@@ -160,6 +160,7 @@ namespace engine::editor
 		bool dataShownStale = true;
 		std::optional<TableEdit> dataEdit; // the table being edited in the Data tables panel, if any
 		int dataEditRow = -1;              // the selected row of dataEdit
+		std::uint64_t dataEditGeneration = 0; // the tables' generation dataEdit was opened at
 		int dataCellRow = -1;              // the cell being typed in, if any
 		int dataCellColumn = -1;
 		std::string dataCellText;
@@ -277,6 +278,7 @@ namespace engine::editor
 		void OfferRecovery();
 		void ShowIssues(const std::string& source, const ecs::Issues& issues);
 		void DrawDataTableEdit(data::DataTables& tables);
+		bool OpenDataEdit(const data::DataTables& tables);
 		void PaintStroke(const GridInfo& grid, graphics::Position origin, ImDrawList* draw);
 
 		[[nodiscard]] ecs::World& CurrentWorld() { return play && !split ? play->world : edit->world; }

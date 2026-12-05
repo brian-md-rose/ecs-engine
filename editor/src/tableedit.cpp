@@ -173,7 +173,8 @@ namespace engine::editor
 		changed = false;
 	}
 
-	TableEdit TableEdit::Open(const data::TableBase& table, const std::filesystem::path& folder, std::string& error)
+	std::optional<TableEdit> TableEdit::Open(const data::TableBase& table, const std::filesystem::path& folder,
+	                                         std::string& error)
 	{
 		const std::filesystem::path file = folder / (table.Name() + ".json");
 		std::error_code exists;
@@ -182,6 +183,7 @@ namespace engine::editor
 			const core::JsonResult parsed = core::LoadJson(file);
 			if (parsed.value) return TableEdit(table, *parsed.value);
 			error = "could not read " + file.string() + ": " + parsed.error.message;
+			return std::nullopt;
 		}
 		return TableEdit(table, table.ToJson());
 	}

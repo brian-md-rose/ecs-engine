@@ -25,10 +25,11 @@ namespace engine::editor
 	class TableEdit
 	{
 	public:
-		// Reads folder/<name>.json. Without the file (or if it can't be read) the rows are the table's loaded rows;
-		// error says why a file that exists could not be read.
-		[[nodiscard]] static TableEdit Open(const data::TableBase& table, const std::filesystem::path& folder,
-		                                    std::string& error);
+		// Reads folder/<name>.json. Without the file the rows are the table's loaded rows. A file that exists but
+		// cannot be read or parsed gives nothing, with error saying why, so saving can't overwrite hand edits that
+		// are waiting to be fixed.
+		[[nodiscard]] static std::optional<TableEdit> Open(const data::TableBase& table,
+		                                                   const std::filesystem::path& folder, std::string& error);
 		// From a document ({ "rows": { ... } }) directly.
 		TableEdit(const data::TableBase& table, const core::JsonValue& doc);
 

@@ -234,11 +234,7 @@ namespace engine::editor
 			ImGui::SameLine();
 			if (ImGui::Button("Edit"))
 			{
-				std::string error;
-				dataEdit.emplace(TableEdit::Open(tables.TableAt(static_cast<std::size_t>(dataTable)), config.dataFolder, error));
-				dataEditRow = -1;
-				dataCellRow = -1;
-				dataEditError = error;
+				OpenDataEdit(tables);
 			}
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Change rows here and save them to the table's .json file.");
 		}
@@ -298,11 +294,53 @@ namespace engine::editor
 	// The Data tables panel in edit mode: the rows as text boxes. Add, Duplicate, Delete and the arrows act on the
 	// selected row (click any cell); Save checks the table with its schema, writes the file one row to a line and
 	// loads the tables again, so references to other tables are checked too.
+	// Opens the edit for the table the panel shows, from its file. A file that can't be read is reported in the Issues
+	// panel and leaves the edit as it was.
+	bool EditorGame::OpenDataEdit(const data::DataTables& tables)
+	{
+		const data::TableBase& table = tables.TableAt(static_cast<std::size_t>(dataTable));
+		std::string error;
+		std::optional<TableEdit> opened = TableEdit::Open(table, config.dataFolder, error);
+		if (!opened)
+		{
+			ecs::Issues issues;
+			issues.errors.push_back({table.Name(), error});
+			ShowIssues("opening " + table.Name() + " for editing", issues);
+			return false;
+		}
+		dataEdit = std::move(opened);
+		dataEditGeneration = tables.Generation();
+		dataEditRow = -1;
+		dataCellRow = -1;
+		dataEditError.clear();
+		return true;
+	}
+
 	void EditorGame::DrawDataTableEdit(data::DataTables& tables)
 	{
-		TableEdit& rows = *dataEdit;
 		const data::TableBase& table = tables.TableAt(static_cast<std::size_t>(dataTable));
-		const bool unsaved = rows.Dirty();
+		// The tables were loaded again (Reload, the file watcher, another save): a copy with no changes of its own is
+		// read again, and one with changes says that Save will write over what is on disk now.
+		const bool reloaded = tables.Generation() != dataEditGeneration;
+		if (reloaded && !dataEdit->Dirty() && dataCellRow < 0 && !OpenDataEdit(tables))
+		{
+			dataEdit.reset();
+			return;
+		}
+		TableEdit& rows = *dataEdit;
+		// A cell still being typed in counts as a change, and is committed before anything that saves or closes.
+		const bool pending = dataCellRow >= 0 && dataCellColumn >= 0;
+		const bool unsaved = rows.Dirty() || pending;
+		const auto commitTyping = [&]
+		{
+			if (!pending) return;
+			std::string error;
+			if (!rows.SetCell(static_cast<std::size_t>(dataCellRow), static_cast<std::size_t>(dataCellColumn),
+			                  dataCellText, tables, error))
+				dataEditError = error;
+			dataCellRow = -1;
+			dataCellColumn = -1;
+		};
 		const auto selected = static_cast<std::size_t>(std::max(dataEditRow, 0));
 		const bool hasSelection = dataEditRow >= 0 && selected < rows.RowCount();
 
@@ -316,7 +354,8 @@ namespace engine::editor
 		}
 		ImGui::SameLine();
 		if (!hasSelection) ImGui::BeginDisabled();
-		if (ImGui::Button("Duplicate") && rows.DuplicateRow(selected, rows.FreshId(rows.IdOf(selected) + "_copy"), dataEditError))
+		if (ImGui::Button("Duplicate") &&
+		    rows.DuplicateRow(selected, rows.FreshId(rows.IdOf(selected) + "_copy"), dataEditError))
 		{
 			++dataEditRow;
 			dataEditError.clear();
@@ -337,11 +376,13 @@ namespace engine::editor
 		if (!unsaved) ImGui::BeginDisabled();
 		if (ImGui::Button("Save"))
 		{
+			commitTyping();
 			ecs::Issues issues;
 			if (rows.Save(table, config.dataFolder, issues))
 			{
 				ecs::Issues loadIssues;
 				if (tables.Load(config.dataFolder, loadIssues)) message = "saved " + table.Name();
+				dataEditGeneration = tables.Generation();
 				ShowIssues("loading the data tables after saving " + table.Name(), loadIssues);
 				dataEditError.clear();
 			}
@@ -353,11 +394,8 @@ namespace engine::editor
 		ImGui::SameLine();
 		if (ImGui::Button("Revert"))
 		{
-			std::string error;
-			dataEdit.emplace(TableEdit::Open(table, config.dataFolder, error));
-			dataEditRow = -1;
-			dataCellRow = -1;
-			dataEditError = error;
+			dataCellRow = -1; // typed text is dropped with the rest
+			OpenDataEdit(tables);
 			return;
 		}
 		if (!unsaved) ImGui::EndDisabled();
@@ -365,6 +403,7 @@ namespace engine::editor
 		if (unsaved) ImGui::BeginDisabled();
 		if (ImGui::Button("Done"))
 		{
+			commitTyping();
 			dataEdit.reset();
 			dataCellRow = -1;
 			return;
@@ -373,6 +412,8 @@ namespace engine::editor
 		if (unsaved && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
 			ImGui::SetTooltip("Save or revert first.");
 
+		if (reloaded && unsaved)
+			ImGui::TextColored(ImVec4(1.0F, 0.8F, 0.3F, 1.0F), "The tables were loaded again from disk while you have unsaved changes; Save writes over the file.");
 		if (!dataEditError.empty()) ImGui::TextColored(ImVec4(1.0F, 0.4F, 0.4F, 1.0F), "%s", dataEditError.c_str());
 		ImGui::TextDisabled("%zu rows%s. Lists are separated by commas; an empty cell leaves the field out.", rows.RowCount(),
 		                    unsaved ? ", unsaved changes" : "");

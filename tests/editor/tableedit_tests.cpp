@@ -80,7 +80,7 @@ TEST_CASE("A table edit shows the file's rows as text cells", "[editor][data]")
 {
 	Fixture f;
 	std::string error;
-	const editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	const editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 	CHECK(error.empty());
 	REQUIRE(edit.RowCount() == 2);
 	CHECK(edit.Columns() == std::vector<std::string>{"id", "name", "hp", "speed", "boss", "moves"});
@@ -95,7 +95,7 @@ TEST_CASE("Editing cells turns text into the column's type", "[editor][data]")
 {
 	Fixture f;
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 
 	CHECK(edit.SetCell(0, 2, "42", f.tables, error));
 	CHECK(edit.SetCell(0, 3, "1.5", f.tables, error));
@@ -129,7 +129,7 @@ TEST_CASE("Rows can be added, duplicated, moved and deleted", "[editor][data]")
 {
 	Fixture f;
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 
 	CHECK(edit.AddRow("fizz", error));
 	CHECK(edit.RowCount() == 3);
@@ -154,7 +154,7 @@ TEST_CASE("A row another table refers to cannot be deleted or renamed", "[editor
 {
 	Fixture f;
 	std::string error;
-	editor::TableEdit moves = editor::TableEdit::Open(f.Moves(), f.folder, error);
+	editor::TableEdit moves = *editor::TableEdit::Open(f.Moves(), f.folder, error);
 
 	CHECK_FALSE(moves.DeleteRow(0, f.tables, error)); // "bite" is in embat's moves
 	CHECK(error.find("monsters.embat.moves") != std::string::npos);
@@ -167,7 +167,7 @@ TEST_CASE("Saving checks the schema, writes one row to a line, and keeps unknown
 {
 	Fixture f;
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 
 	SECTION("a value outside its range is refused and nothing is written")
 	{
@@ -219,7 +219,7 @@ TEST_CASE("Saving checks the schema, writes one row to a line, and keeps unknown
 		ecs::Issues issues;
 		REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
 		const std::string once = f.Read("monsters.json");
-		editor::TableEdit again = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+		editor::TableEdit again = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 		CHECK(data::FormatTableFile(again.Document()) + "\n" == once);
 	}
 }
@@ -244,7 +244,7 @@ TEST_CASE("A file's other top-level keys survive a save", "[editor][data]")
 	Fixture f;
 	f.Write("monsters.json", R"({"version":2,"rows":{"embat":{"name":"Embat","hp":20}},"notes":["a","b"]})");
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 	REQUIRE(edit.SetCell(0, 2, "21", f.tables, error));
 	ecs::Issues issues;
 	REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
@@ -262,7 +262,7 @@ TEST_CASE("Putting a cell back to what it was is not a change", "[editor][data]"
 {
 	Fixture f;
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 	REQUIRE(edit.SetCell(0, 2, "21", f.tables, error));
 	CHECK(edit.Dirty());
 	REQUIRE(edit.SetCell(0, 2, "20", f.tables, error));
@@ -274,7 +274,7 @@ TEST_CASE("A key written before rows stays before it", "[editor][data]")
 	Fixture f;
 	f.Write("monsters.json", R"({"version":2,"rows":{"embat":{"name":"Embat"}},"notes":1})");
 	std::string error;
-	editor::TableEdit edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
 	CHECK_FALSE(edit.Dirty());
 	REQUIRE(edit.SetCell(0, 2, "3", f.tables, error));
 	ecs::Issues issues;
@@ -289,4 +289,42 @@ TEST_CASE("A document with no rows is written with an empty rows", "[editor][dat
 	const core::JsonResult doc = core::ParseJson(R"({"version":1})");
 	REQUIRE(doc.value.has_value());
 	CHECK(data::FormatTableFile(*doc.value) == "{\n  \"rows\": {},\n  \"version\": 1\n}");
+}
+
+TEST_CASE("A file that cannot be read is not opened for editing", "[editor][data]")
+{
+	Fixture f;
+	f.Write("monsters.json", "{ not json");
+	std::string error;
+	CHECK_FALSE(editor::TableEdit::Open(f.Monsters(), f.folder, error).has_value());
+	CHECK_FALSE(error.empty());
+
+	SECTION("a missing file opens with the loaded rows")
+	{
+		std::filesystem::remove(f.folder / "monsters.json");
+		error.clear();
+		const auto edit = editor::TableEdit::Open(f.Monsters(), f.folder, error);
+		REQUIRE(edit.has_value());
+		CHECK(edit->RowCount() == 2);
+		CHECK(error.empty());
+	}
+}
+
+TEST_CASE("Integer lists and JSON cells are read from text", "[editor][data]")
+{
+	struct Spawn
+	{
+		std::vector<int> levels;
+	};
+	data::Schema<Spawn> schema;
+	schema.Field("levels", &Spawn::levels);
+	data::Table<Spawn> table("spawns", schema);
+	data::DataTables none;
+	std::string error;
+	editor::TableEdit edit(table, *core::ParseJson(R"({"rows":{"a":{}}})").value);
+	CHECK(edit.KindOf(1) == data::ColumnKind::IntegerList);
+	REQUIRE(edit.SetCell(0, 1, "3, 5,8", none, error));
+	CHECK(edit.Cell(0, 1) == "3, 5, 8");
+	CHECK_FALSE(edit.SetCell(0, 1, "3, x", none, error));
+	CHECK(edit.Cell(0, 1) == "3, 5, 8");
 }
