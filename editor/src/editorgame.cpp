@@ -461,7 +461,9 @@ namespace engine::editor
 							else
 								dataEditError = error;
 						}
-						if (ImGui::IsItemDeactivated() && typing)
+						// Only if this is still the tracked cell: a click on a cell drawn earlier already took over.
+						if (ImGui::IsItemDeactivated() && dataCellRow == static_cast<int>(row) &&
+						    dataCellColumn == static_cast<int>(column))
 						{
 							dataCellRow = -1;
 							dataCellColumn = -1;
