@@ -1,8 +1,10 @@
 #include "editor/tableedit.hpp"
 
 #include <algorithm>
+#include <cerrno>
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
 #include <system_error>
 
 #include "core/json.hpp"
@@ -29,11 +31,14 @@ namespace engine::editor
 			return value;
 		}
 
+		// strtod on a copy: std::from_chars for floating point is not in every standard library we build with.
 		std::optional<double> ToNumber(std::string_view text)
 		{
-			double value = 0;
-			const auto done = std::from_chars(text.data(), text.data() + text.size(), value);
-			if (done.ec != std::errc() || done.ptr != text.data() + text.size() || !std::isfinite(value))
+			const std::string copy(text);
+			char* end = nullptr;
+			errno = 0;
+			const double value = std::strtod(copy.c_str(), &end);
+			if (copy.empty() || end != copy.c_str() + copy.size() || errno == ERANGE || !std::isfinite(value))
 				return std::nullopt;
 			return value;
 		}
