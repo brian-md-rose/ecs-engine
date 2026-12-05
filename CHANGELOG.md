@@ -9,6 +9,15 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **`NextState<T>::SetAll(value)`** replaces the whole state stack in one request: the top value and every value pushed beneath it exit, top first, then the new value is entered. Leaving a pushed menu for the title no longer takes a pop, a wait and a set.
+
+### Fixed
+- **Builds with MSVC 14.51**: braces added to the `std::array` initialisers that C5246 turned into errors under `/Wall /WX` (`grid/pathfinding.cpp`, `input/names.cpp`).
+- **The editor sample in [docs/new-game.md](docs/new-game.md)** declares `int main(int, char**)`, as SDL's `main` handling needs, so it links.
+- **`ENGINE_SCREENSHOT_DIR` defaults to empty when the engine is fetched by another project**, so F9 no longer writes into the engine's source in the game's build tree. The engine as the top-level project is unchanged.
+- **Visual Studio solution folders** (`Engine`, `ThirdParty/...`) are set when the engine is fetched by a game too, not only when it is the top-level project.
+
 ## [0.14.0] - 2026-12-04
 
 ### Changed

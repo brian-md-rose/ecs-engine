@@ -53,8 +53,9 @@
 // value's exit systems, then the resumed value's resume systems; its enter systems do not run again.
 // InState is true only for the value on top, so a covered screen's systems stop; use InStateOrBeneath
 // for the ones that should keep running (drawing). Set replaces only the top value, leaving what is
-// beneath alone. Pop with nothing beneath is ignored. Sub-states belong to the value they were added
-// for and are not paused by a push: guard their systems with the stack's conditions if they must stop.
+// beneath alone; SetAll replaces the whole stack. Pop with nothing beneath is ignored. Sub-states belong to
+// the value they were added for and are not paused by a push: guard their systems with the stack's
+// conditions if they must stop.
 //
 // A sub-state (AddSubState) exists only while its parent is in one value, like "Paused" while
 // "Playing". It starts again from its initial value on every entry to the parent value, and
@@ -97,12 +98,23 @@ namespace engine::ecs
 		std::optional<T> requested;  // Set: replace the top value
 		std::optional<T> pushed;     // Push: cover the top value with this one
 		bool popRequested = false;   // Pop: leave the top value and resume the one beneath
+		bool clearStack = false;     // with requested: also leave every value pushed beneath (SetAll)
 
 		// Asks for v in place of the top value. The last request before the update wins, of any kind.
 		void Set(T v) noexcept
 		{
 			Clear();
 			requested = v;
+		}
+
+		// Asks for v in place of the whole stack: the top value exits, then each value beneath it from top
+		// down (their exit systems run and their DespawnOnExit entities go), then v is entered. Use it to
+		// leave a pushed menu for the title in one request. With nothing beneath it is the same as Set.
+		void SetAll(T v) noexcept
+		{
+			Clear();
+			requested = v;
+			clearStack = true;
 		}
 
 		// Asks to put v on top, keeping the current value alive beneath it.
@@ -122,6 +134,7 @@ namespace engine::ecs
 		void Clear() noexcept
 		{
 			requested.reset();
+			clearStack = false;
 			pushed.reset();
 			popRequested = false;
 		}
@@ -344,10 +357,16 @@ namespace engine::ecs
 				else if (next->requested)
 				{
 					const T target = *next->requested;
+					const bool clearAll = next->clearStack && !state->beneath.empty();
 					next->Clear();
-					if (target != state->value)
+					if (target != state->value || clearAll)
 					{
 						Exit(state->value, world, context);
+						while (clearAll && !state->beneath.empty())
+						{
+							Exit(state->beneath.back(), world, context);
+							state->beneath.pop_back();
+						}
 						state->value = target;
 						Enter(target, world, context);
 					}
