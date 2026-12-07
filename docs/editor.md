@@ -129,3 +129,10 @@ A game can give the standalone editor a `GridTool` (`editor/gridtool.hpp`, throu
 The grid is laid over the picture at the game's own pixels, so it is right for a game whose camera is at its default (Tangle Run's is). The brush is off while playing.
 
 **Known limits** (things that behave in a way you might not expect): a component's custom Inspector widget (`EditorGameConfig::inspectors`) replaces the field widgets, so the Inspector's field search does not filter inside it; only one component command runs per frame; *Revert to prefab* replaces the copy's tree with new entities, so references to the old ones from outside the tree are left dangling; prefab names are checked against the characters Windows forbids, but not against its reserved device names (`CON`, `NUL` and so on); and the grid tool's `kindAt` is searched per cell, so Fill on a very large grid is slow.
+
+## Content check
+
+A game that sets `EditorGameConfig::contentCheck` (for example to `content::Validator::Run`, see
+[content-check.md](content-check.md)) gets a **Check content** button at the top of the **Issues** panel. It lists
+what the check finds: doors that lead nowhere, characters in walls, places that cannot be walked to, text the font
+cannot draw.

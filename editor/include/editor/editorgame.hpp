@@ -71,6 +71,11 @@ namespace engine::editor
 		data::DataTables* dataTables = nullptr;
 		std::filesystem::path dataFolder = {};
 
+		// A content check the Issues panel offers as a "Check content" button: the game's own
+		// content::Validator::Run, or any function that returns what it found (docs/content-check.md). Null, the
+		// default, adds no button.
+		std::function<ecs::Issues()> contentCheck = nullptr;
+
 		// Called on the play world after its scene is loaded and afterLoad has run, before its first update, for a game
 		// that needs to start itself on what the scene holds (Tangle Run starts on its maze when the scene is one).
 		// Returns what is wrong, if the scene can't be played (shown in the menu bar, and Play does not start), or an

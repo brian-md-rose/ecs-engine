@@ -526,6 +526,17 @@ namespace engine::editor
 
 	void EditorGame::DrawIssues()
 	{
+		if (config.contentCheck != nullptr)
+		{
+			if (ImGui::Button("Check content"))
+			{
+				const ecs::Issues found = config.contentCheck();
+				ShowIssues("content check", found);
+				if (found.errors.empty() && found.warnings.empty()) message = "the content check found no problems";
+			}
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("Check the maps, tables and text of the game and list what is wrong here.");
+		}
 		if (shownIssues.empty())
 		{
 			ImGui::TextDisabled("No problems reported by the last open, save or Play.");
