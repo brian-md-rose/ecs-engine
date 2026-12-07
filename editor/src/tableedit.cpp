@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <cerrno>
-#include <cstdint>
 #include <charconv>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <system_error>
 
@@ -111,7 +111,7 @@ namespace engine::editor
 					error = "enter JSON";
 					return std::nullopt;
 				}
-				return *parsed.value;
+				return parsed.value;
 			}
 			}
 			return std::nullopt;
@@ -369,14 +369,11 @@ namespace engine::editor
 		core::JsonValue objects = core::JsonValue::Object();
 		for (const RowData& row : rows)
 			objects.Set(row.id, core::JsonValue(row.fields));
-		core::JsonValue doc = core::JsonValue::Object();
 		// "rows" stays where the file had it among the other keys.
-		for (std::size_t i = 0; i <= otherTopLevel.size(); ++i)
-		{
-			if (i == rowsPosition) doc.Set("rows", std::move(objects));
-			if (i < otherTopLevel.size()) doc.Set(otherTopLevel[i].first, otherTopLevel[i].second);
-		}
-		return doc;
+		core::JsonObject members = otherTopLevel;
+		members.emplace(members.begin() + static_cast<std::ptrdiff_t>(std::min(rowsPosition, members.size())), "rows",
+		                std::move(objects));
+		return core::JsonValue(std::move(members));
 	}
 
 	bool TableEdit::Dirty() const

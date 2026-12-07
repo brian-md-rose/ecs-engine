@@ -54,10 +54,17 @@ namespace engine::content
 			{
 				return cell.column >= 0 && cell.row >= 0 && cell.column < columns && cell.row < rows;
 			}
-			[[nodiscard]] std::uint32_t Flags(Cell cell) const
+			// The position of a cell in flags (row by row); the cell must be In the map.
+			[[nodiscard]] std::size_t Index(Cell cell) const noexcept
 			{
-				return flags[static_cast<std::size_t>(cell.row * columns + cell.column)];
+				return static_cast<std::size_t>(cell.row) * static_cast<std::size_t>(columns) +
+				       static_cast<std::size_t>(cell.column);
 			}
+			[[nodiscard]] std::size_t CellCount() const noexcept
+			{
+				return static_cast<std::size_t>(std::max(columns, 0)) * static_cast<std::size_t>(std::max(rows, 0));
+			}
+			[[nodiscard]] std::uint32_t Flags(Cell cell) const { return flags[Index(cell)]; }
 			[[nodiscard]] const Cell* SpawnCell(std::string_view spawn) const
 			{
 				for (std::size_t i = 0; i < spawnNames.size(); ++i)
@@ -90,12 +97,12 @@ namespace engine::content
 		// The cells a walker can reach from the starts.
 		std::vector<bool> Flood(const MapInfo& map, const std::vector<Cell>& starts, std::uint32_t blockedBy)
 		{
-			std::vector<bool> seen(static_cast<std::size_t>(std::max(map.columns * map.rows, 0)), false);
+			std::vector<bool> seen(map.CellCount(), false);
 			std::deque<Cell> queue;
 			for (const Cell start : starts)
 			{
 				if (!map.In(start)) continue;
-				const auto index = static_cast<std::size_t>(start.row * map.columns + start.column);
+				const std::size_t index = map.Index(start);
 				if (seen[index]) continue;
 				seen[index] = true;
 				queue.push_back(start);
@@ -113,7 +120,7 @@ namespace engine::content
 				{
 					const Cell next{at.column + step.column, at.row + step.row};
 					if (!map.In(next)) continue;
-					const auto index = static_cast<std::size_t>(next.row * map.columns + next.column);
+					const std::size_t index = map.Index(next);
 					if (seen[index] || !CanEnter(map.Flags(next), blockedBy, direction)) continue;
 					seen[index] = true;
 					queue.push_back(next);
@@ -124,7 +131,7 @@ namespace engine::content
 
 		bool Reached(const MapInfo& map, const std::vector<bool>& seen, Cell cell)
 		{
-			return map.In(cell) && seen[static_cast<std::size_t>(cell.row * map.columns + cell.column)];
+			return map.In(cell) && seen[map.Index(cell)];
 		}
 
 		void Report(ecs::Issues& issues, bool error, std::string path, std::string message)
@@ -163,11 +170,10 @@ namespace engine::content
 				info.hasGrid = true;
 				info.columns = grid->columns;
 				info.rows = grid->rows;
-				info.flags.resize(static_cast<std::size_t>(info.columns * info.rows));
+				info.flags.resize(info.CellCount());
 				for (int row = 0; row < info.rows; ++row)
 					for (int column = 0; column < info.columns; ++column)
-						info.flags[static_cast<std::size_t>(row * info.columns + column)] =
-						    tilemap::CellFlags(registry, {column, row});
+						info.flags[info.Index({column, row})] = tilemap::CellFlags(registry, {column, row});
 			}
 
 			registry.Each<maps::Warp>([&](ecs::Entity entity, maps::Warp& warp)
