@@ -1,0 +1,183 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <algorithm>
+
+#include "ecs/registry.hpp"
+#include "graphics/drawbatch.hpp"
+#include "graphics/drawlist.hpp"
+#include "graphics/shape.hpp"
+#include "graphics/sprite.hpp"
+#include "ui/ninepatch.hpp"
+
+namespace
+{
+	using namespace engine::graphics;
+	using engine::ecs::Registry;
+
+	constexpr Camera kScreen{.logicalWidth = 320, .logicalHeight = 180};
+
+	BatchSettings Settings(const DrawList& list, const BitmapFont* font = nullptr)
+	{
+		return BatchSettings{.camera = kScreen,
+		                     .atlasWidth = 64,
+		                     .atlasHeight = 32,
+		                     .solid = {.x = 1, .y = 1, .width = 1, .height = 1},
+		                     .font = font,
+		                     .screen = &list};
+	}
+
+	BitmapFont TestFont()
+	{
+		BitmapFont font;
+		font.SetGlyph('H', {.x = 30, .y = 0, .width = 5, .height = 7});
+		font.SetGlyph('I', {.x = 36, .y = 0, .width = 5, .height = 7});
+		return font;
+	}
+} // namespace
+
+TEST_CASE("A rectangle in the draw list is a box at the screen position, with no entity", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddRect({10.0f, 20.0f}, 30, 8, {200, 100, 50});
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 1);
+	REQUIRE(batch.Vertices().size() == 4);
+	CHECK(batch.Vertices()[0].position.x == 10.0f);
+	CHECK(batch.Vertices()[0].position.y == 20.0f);
+	CHECK(batch.Vertices()[2].position.x == 40.0f);
+	CHECK(batch.Vertices()[2].position.y == 28.0f);
+	CHECK(batch.Vertices()[0].color.r == 200);
+	CHECK(registry.EntityCount() == 0);
+}
+
+TEST_CASE("The camera does not move or zoom the draw list", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddRect({10.0f, 20.0f}, 30, 8, {});
+	DrawBatch batch;
+	BatchSettings settings = Settings(list);
+	settings.camera.position = {100.0f, 50.0f};
+	settings.camera.zoom = 3;
+	batch.Build(registry, settings);
+	REQUIRE(batch.Vertices().size() == 4);
+	CHECK(batch.Vertices()[0].position.x == 10.0f);
+	CHECK(batch.Vertices()[2].position.x == 40.0f);
+}
+
+TEST_CASE("Draw list items sit by layer, above the entities of the same layer, in the order added", "[graphics][drawlist]")
+{
+	Registry registry;
+	const auto entity = registry.Create();
+	registry.Add<Transform>(entity, Position{0.0f, 0.0f});
+	registry.Add<Shape>(entity, Shape{.width = 4.0f, .height = 4.0f, .color = {1, 0, 0}, .layer = 3});
+	DrawList list;
+	list.AddRect({0.0f, 0.0f}, 4, 4, {2, 0, 0}, 3);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {3, 0, 0}, 3);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {4, 0, 0}, 1);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 4);
+	// Layer 1 first, then layer 3: the entity, then the list's two in order.
+	CHECK(batch.Vertices()[0].color.r == 4);
+	CHECK(batch.Vertices()[4].color.r == 1);
+	CHECK(batch.Vertices()[8].color.r == 2);
+	CHECK(batch.Vertices()[12].color.r == 3);
+}
+
+TEST_CASE("A sprite in the draw list shows its part of the atlas, at its size or stretched", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {50.0f, 60.0f});
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {100.0f, 60.0f}, {}, 0, 24, 16);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 2);
+	CHECK(batch.Vertices()[2].position.x == 58.0f);
+	CHECK(batch.Vertices()[2].position.y == 68.0f);
+	CHECK(batch.Vertices()[6].position.x == 124.0f);
+	CHECK(batch.Vertices()[6].position.y == 76.0f);
+	CHECK(batch.Vertices()[0].uv.x == 16.0f / 64.0f);
+}
+
+TEST_CASE("Text in the draw list lays out a glyph quad per character", "[graphics][drawlist]")
+{
+	Registry registry;
+	const BitmapFont font = TestFont();
+	DrawList list;
+	list.AddText("HI", {10.0f, 10.0f}, {.color = {9, 9, 9}, .layer = 2});
+	DrawBatch batch;
+	batch.Build(registry, Settings(list, &font));
+	REQUIRE(batch.ItemCount() == 2);
+	CHECK(batch.Vertices()[0].position.x == 10.0f);
+	CHECK(batch.Vertices()[0].color.r == 9);
+
+	// Without a font the text is skipped, as a Text entity is.
+	DrawBatch bare;
+	bare.Build(registry, Settings(list));
+	CHECK(bare.ItemCount() == 0);
+}
+
+TEST_CASE("A clip applies to what is added inside it and narrows inside another", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddRect({0.0f, 0.0f}, 10, 10, {}, 0); // unclipped
+	list.PushClip({.x = 0, .y = 0, .width = 100, .height = 100});
+	list.PushClip({.x = 50, .y = 50, .width = 100, .height = 100});
+	list.AddRect({60.0f, 60.0f}, 10, 10, {}, 0); // clipped to (50,50)-(100,100)
+	list.AddRect({10.0f, 10.0f}, 10, 10, {}, 0); // outside the narrowed clip: not drawn
+	list.PopClip();
+	list.AddRect({20.0f, 20.0f}, 10, 10, {}, 0); // inside the outer clip only
+	list.PopClip();
+	list.AddRect({200.0f, 100.0f}, 10, 10, {}, 0); // unclipped again
+
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 4);
+	REQUIRE(batch.Runs().size() == 4);
+	CHECK_FALSE(batch.Runs()[0].clipped);
+	CHECK(batch.Runs()[1].clipped);
+	CHECK(batch.Runs()[1].clip == PixelRect{.x = 50, .y = 50, .width = 50, .height = 50});
+	CHECK(batch.Runs()[2].clip == PixelRect{.x = 0, .y = 0, .width = 100, .height = 100});
+	CHECK_FALSE(batch.Runs()[3].clipped);
+}
+
+TEST_CASE("Clear forgets everything, including a clip left open", "[graphics][drawlist]")
+{
+	DrawList list;
+	list.PushClip({.x = 0, .y = 0, .width = 10, .height = 10});
+	list.AddRect({0.0f, 0.0f}, 5, 5, {});
+	list.Clear();
+	CHECK(list.Empty());
+	list.AddRect({0.0f, 0.0f}, 5, 5, {});
+	CHECK_FALSE(list.Items()[0].clipped);
+}
+
+TEST_CASE("A panel in the draw list is nine pieces that fill its size", "[graphics][drawlist]")
+{
+	engine::ui::NinePatch patch;
+	patch.source = {.x = 0, .y = 8, .width = 12, .height = 12};
+	patch.left = patch.right = patch.top = patch.bottom = 4;
+	patch.width = 60;
+	patch.height = 30;
+	patch.layer = 5;
+	DrawList list;
+	engine::ui::AddPanel(list, patch, {100.0f, 40.0f});
+	REQUIRE(list.Size() == 9);
+	int area = 0;
+	for (const DrawList::Item& item : list.Items())
+	{
+		CHECK(item.kind == DrawList::Kind::Sprite);
+		CHECK(item.layer == 5);
+		CHECK(item.at.x >= 100.0f);
+		CHECK(item.at.y >= 40.0f);
+		CHECK(item.at.x + static_cast<float>(item.width) <= 160.0f);
+		CHECK(item.at.y + static_cast<float>(item.height) <= 70.0f);
+		area += item.width * item.height;
+	}
+	CHECK(area == 60 * 30);
+}

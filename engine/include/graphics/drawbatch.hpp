@@ -6,6 +6,7 @@
 
 #include "graphics/camera.hpp"
 #include "graphics/color.hpp"
+#include "graphics/drawlist.hpp"
 #include "graphics/font.hpp"
 #include "graphics/image.hpp"
 #include "graphics/shape.hpp"
@@ -45,6 +46,8 @@ namespace engine::graphics
 		// are drawn that far from their previous position to their current one. 1 draws every
 		// entity where it is now.
 		float alpha = 1.0f;
+		// The game's screen draw list, drawn with the entities (graphics/drawlist.hpp); nullptr for none.
+		const DrawList* screen = nullptr;
 	};
 
 	// Turns every Transform + Shape, Transform + Sprite and Transform + Text entity into one
@@ -92,6 +95,7 @@ namespace engine::graphics
 		std::vector<Entry> entries;
 		std::vector<GlyphQuad> glyphs; // reused by text layout
 		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
+		Text listText;                 // reused for the draw list's text
 		std::vector<Vertex> vertices;
 		std::vector<int> indices; // int because SDL_RenderGeometry takes int indices
 		std::vector<Run> runs;

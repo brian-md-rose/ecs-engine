@@ -1,0 +1,93 @@
+#pragma once
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "graphics/color.hpp"
+#include "graphics/font.hpp"
+#include "graphics/image.hpp"
+#include "graphics/transform.hpp"
+
+// Boxes, pictures and text for the screen that last one frame, with no entity for each: a menu, a HUD or a battle
+// screen that is redrawn from the game's state every frame can say what it shows instead of creating, moving and
+// destroying entities to show it.
+//
+//     auto& screen = renderer2d.Screen();                       // the list the next Draw uses, then empties
+//     screen.AddRect({40, 40}, 200, 60, {0, 0, 0}, 5);
+//     screen.AddText("Fight", {52, 48}, {.color = {255, 255, 255}, .layer = 6});
+//     ui::AddPanel(screen, panelPatch, {40, 120});              // a nine-patch box (ui/ninepatch.hpp)
+//     screen.AddSprite(heroPicture, {60, 70}, {255, 255, 255}, 6);
+//
+// Everything is in logical screen pixels, as ScreenSpace entities are, so the camera does not move or zoom it. It is
+// drawn with the entities, by layer (a higher layer is on top); within a layer it comes after everything the entities
+// draw, in the order it was added. A clip pushed with PushClip applies to what is added until the matching PopClip,
+// the way a ClipRect does to an entity and what is under it.
+namespace engine::graphics
+{
+	class DrawList
+	{
+	public:
+		enum class Kind : std::uint8_t
+		{
+			Rect,
+			Sprite,
+			Text
+		};
+
+		struct Item
+		{
+			Kind kind = Kind::Rect;
+			Position at{};         // top-left, in logical screen pixels
+			int width = 0;         // Rect and Sprite: the size drawn (a Sprite with 0 draws at its picture's size)
+			int height = 0;
+			Color color{};         // the fill, the tint, or the text's colour
+			std::uint8_t layer = 0;
+			PixelRect source{};    // Sprite: the part of the atlas
+			bool flipX = false;    // Sprite
+			std::string text{};    // Text
+			int scale = 1;         // Text
+			int wrapWidth = 0;     // Text
+			Align align = Align::Left; // Text
+			bool markup = false;   // Text
+			int visibleBytes = -1; // Text, with markup
+			bool clipped = false;
+			PixelRect clip{};
+		};
+
+	private:
+		std::vector<Item> items;
+		std::vector<PixelRect> clips; // the stack; the last is the one in force (already narrowed by those below)
+
+		void Place(Item& item) const;
+
+	public:
+		// Forgets everything added. Renderer2D::Draw does this itself once it has drawn the list.
+		void Clear() noexcept
+		{
+			items.clear();
+			clips.clear();
+		}
+
+		[[nodiscard]] bool Empty() const noexcept { return items.empty(); }
+		[[nodiscard]] std::size_t Size() const noexcept { return items.size(); }
+		[[nodiscard]] const std::vector<Item>& Items() const noexcept { return items; }
+
+		// A filled box, `at` its top-left.
+		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0);
+
+		// A picture cut from the atlas, `at` its top-left; width and height of 0 draw it at its own size. tint
+		// multiplies its colours (white leaves them as drawn).
+		void AddSprite(PixelRect source, Position at, Color tint = {}, std::uint8_t layer = 0, int width = 0,
+		               int height = 0, bool flipX = false);
+
+		// Text in the Renderer2D's font, `at` its top-left (see Text: scale, wrapping, alignment, markup).
+		// style.value is ignored; the text is the first argument.
+		void AddText(std::string_view value, Position at, const Text& style = {});
+
+		// Limits what is added next to rect, narrowed to the clip already in force. Pair each with PopClip.
+		void PushClip(PixelRect rect);
+		void PopClip();
+	};
+} // namespace engine::graphics

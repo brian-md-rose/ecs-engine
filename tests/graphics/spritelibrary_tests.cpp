@@ -1,6 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
+#include <initializer_list>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "graphics/spritelibrary.hpp"
 #include "graphics/stockfont.hpp"

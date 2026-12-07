@@ -150,6 +150,26 @@ A game that also has sprites packs them with the font: `StockFontSheet()` is a `
 character, named by it, which goes through `PackAtlas` and `GlyphNameCodePoint` like a font sheet (see
 [pixel-sheets.md](pixel-sheets.md)). It has no accents or other scripts; a game that needs them draws its own sheet.
 
+## A draw list for screens redrawn every frame
+
+A menu, HUD or battle screen that is rebuilt from the game's state each frame does not need an entity per box.
+`Renderer2D::Screen()` is a `graphics::DrawList` (`graphics/drawlist.hpp`) that the next `Draw` draws with the entities and
+then empties:
+
+```cpp
+auto& screen = renderer2d.Screen();
+screen.AddRect({40, 40}, 200, 60, {0, 0, 0}, 5);                         // a box: top-left, size, colour, layer
+ui::AddPanel(screen, panelPatch, {40, 120});                              // a nine-patch panel, no entity
+screen.AddSprite(heroPicture, {60, 70}, {255, 255, 255}, 6);              // a picture from the atlas
+screen.AddText("Fight", {52, 48}, {.color = {255, 255, 255}, .layer = 6}); // text, with the Text component's options
+screen.PushClip({40, 40, 200, 60});  /* ...what is added here is clipped... */  screen.PopClip();
+```
+
+Everything is in logical screen pixels, so the camera does not move or zoom it. It is drawn by layer, above what the
+entities draw on the same layer, in the order added. Text needs the font and sprites an atlas, as the components do.
+Use entities for what lives across frames (a character, a tile layer, an animated sprite) and the draw list for what is
+said again every frame.
+
 ## Keyboard focus
 
 Give things a `FocusOrder{order}` and Tab moves the `Focused` tag to the next, Shift+Tab to the previous, wrapping at
