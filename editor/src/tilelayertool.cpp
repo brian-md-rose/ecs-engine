@@ -91,11 +91,36 @@ namespace engine::editor
 			                .cellWidth = static_cast<float>(tileset->tileWidth),
 			                .cellHeight = static_cast<float>(tileset->tileHeight)};
 		};
-		for (std::size_t number = 1; number <= tileCount; ++number)
-			tool.palette.push_back("Tile " + std::to_string(number));
+		const auto labels = [](std::size_t count)
+		{
+			std::vector<std::string> names;
+			for (std::size_t number = 1; number <= count; ++number)
+				names.push_back("Tile " + std::to_string(number));
+			return names;
+		};
+		if (tileCount != 0)
+			tool.palette = labels(tileCount);
+		else
+			tool.paletteSize = [pick, state](ecs::World& world) -> std::size_t
+			{
+				const ecs::Entity entity = LayerOf(world, pick, *state);
+				if (entity.IsNull()) return 0;
+				const Tileset* tileset = world.registry.TryGetComponent<Tileset>(
+				    world.registry.GetComponent<TileLayer>(entity).tileset);
+				return tileset == nullptr ? 0 : static_cast<std::size_t>(std::max(tileset->TileCount(), 0));
+			};
+		if (tileCount == 0)
+			tool.paletteOf = [pick, state, labels](ecs::World& world)
+			{
+				const ecs::Entity entity = LayerOf(world, pick, *state);
+				if (entity.IsNull()) return std::vector<std::string>{};
+				const Tileset* tileset =
+				    world.registry.TryGetComponent<Tileset>(world.registry.GetComponent<TileLayer>(entity).tileset);
+				return labels(tileset == nullptr ? 0 : static_cast<std::size_t>(std::max(tileset->TileCount(), 0)));
+			};
 		tool.paint = [pick, state, tileCount](ecs::World& world, std::size_t kind, GridCell cell)
 		{
-			if (kind >= tileCount) return;
+			if (tileCount != 0 && kind >= tileCount) return;
 			const ecs::Entity entity = LayerOf(world, pick, *state);
 			if (entity.IsNull()) return;
 			auto& layer = world.registry.GetComponent<TileLayer>(entity);
@@ -132,7 +157,9 @@ namespace engine::editor
 			// declared it, so nothing is drawn.
 			bool covered = false;
 			world.registry.Each<TileLayer>([&](ecs::Entity, const TileLayer& layer)
-			{ covered = covered || (layer.properties && tilemap::InBounds(layer, {cell.column, cell.row})); });
+			{
+				covered = covered || (layer.properties && tilemap::InBounds(layer, {cell.column, cell.row}));
+			});
 			if (!covered) return std::uint32_t{0};
 			return FlagColor(tilemap::CellFlags(world.registry, {cell.column, cell.row}));
 		}});

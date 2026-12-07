@@ -40,13 +40,22 @@ namespace engine::editor
 
 	GridTool WithMapObjects(GridTool base)
 	{
-		const std::size_t tiles = base.palette.size();
 		GridTool tool = base;
 		tool.palette.emplace_back("Warp");
 		tool.palette.emplace_back("Spawn point");
+		if (base.paletteSize) tool.paletteSize = [base](ecs::World& world) { return base.paletteSize(world) + 2; };
+		if (base.paletteOf)
+			tool.paletteOf = [base](ecs::World& world)
+			{
+				std::vector<std::string> palette = base.paletteOf(world);
+				palette.emplace_back("Warp");
+				palette.emplace_back("Spawn point");
+				return palette;
+			};
 
-		tool.paint = [base, tiles](ecs::World& world, std::size_t kind, GridCell cell)
+		tool.paint = [base](ecs::World& world, std::size_t kind, GridCell cell)
 		{
+			const std::size_t tiles = PaletteSize(base, world);
 			if (kind < tiles)
 			{
 				if (base.paint) base.paint(world, kind, cell);

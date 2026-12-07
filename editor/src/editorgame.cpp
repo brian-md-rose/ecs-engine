@@ -1182,7 +1182,7 @@ namespace engine::editor
 		};
 		const auto putDown = [&](GridCell cell, int kind)
 		{
-			if (kind >= 0 && static_cast<std::size_t>(kind) < tool.palette.size() && tool.paint)
+			if (kind >= 0 && static_cast<std::size_t>(kind) < PaletteSize(tool, edit->world) && tool.paint)
 				tool.paint(edit->world, static_cast<std::size_t>(kind), cell);
 			else if (kind < 0 && tool.erase)
 				tool.erase(edit->world, cell);
@@ -1424,10 +1424,11 @@ namespace engine::editor
 		{
 			const GridTool& tool = config.gridTool;
 			if (ImGui::RadioButton("Select", brush == kBrushSelect)) brush = kBrushSelect;
-			for (std::size_t i = 0; i < tool.palette.size(); ++i)
+			const std::vector<std::string> palette = PaletteOf(tool, edit->world);
+			for (std::size_t i = 0; i < palette.size(); ++i)
 			{
 				ImGui::SameLine();
-				if (ImGui::RadioButton(tool.palette[i].c_str(), brush == static_cast<int>(i)))
+				if (ImGui::RadioButton(palette[i].c_str(), brush == static_cast<int>(i)))
 					brush = static_cast<int>(i);
 			}
 			ImGui::SameLine();
