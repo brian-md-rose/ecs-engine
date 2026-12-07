@@ -112,7 +112,8 @@ namespace engine::editor
 		// When the palette depends on the scene (a tile map's tileset), this returns it for the edit world and wins
 		// over `palette`. Use PaletteOf, which falls back to `palette`.
 		std::function<std::vector<std::string>(ecs::World&)> paletteOf;
-		// How many entries paletteOf returns, without building them (called per painted cell). Optional.
+		// How many entries paletteOf returns, without building them (called per painted cell). Optional, but set it
+		// together with paletteOf, and return the same count.
 		std::function<std::size_t(ecs::World&)> paletteSize;
 
 		// Puts kind into the cell (replacing what is there; painting what is already there changes nothing).
