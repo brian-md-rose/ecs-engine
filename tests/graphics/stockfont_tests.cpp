@@ -1,0 +1,93 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include <string>
+#include <vector>
+
+#include "graphics/stockfont.hpp"
+
+namespace
+{
+	using namespace engine::graphics;
+
+	bool RowHasInk(const Image& image, int row)
+	{
+		for (int x = 0; x < image.Width(); ++x)
+			if (image.At(x, row).a != 0) return true;
+		return false;
+	}
+
+	bool SameImage(const Image& a, const Image& b)
+	{
+		for (int y = 0; y < a.Height(); ++y)
+			for (int x = 0; x < a.Width(); ++x)
+				if (!(a.At(x, y) == b.At(x, y))) return false;
+		return true;
+	}
+} // namespace
+
+TEST_CASE("The stock font has a picture for every printable ASCII character but the space", "[font][stock]")
+{
+	const PixelSheet sheet = StockFontSheet();
+	CHECK(sheet.sprites.size() == 94);
+	for (char c = '!'; c <= '~'; ++c)
+	{
+		const SheetSprite* sprite = sheet.Find(std::string(1, c));
+		REQUIRE(sprite != nullptr);
+		CHECK(sprite->image.Width() == kStockGlyphWidth);
+		CHECK(sprite->image.Height() == kStockGlyphHeight);
+		bool ink = false;
+		for (int y = 0; y < sprite->image.Height(); ++y) ink = ink || RowHasInk(sprite->image, y);
+		CHECK(ink);
+	}
+}
+
+TEST_CASE("Every glyph is different from every other", "[font][stock]")
+{
+	const PixelSheet sheet = StockFontSheet();
+	for (std::size_t i = 0; i < sheet.sprites.size(); ++i)
+		for (std::size_t j = i + 1; j < sheet.sprites.size(); ++j)
+			CHECK_FALSE(SameImage(sheet.sprites[i].image, sheet.sprites[j].image));
+}
+
+TEST_CASE("Lower-case letters are shorter than capitals, and g j p q y hang below the line", "[font][stock]")
+{
+	const PixelSheet sheet = StockFontSheet();
+	const Image& capital = sheet.Find("A")->image;
+	const Image& small = sheet.Find("a")->image;
+	CHECK(RowHasInk(capital, 0));
+	CHECK_FALSE(RowHasInk(small, 0));
+	CHECK_FALSE(RowHasInk(small, 1));
+	CHECK(RowHasInk(small, 2));
+	CHECK(RowHasInk(sheet.Find("b")->image, 0)); // an ascender reaches the top
+	for (const char c : std::string("gjpqy"))
+		CHECK(RowHasInk(sheet.Find(std::string(1, c))->image, 8));
+	for (const char c : std::string("abcdefhiklmnorstuvwxz"))
+		CHECK_FALSE(RowHasInk(sheet.Find(std::string(1, c))->image, 8));
+}
+
+TEST_CASE("MakeStockFont gives a font and an atlas that lay text out", "[font][stock]")
+{
+	const StockFont stock = MakeStockFont();
+	CHECK(stock.font.GlyphCount() == 94);
+	CHECK(stock.font.advance == kStockFontAdvance);
+	CHECK(stock.font.Glyph('h') != nullptr);
+	CHECK(stock.font.Glyph(' ') == nullptr);
+	CHECK(stock.font.GlyphOrPlaceholder(static_cast<char32_t>(0x416)) != nullptr); // the '?' picture
+
+	std::vector<GlyphQuad> quads;
+	LayoutText(stock.font, "Hello, world", {0.0f, 0.0f}, 1, quads);
+	CHECK(quads.size() == 11); // the space is a gap
+	for (const GlyphQuad& quad : quads)
+	{
+		CHECK(quad.source.width == kStockGlyphWidth);
+		CHECK(quad.source.x >= 0);
+		CHECK(quad.source.x + quad.source.width <= stock.atlas.image.Width());
+	}
+	// The glyph for 'h' in the atlas holds the pixels of the sheet's 'h'.
+	const PixelRect* h = stock.font.Glyph('h');
+	const PixelSheet sheet = StockFontSheet();
+	const Image& drawn = sheet.Find("h")->image;
+	for (int y = 0; y < drawn.Height(); ++y)
+		for (int x = 0; x < drawn.Width(); ++x)
+			CHECK(stock.atlas.image.At(h->x + x, h->y + y) == drawn.At(x, y));
+}
