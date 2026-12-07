@@ -19,13 +19,15 @@ namespace engine::editor
 		constexpr std::uint32_t kSpawnColor = 0x40D0FFFFU;
 		constexpr std::uint32_t kActorColor = 0x60E060FFU;
 
-		template <typename T> std::vector<ecs::Entity> At(ecs::World& world, GridCell cell)
+		template <typename T>
+		std::vector<ecs::Entity> At(ecs::World& world, GridCell cell)
 		{
 			std::vector<ecs::Entity> found;
-			world.registry.Each<T>([&](ecs::Entity entity, const T& object)
-			{
-				if (object.column == cell.column && object.row == cell.row) found.push_back(entity);
-			});
+			world.registry.Each<T>(
+			    [&](ecs::Entity entity, const T& object)
+			    {
+				    if (object.column == cell.column && object.row == cell.row) found.push_back(entity);
+			    });
 			return found;
 		}
 
@@ -90,28 +92,31 @@ namespace engine::editor
 		tool.markers = [base](ecs::World& world)
 		{
 			std::vector<GridMarker> markers = base.markers ? base.markers(world) : std::vector<GridMarker>{};
-			world.registry.Each<maps::Warp>([&](ecs::Entity, const maps::Warp& warp)
-			{
-				markers.push_back({.cell = {warp.column, warp.row},
-				                   .label = warp.toMap.empty() ? "Warp" : "Warp to " + warp.toMap,
-				                   .color = kWarpColor,
-				                   .facing = warp.toFacing});
-			});
-			world.registry.Each<maps::SpawnPoint>([&](ecs::Entity, const maps::SpawnPoint& spawn)
-			{
-				markers.push_back({.cell = {spawn.column, spawn.row},
-				                   .label = spawn.name.empty() ? "Spawn" : spawn.name,
-				                   .color = kSpawnColor,
-				                   .facing = spawn.facing});
-			});
-			world.registry.Each<grid::GridActor>([&](ecs::Entity entity, const grid::GridActor& actor)
-			{
-				const auto* name = world.registry.TryGetComponent<ecs::Name>(entity);
-				markers.push_back({.cell = {actor.column, actor.row},
-				                   .label = name != nullptr ? name->value : "Actor",
-				                   .color = kActorColor,
-				                   .facing = actor.facing});
-			});
+			world.registry.Each<maps::Warp>(
+			    [&](ecs::Entity, const maps::Warp& warp)
+			    {
+				    markers.push_back({.cell = {warp.column, warp.row},
+				                       .label = warp.toMap.empty() ? "Warp" : "Warp to " + warp.toMap,
+				                       .color = kWarpColor,
+				                       .facing = warp.toFacing});
+			    });
+			world.registry.Each<maps::SpawnPoint>(
+			    [&](ecs::Entity, const maps::SpawnPoint& spawn)
+			    {
+				    markers.push_back({.cell = {spawn.column, spawn.row},
+				                       .label = spawn.name.empty() ? "Spawn" : spawn.name,
+				                       .color = kSpawnColor,
+				                       .facing = spawn.facing});
+			    });
+			world.registry.Each<grid::GridActor>(
+			    [&](ecs::Entity entity, const grid::GridActor& actor)
+			    {
+				    const auto* name = world.registry.TryGetComponent<ecs::Name>(entity);
+				    markers.push_back({.cell = {actor.column, actor.row},
+				                       .label = name != nullptr ? name->value : "Actor",
+				                       .color = kActorColor,
+				                       .facing = actor.facing});
+			    });
 			return markers;
 		};
 		return tool;

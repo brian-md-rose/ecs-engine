@@ -103,11 +103,11 @@ namespace engine::editor
 			panels->assets = AddAssetBrowser(editor, config.assetFolder, thumbnails, config.sceneFolder);
 		}
 		AddConsolePanel(editor);
-		profiler = AddProfilerPanel(editor,
-		                            [this]() -> ecs::World&
+		profiler = AddProfilerPanel(editor, [this]() -> ecs::World&
 		{
 			return CurrentWorld();
-		}, [this]() -> const ecs::Scheduler*
+		},
+		                           [this]() -> const ecs::Scheduler*
 		{
 			return play ? &play->scheduler : nullptr; // the edit world runs no systems
 		});
@@ -223,7 +223,8 @@ namespace engine::editor
 		if (ImGui::Button("Reload"))
 		{
 			ecs::Issues issues;
-			if (tables.Load(config.dataFolder, issues)) message = "reloaded the data tables";
+			if (tables.Load(config.dataFolder, issues))
+				message = "reloaded the data tables";
 			ShowIssues("reloading the data tables", issues);
 		}
 		if (ImGui::IsItemHovered())
@@ -261,8 +262,8 @@ namespace engine::editor
 			dataShownStale = false;
 		}
 		const std::vector<std::size_t>& shown = dataShown;
-		ImGui::TextDisabled("%zu of %zu rows. Edit the .json file; changes are picked up when it is saved.",
-		                    shown.size(), dataGrid.rows.size());
+		ImGui::TextDisabled("%zu of %zu rows. Edit the .json file; changes are picked up when it is saved.", shown.size(),
+		                    dataGrid.rows.size());
 		if (ImGui::BeginTable("##rows", static_cast<int>(dataGrid.columns.size()),
 		                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX |
 		                          ImGuiTableFlags_ScrollY | ImGuiTableFlags_Resizable))
@@ -428,12 +429,10 @@ namespace engine::editor
 			ImGui::SetTooltip("Save or revert first.");
 
 		if (reloaded && unsaved)
-			ImGui::TextColored(
-			    ImVec4(1.0F, 0.8F, 0.3F, 1.0F),
-			    "The tables were loaded again from disk while you have unsaved changes; Save writes over the file.");
+			ImGui::TextColored(ImVec4(1.0F, 0.8F, 0.3F, 1.0F), "The tables were loaded again from disk while you have unsaved changes; Save writes over the file.");
 		if (!dataEditError.empty()) ImGui::TextColored(ImVec4(1.0F, 0.4F, 0.4F, 1.0F), "%s", dataEditError.c_str());
-		ImGui::TextDisabled("%zu rows%s. Lists are separated by commas; an empty cell leaves the field out.",
-		                    rows.RowCount(), unsaved ? ", unsaved changes" : "");
+		ImGui::TextDisabled("%zu rows%s. Lists are separated by commas; an empty cell leaves the field out.", rows.RowCount(),
+		                    unsaved ? ", unsaved changes" : "");
 
 		if (ImGui::BeginTable("##editrows", static_cast<int>(rows.Columns().size()),
 		                      ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollX |
@@ -999,8 +998,8 @@ namespace engine::editor
 		}
 
 		// Makes the picture a view shows when the game's logical screen changes size.
-		void FitTarget(graphics::Renderer& renderer, const graphics::Camera& camera, graphics::TextureId& target,
-		               int& width, int& height, SDL_Texture*& handle)
+		void FitTarget(graphics::Renderer& renderer, const graphics::Camera& camera, graphics::TextureId& target, int& width,
+		               int& height, SDL_Texture*& handle)
 		{
 			if (camera.logicalWidth <= 0 || camera.logicalHeight <= 0 ||
 			    (camera.logicalWidth == width && camera.logicalHeight == height))
@@ -1110,8 +1109,7 @@ namespace engine::editor
 				};
 				return std::pair{cells(from), std::min(cells(to) + 1, count)};
 			};
-			const auto [firstColumn, endColumn] =
-			    cellRange(topLeft.x, bottomRight.x, grid.x, grid.cellWidth, grid.columns);
+			const auto [firstColumn, endColumn] = cellRange(topLeft.x, bottomRight.x, grid.x, grid.cellWidth, grid.columns);
 			const auto [firstRow, endRow] = cellRange(topLeft.y, bottomRight.y, grid.y, grid.cellHeight, grid.rows);
 			for (int row = firstRow; row < endRow; ++row)
 			{
@@ -1121,9 +1119,8 @@ namespace engine::editor
 					if ((rgba & 0xFFU) == 0) continue;
 					const float x = grid.x + static_cast<float>(column) * grid.cellWidth;
 					const float y = grid.y + static_cast<float>(row) * grid.cellHeight;
-					draw->AddRectFilled(
-					    toWindow(x, y), toWindow(x + grid.cellWidth, y + grid.cellHeight),
-					    IM_COL32((rgba >> 24) & 0xFFU, (rgba >> 16) & 0xFFU, (rgba >> 8) & 0xFFU, (rgba & 0xFFU) / 2U));
+					draw->AddRectFilled(toWindow(x, y), toWindow(x + grid.cellWidth, y + grid.cellHeight),
+					                    IM_COL32((rgba >> 24) & 0xFFU, (rgba >> 16) & 0xFFU, (rgba >> 8) & 0xFFU, (rgba & 0xFFU) / 2U));
 				}
 			}
 		}
@@ -1139,9 +1136,8 @@ namespace engine::editor
 				const ImVec2 b = toWindow(x + grid.cellWidth, y + grid.cellHeight);
 				const ImU32 color = IM_COL32((marker.color >> 24) & 0xFFU, (marker.color >> 16) & 0xFFU,
 				                             (marker.color >> 8) & 0xFFU, marker.color & 0xFFU);
-				draw->AddRectFilled(a, b,
-				                    IM_COL32((marker.color >> 24) & 0xFFU, (marker.color >> 16) & 0xFFU,
-				                             (marker.color >> 8) & 0xFFU, 70));
+				draw->AddRectFilled(a, b, IM_COL32((marker.color >> 24) & 0xFFU, (marker.color >> 16) & 0xFFU,
+				                                   (marker.color >> 8) & 0xFFU, 70));
 				draw->AddRect(a, b, color, 0.0F, 2.0F);
 				const ImVec2 middle((a.x + b.x) * 0.5F, (a.y + b.y) * 0.5F);
 				const float reach = std::min(b.x - a.x, b.y - a.y) * 0.35F;
@@ -1149,20 +1145,11 @@ namespace engine::editor
 				float dy = 0.0F;
 				switch (marker.facing)
 				{
-				case grid::Direction::Up:
-					dy = -1.0F;
-					break;
-				case grid::Direction::Down:
-					dy = 1.0F;
-					break;
-				case grid::Direction::Left:
-					dx = -1.0F;
-					break;
-				case grid::Direction::Right:
-					dx = 1.0F;
-					break;
-				case grid::Direction::None:
-					break;
+				case grid::Direction::Up: dy = -1.0F; break;
+				case grid::Direction::Down: dy = 1.0F; break;
+				case grid::Direction::Left: dx = -1.0F; break;
+				case grid::Direction::Right: dx = 1.0F; break;
+				case grid::Direction::None: break;
 				}
 				if (dx != 0.0F || dy != 0.0F)
 				{
@@ -1173,8 +1160,7 @@ namespace engine::editor
 					                   middle.y - dy * reach * 0.4F - dx * reach * 0.6F);
 					draw->AddTriangleFilled(tip, left, right, color);
 				}
-				if (!marker.label.empty() && b.x - a.x >= 14.0F)
-					draw->AddText(ImVec2(a.x + 2.0F, a.y + 1.0F), color, marker.label.c_str());
+				if (!marker.label.empty() && b.x - a.x >= 14.0F) draw->AddText(ImVec2(a.x + 2.0F, a.y + 1.0F), color, marker.label.c_str());
 			}
 		}
 
@@ -1339,10 +1325,9 @@ namespace engine::editor
 		gameDrawn = true;
 		if (!play || !split || gameTargetHandle == nullptr || gameTarget == graphics::kNoTexture)
 		{
-			ImGui::TextDisabled(
-			    play ? "Starting the game view..."
-			         : "Press Play (F5) to see the game here. The Viewport keeps showing the scene, so\nyou can "
-			           "keep editing it while the game runs (changes are not carried into the run).");
+			ImGui::TextDisabled(play ? "Starting the game view..."
+			                         : "Press Play (F5) to see the game here. The Viewport keeps showing the scene, so\nyou can "
+			                           "keep editing it while the game runs (changes are not carried into the run).");
 			return;
 		}
 		if (ImGui::Button("Reset view")) gameView = ViewTransform{};
@@ -1362,8 +1347,7 @@ namespace engine::editor
 		if (hovered && io.KeyCtrl && io.MouseWheel != 0.0F)
 			gameView.ZoomAt(std::pow(1.15F, io.MouseWheel), {io.MousePos.x, io.MousePos.y}, origin);
 		if (hovered && io.KeyCtrl &&
-		    (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0F) ||
-		     ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0F)))
+		    (ImGui::IsMouseDragging(ImGuiMouseButton_Middle, 0.0F) || ImGui::IsMouseDragging(ImGuiMouseButton_Right, 0.0F)))
 		{
 			gameView.panX += io.MouseDelta.x;
 			gameView.panY += io.MouseDelta.y;
@@ -1381,8 +1365,8 @@ namespace engine::editor
 		draw->PushClipRect(min, max, true);
 		draw->AddRectFilled(min, max, IM_COL32(20, 20, 24, 255));
 		const graphics::Position topLeft = gameView.ToWindow({0, 0}, origin);
-		const graphics::Position bottomRight =
-		    gameView.ToWindow({static_cast<float>(gameTargetWidth), static_cast<float>(gameTargetHeight)}, origin);
+		const graphics::Position bottomRight = gameView.ToWindow(
+		    {static_cast<float>(gameTargetWidth), static_cast<float>(gameTargetHeight)}, origin);
 		draw->AddImage(ImTextureRef(reinterpret_cast<ImTextureID>(gameTargetHandle)), ImVec2(topLeft.x, topLeft.y),
 		               ImVec2(bottomRight.x, bottomRight.y));
 		draw->AddRect(ImVec2(topLeft.x, topLeft.y), ImVec2(bottomRight.x, bottomRight.y), IM_COL32(90, 90, 100, 255));
@@ -1402,7 +1386,7 @@ namespace engine::editor
 		if (ImGui::Button("Reset view")) view = ViewTransform{};
 		ImGui::SameLine();
 		ImGui::Text(playing ? "%.0f%%   the game has the mouse; hold Ctrl to zoom and pan"
-		                    : "%.0f%%   wheel zooms, middle or right drag pans, click selects",
+		                 : "%.0f%%   wheel zooms, middle or right drag pans, click selects",
 		            static_cast<double>(view.zoom) * 100.0);
 
 		if (Editing())
@@ -1444,7 +1428,8 @@ namespace engine::editor
 			for (std::size_t i = 0; i < palette.size(); ++i)
 			{
 				ImGui::SameLine();
-				if (ImGui::RadioButton(palette[i].c_str(), brush == static_cast<int>(i))) brush = static_cast<int>(i);
+				if (ImGui::RadioButton(palette[i].c_str(), brush == static_cast<int>(i)))
+					brush = static_cast<int>(i);
 			}
 			ImGui::SameLine();
 			if (ImGui::RadioButton("Erase", brush == kBrushErase)) brush = kBrushErase;
