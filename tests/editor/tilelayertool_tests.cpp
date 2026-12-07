@@ -156,7 +156,35 @@ TEST_CASE("The properties overlay leaves cells no property layer covers undrawn"
 	const Entity entity = AddLayer(world, {0, 0}, 16, 2, 1);
 	const auto tool = engine::editor::TileLayerTool(4);
 	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // covered, no flags
-	CHECK(tool.overlays[0].color(world, {5, 5}) == 0); // outside every layer: CellFlags says solid, the overlay does not
+	CHECK(tool.overlays[0].color(world, {5, 5}) ==
+	      0); // outside every layer: CellFlags says solid, the overlay does not
 	world.registry.GetComponent<TileLayer>(entity).properties = false;
 	CHECK(tool.overlays[0].color(world, {0, 0}) == 0); // no layer with properties on
+}
+
+TEST_CASE("The tile layer tool's palette is as long as the layer's tileset when no count is given", "[editor][tilemap]")
+{
+	World world;
+	const auto tool = engine::editor::TileLayerTool();
+	CHECK(engine::editor::PaletteOf(tool, world).empty());
+	const Entity layer = AddLayer(world, {0, 0}, 20, 5, 3); // a 2x2 sheet: 4 tiles
+	CHECK(engine::editor::PaletteOf(tool, world).size() == 4);
+	CHECK(engine::editor::PaletteOf(tool, world).front() == "Tile 1");
+
+	// A bigger sheet gives a longer palette with no change to the tool, and its last tile can be painted.
+	auto& tileset = world.registry.GetComponent<Tileset>(world.registry.GetComponent<TileLayer>(layer).tileset);
+	tileset.source = {0, 0, 60, 40}; // 3x2 tiles
+	REQUIRE(engine::editor::PaletteOf(tool, world).size() == 6);
+	tool.paint(world, 5, {1, 1});
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(layer), {1, 1}) == 6);
+	tool.paint(world, 6, {0, 0}); // no such tile
+	CHECK(TileAt(world.registry.GetComponent<TileLayer>(layer), {0, 0}) == kNoTile);
+}
+
+TEST_CASE("A given tile count still fixes the palette", "[editor][tilemap]")
+{
+	World world;
+	AddLayer(world, {0, 0}, 20, 5, 3);
+	const auto tool = engine::editor::TileLayerTool(2);
+	CHECK(engine::editor::PaletteOf(tool, world).size() == 2);
 }

@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "ecs/world.hpp"
-#include "grid/direction.hpp"
 #include "graphics/transform.hpp"
+#include "grid/direction.hpp"
 
 namespace engine::editor
 {
@@ -109,6 +109,10 @@ namespace engine::editor
 		// What can be painted, by name; paint's kind is an index into this.
 		std::vector<std::string> palette;
 
+		// When the palette depends on the scene (a tile map's tileset), this returns it for the edit world and wins
+		// over `palette`. Use PaletteOf, which falls back to `palette`.
+		std::function<std::vector<std::string>(ecs::World&)> paletteOf;
+
 		// Puts kind into the cell (replacing what is there; painting what is already there changes nothing).
 		std::function<void(ecs::World&, std::size_t kind, GridCell cell)> paint;
 
@@ -137,4 +141,10 @@ namespace engine::editor
 		std::function<std::size_t(ecs::World&)> selectedLayer;
 		std::function<void(ecs::World&, std::size_t)> selectLayer;
 	};
+
+	// The tool's palette for this world: `paletteOf` if the tool has one, else `palette`.
+	[[nodiscard]] inline std::vector<std::string> PaletteOf(const GridTool& tool, ecs::World& world)
+	{
+		return tool.paletteOf ? tool.paletteOf(world) : tool.palette;
+	}
 } // namespace engine::editor

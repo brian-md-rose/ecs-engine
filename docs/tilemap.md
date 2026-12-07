@@ -58,15 +58,15 @@ characters' layer, and tree tops above them. Within one layer, shapes draw first
 Inspector shows them. The long arrays (`tiles`, `flags`) are written as JSON arrays and shown in the Inspector as a
 length only.
 
-To paint a layer, give the editor `TileLayerTool(tileCount)` as `EditorGameConfig::gridTool`
+To paint a layer, give the editor `TileLayerTool()` as `EditorGameConfig::gridTool`
 (`editor/tilelayertool.hpp`). The Viewport then offers the brush, line, rectangle, fill, copy and stamp tools on the
 first layer (or the one a callback picks). With two or more layers the Viewport shows a **Layer** list (layers are
 named by their `Name`, else "Layer <id>") to choose which one is painted, and a **Properties** checkbox that washes
 each cell by its flags (all layers with `properties` on, as `CellFlags` reads them): red solid, blue water, yellow
 ledge, green the game's own flags. Cells no layer with `properties` covers are left plain, although `CellFlags` reads them as solid. Only the cells on screen are drawn. Other tools can add washes through `GridTool::overlays`. The palette lists tile
-numbers for now; a picture palette comes with the rest of the editor work for tile maps.
+numbers for now, one for each tile of the layer's tileset (read each frame, so a new sheet needs no change; `TileLayerTool(n)` fixes the count instead); a picture palette comes with the rest of the editor work for tile maps.
 
-For warps, spawn points and NPCs, wrap the tool: `WithMapObjects(TileLayerTool(tileCount))` (`editor/mapobjecttool.hpp`)
+For warps, spawn points and NPCs, wrap the tool: `WithMapObjects(TileLayerTool())` (`editor/mapobjecttool.hpp`)
 adds **Warp** and **Spawn point** to the palette (a click puts one on the cell; set its target, spawn name and facing in
 the Inspector) and draws a marker for every `Warp`, `SpawnPoint` and `GridActor` on the Viewport: a box, an arrow for
 the way it faces and its name. The eraser removes the objects on a cell as well as the tile; Copy, Stamp and Fill

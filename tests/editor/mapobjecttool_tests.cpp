@@ -2,10 +2,10 @@
 
 #include "ecs/name.hpp"
 #include "ecs/world.hpp"
-#include "grid/gridactor.hpp"
 #include "editor/mapobjecttool.hpp"
 #include "editor/tilelayertool.hpp"
 #include "graphics/transform.hpp"
+#include "grid/gridactor.hpp"
 #include "maps/maps.hpp"
 #include "tilemap/tilemap.hpp"
 
@@ -30,7 +30,10 @@ namespace
 	std::size_t Count(World& world)
 	{
 		std::size_t count = 0;
-		world.registry.Each<maps::Warp>([&](Entity, const maps::Warp&) { ++count; });
+		world.registry.Each<maps::Warp>([&](Entity, const maps::Warp&)
+		{
+			++count;
+		});
 		return count;
 	}
 } // namespace
@@ -133,4 +136,12 @@ TEST_CASE("Erasing a cell removes its tile, warp and spawn point together", "[ed
 	const auto markers = tool.markers(world);
 	REQUIRE(markers.size() == 1);
 	CHECK(markers[0].cell == editor::GridCell{2, 2});
+}
+
+TEST_CASE("Map objects follow a palette that depends on the tileset", "[editor][maps]")
+{
+	engine::ecs::World world;
+	const auto tool = engine::editor::WithMapObjects(engine::editor::TileLayerTool());
+	CHECK(engine::editor::PaletteOf(tool, world).size() == 2); // no layer yet: just Warp and Spawn point
+	CHECK(engine::editor::PaletteOf(tool, world).front() == "Warp");
 }
