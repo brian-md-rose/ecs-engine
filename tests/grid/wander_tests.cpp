@@ -7,6 +7,8 @@
 
 #include "core/random.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scheduler.hpp"
+#include "ecs/world.hpp"
 #include "graphics/transform.hpp"
 #include "grid/gridactor.hpp"
 #include "grid/wander.hpp"
@@ -172,4 +174,38 @@ TEST_CASE("The same seed gives the same walk", "[grid][wander]")
 	};
 	CHECK(walk(42) == walk(42));
 	CHECK(walk(42) != walk(43));
+}
+
+TEST_CASE("WanderSystem makes its own random numbers, and an explicit home is kept", "[grid][wander]")
+{
+	engine::ecs::World world;
+	const Entity tileset = world.registry.Create();
+	world.registry.Add<Tileset>(tileset, Tileset{.source = {0, 0, 20, 20}, .tileWidth = 20, .tileHeight = 20, .flags = {0}});
+	const Entity layer = world.registry.Create();
+	world.registry.Add<engine::graphics::Transform>(layer, engine::graphics::Position{0.0f, 0.0f});
+	TileLayer tiles{.tileset = tileset, .tiles = {}};
+	ResizeLayer(tiles, 9, 3);
+	for (int column = 0; column < 9; ++column)
+		for (int row = 0; row < 3; ++row)
+			SetTile(tiles, {column, row}, 1);
+	world.registry.Add<TileLayer>(layer, std::move(tiles));
+
+	const Entity npc = world.registry.Create();
+	world.registry.Add<GridActor>(npc, GridActor{.column = 0, .row = 1, .speed = 8.0f});
+	world.registry.Add<Wander>(npc, Wander{.homeColumn = 0,
+	                                       .homeRow = 1,
+	                                       .homeSet = true,
+	                                       .radius = 1,
+	                                       .minPause = 0.5f,
+	                                       .maxPause = 0.1f}); // min above max: the pause is just minPause
+	engine::ecs::FrameContext context;
+	context.dt = 0.1;
+	for (int i = 0; i < 200; ++i)
+	{
+		WanderSystem(world, context);
+		GridActorSystem(world, context);
+		CHECK(world.registry.GetComponent<GridActor>(npc).column <= 1);
+	}
+	CHECK(world.resources.Has<WanderRandom>());
+	CHECK(world.registry.GetComponent<Wander>(npc).homeColumn == 0);
 }

@@ -56,7 +56,8 @@ namespace engine::grid
 	// (walls, other actors) are the actor's business, not looked at here.
 	[[nodiscard]] bool WanderAllows(ecs::Registry& registry, const Wander& wander, tilemap::Cell cell);
 
-	// A rule of your own: whether the entity may step onto `cell`. Called only for cells the walker could enter.
+	// A rule of your own: whether the entity may step onto `cell`. Called only for cells the walker could enter, while
+	// the registry is being iterated, so it must not create or destroy entities or add or remove components.
 	using WanderRule = std::function<bool(ecs::Entity entity, tilemap::Cell cell)>;
 
 	// Advances every Wander by `seconds`: counts down the pause of each actor that is standing, then asks it for a
