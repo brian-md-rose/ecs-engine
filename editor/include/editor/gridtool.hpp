@@ -112,6 +112,8 @@ namespace engine::editor
 		// When the palette depends on the scene (a tile map's tileset), this returns it for the edit world and wins
 		// over `palette`. Use PaletteOf, which falls back to `palette`.
 		std::function<std::vector<std::string>(ecs::World&)> paletteOf;
+		// How many entries paletteOf returns, without building them (called per painted cell). Optional.
+		std::function<std::size_t(ecs::World&)> paletteSize;
 
 		// Puts kind into the cell (replacing what is there; painting what is already there changes nothing).
 		std::function<void(ecs::World&, std::size_t kind, GridCell cell)> paint;
@@ -143,6 +145,12 @@ namespace engine::editor
 	};
 
 	// The tool's palette for this world: `paletteOf` if the tool has one, else `palette`.
+	[[nodiscard]] inline std::size_t PaletteSize(const GridTool& tool, ecs::World& world)
+	{
+		if (tool.paletteSize) return tool.paletteSize(world);
+		return tool.paletteOf ? tool.paletteOf(world).size() : tool.palette.size();
+	}
+
 	[[nodiscard]] inline std::vector<std::string> PaletteOf(const GridTool& tool, ecs::World& world)
 	{
 		return tool.paletteOf ? tool.paletteOf(world) : tool.palette;

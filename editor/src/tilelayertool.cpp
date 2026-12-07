@@ -101,6 +101,15 @@ namespace engine::editor
 		if (tileCount != 0)
 			tool.palette = labels(tileCount);
 		else
+			tool.paletteSize = [pick, state](ecs::World& world) -> std::size_t
+			{
+				const ecs::Entity entity = LayerOf(world, pick, *state);
+				if (entity.IsNull()) return 0;
+				const Tileset* tileset = world.registry.TryGetComponent<Tileset>(
+				    world.registry.GetComponent<TileLayer>(entity).tileset);
+				return tileset == nullptr ? 0 : static_cast<std::size_t>(std::max(tileset->TileCount(), 0));
+			};
+		if (tileCount == 0)
 			tool.paletteOf = [pick, state, labels](ecs::World& world)
 			{
 				const ecs::Entity entity = LayerOf(world, pick, *state);

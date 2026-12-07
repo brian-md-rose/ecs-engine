@@ -43,6 +43,7 @@ namespace engine::editor
 		GridTool tool = base;
 		tool.palette.emplace_back("Warp");
 		tool.palette.emplace_back("Spawn point");
+		if (base.paletteSize) tool.paletteSize = [base](ecs::World& world) { return base.paletteSize(world) + 2; };
 		if (base.paletteOf)
 			tool.paletteOf = [base](ecs::World& world)
 			{
@@ -54,7 +55,7 @@ namespace engine::editor
 
 		tool.paint = [base](ecs::World& world, std::size_t kind, GridCell cell)
 		{
-			const std::size_t tiles = PaletteOf(base, world).size();
+			const std::size_t tiles = PaletteSize(base, world);
 			if (kind < tiles)
 			{
 				if (base.paint) base.paint(world, kind, cell);
