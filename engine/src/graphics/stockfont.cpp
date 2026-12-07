@@ -141,7 +141,7 @@ namespace engine::graphics
 			const auto& columns = kColumns[static_cast<std::size_t>(character - kFirst)];
 			for (int column = 0; column < kStockGlyphWidth; ++column)
 				for (int row = 0; row < 7; ++row)
-					if (((columns[static_cast<std::size_t>(column)] >> row) & 1U) != 0) image.Set(column, row, white);
+					if (((static_cast<unsigned>(columns[static_cast<std::size_t>(column)]) >> row) & 1U) != 0) image.Set(column, row, white);
 			return image;
 		}
 	} // namespace
