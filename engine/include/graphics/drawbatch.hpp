@@ -95,6 +95,7 @@ namespace engine::graphics
 		std::vector<Entry> entries;
 		std::vector<GlyphQuad> glyphs; // reused by text layout
 		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
+		Text listText;                 // reused for the draw list's text
 		std::vector<Vertex> vertices;
 		std::vector<int> indices; // int because SDL_RenderGeometry takes int indices
 		std::vector<Run> runs;

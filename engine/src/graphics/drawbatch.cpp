@@ -385,7 +385,7 @@ namespace engine::graphics
 				}
 				else
 				{
-					Text text;
+					Text& text = listText; // reused, so its string keeps its capacity from frame to frame
 					text.value = item.text;
 					text.color = item.color;
 					text.layer = item.layer;
