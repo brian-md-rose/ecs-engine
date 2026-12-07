@@ -206,7 +206,7 @@ namespace engine::editor
 		}
 		dataTable = std::clamp(dataTable, 0, static_cast<int>(tables.TableCount()) - 1);
 		const bool editing = dataEdit.has_value();
-		const bool locked = editing && dataEdit->Dirty(); // unsaved edits: stay on this table
+		const bool locked = editing && (dataEdit->Dirty() || dataCellRow >= 0); // unsaved edits: stay on this table
 		if (locked) ImGui::BeginDisabled();
 		ImGui::SetNextItemWidth(180.0F);
 		if (ImGui::BeginCombo("Table", tables.TableAt(static_cast<std::size_t>(dataTable)).Name().c_str()))

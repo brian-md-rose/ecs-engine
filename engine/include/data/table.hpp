@@ -162,6 +162,11 @@ namespace engine::data
 
 	namespace detail
 	{
+		template <typename F> inline constexpr bool kIsIntegerList = false;
+		template <typename I>
+		    requires(std::is_integral_v<I> && !std::is_same_v<I, bool>)
+		inline constexpr bool kIsIntegerList<std::vector<I>> = true;
+
 		template <typename F> constexpr ColumnKind KindOf() noexcept
 		{
 			if constexpr (std::is_same_v<F, bool>) return ColumnKind::Bool;
@@ -169,9 +174,7 @@ namespace engine::data
 			else if constexpr (std::is_floating_point_v<F>) return ColumnKind::Number;
 			else if constexpr (std::is_same_v<F, std::string>) return ColumnKind::Text;
 			else if constexpr (std::is_same_v<F, std::vector<std::string>>) return ColumnKind::TextList;
-			else if constexpr (requires { typename F::value_type; } && std::is_integral_v<typename F::value_type> &&
-			                   !std::is_same_v<typename F::value_type, bool> && std::is_same_v<F, std::vector<typename F::value_type>>)
-				return ColumnKind::IntegerList;
+			else if constexpr (kIsIntegerList<F>) return ColumnKind::IntegerList;
 			else return ColumnKind::Other;
 		}
 	} // namespace detail
