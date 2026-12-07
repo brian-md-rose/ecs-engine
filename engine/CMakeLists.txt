@@ -19,6 +19,7 @@ set(ENGINE_PLATFORM_SOURCE_NAMES
     audio/music.cpp
     audio/soundfile.cpp
     core/paths.cpp
+    content/sheetcheck.cpp
     core/sdllog.cpp
     debug/debugpanel.cpp
     graphics/imagefile.cpp
