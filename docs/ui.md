@@ -135,6 +135,21 @@ line; `align` places each line against the entity's x (left, centre or right). `
 scale)` gives the size the text will take, which is how the demo works out each row's height and so the list's
 `contentHeight`. `WrapText` returns the lines. Characters the font does not have draw as its placeholder, or `?`.
 
+## The stock font
+
+A game with no font of its own yet can use the one the engine carries (`graphics/stockfont.hpp`): the printable ASCII
+characters, capitals and lower case, in a 5 x 7 face with descenders (advance 6, line height 10).
+
+```cpp
+auto stock = graphics::MakeStockFont();
+renderer2d.SetAtlas(std::move(stock.atlas));
+renderer2d.SetFont(stock.font);
+```
+
+A game that also has sprites packs them with the font: `StockFontSheet()` is a `PixelSheet` of one sprite per
+character, named by it, which goes through `PackAtlas` and `GlyphNameCodePoint` like a font sheet (see
+[pixel-sheets.md](pixel-sheets.md)). It has no accents or other scripts; a game that needs them draws its own sheet.
+
 ## Keyboard focus
 
 Give things a `FocusOrder{order}` and Tab moves the `Focused` tag to the next, Shift+Tab to the previous, wrapping at
