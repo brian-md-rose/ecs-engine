@@ -26,6 +26,7 @@ set(ENGINE_PLATFORM_SOURCE_NAMES
     graphics/renderer.cpp
     graphics/renderer2d.cpp
     graphics/sheetmanifest.cpp
+    graphics/spritelibraryfile.cpp
     graphics/window.cpp)
 
 # Every source, picked up automatically (CONFIGURE_DEPENDS re-globs on each build, so new files appear

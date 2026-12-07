@@ -104,3 +104,27 @@ Walls are not drawn one by one. `sprites.txt` has a wall core and an edge for ea
 game builds the sixteen wall tiles from them at start-up (`walltiles.hpp`): each wall shows an
 edge only on the sides that don't face another wall, so the maze's walls join up into outlined
 blocks.
+
+## Sprites by name, from several sheets
+
+`graphics::SpriteLibrary` (`graphics/spritelibrary.hpp`) holds the sprites of as many sheets as a game likes and finds
+them by name. Add sheets in order: a sprite whose name is already there is **replaced** (it keeps its place in the
+order), so a game restyles one picture by drawing a sprite of that name in a later sheet instead of copying a whole
+sheet. The library packs everything into one atlas for you.
+
+```cpp
+graphics::SpriteLibrary sprites;
+sprites.Add(graphics::StockFontSheet(), "stock font");                    // from the engine
+const auto problems = graphics::LoadSpriteFiles(sprites, files);          // a .sheet manifest or text sheet each;
+                                                                           // later files override earlier ones
+renderer2d.SetAtlas(sprites.GetAtlas());
+registry.Add<graphics::Sprite>(npc, *sprites.SpriteOf("villager"));
+registry.Add<graphics::Animation>(npc, {.clip = *sprites.ClipOf("villager_walk", 0.15f)});
+```
+
+`Region(name)` is the first frame's place in the atlas, `ClipOf` the sprite's frames as an animation clip and
+`SpriteOf` a `Sprite` component, each empty for a name the library lacks. `Source(name)` says which file last set a
+sprite, so a mod's overrides can be listed. Sprites made in code go in with `Add(name, image, frames)`. Adding after
+the atlas was used packs it again on the next request, so ask again for regions after any change.
+`LoadSpriteFiles` (`graphics/spritelibraryfile.hpp`) reports files that are missing or do not load as
+`path:line: message` and carries on with the rest.
