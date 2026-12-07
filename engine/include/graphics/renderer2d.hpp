@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "graphics/atlas.hpp"
+#include "graphics/drawlist.hpp"
 #include "graphics/camera.hpp"
 #include "graphics/color.hpp"
 #include "graphics/drawbatch.hpp"
@@ -33,6 +34,7 @@ namespace engine::graphics
 		DrawBatch batch;
 		std::vector<SDL_Vertex> sdlVertices; // reused each frame
 		Atlas atlas;
+		DrawList screen;
 		BitmapFont font;
 		bool hasFont = false;
 		TextureId texture = kNoTexture;
@@ -73,6 +75,10 @@ namespace engine::graphics
 			untintedFromLayer = untintedFrom;
 		}
 		[[nodiscard]] Color Tint() const noexcept { return tint; }
+
+		// The boxes, pictures and text for the screen that the next Draw draws with the entities and then forgets: add to
+		// it each frame before Draw (graphics/drawlist.hpp).
+		[[nodiscard]] DrawList& Screen() noexcept { return screen; }
 
 		// Only reads the registry; see DrawBatch::Build. alpha is the Render phase's
 		// FrameContext::alpha, for entities with an Interpolation (see BatchSettings::alpha).

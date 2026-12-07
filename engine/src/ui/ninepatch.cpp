@@ -63,4 +63,16 @@ namespace engine::ui
 			}
 		}
 	}
+
+	void AddPanel(graphics::DrawList& list, const NinePatch& patch, graphics::Position at)
+	{
+		std::array<NinePatchPiece, 9> pieces;
+		NinePatchLayout(patch, pieces);
+		for (const NinePatchPiece& piece : pieces)
+		{
+			if (!piece.Visible()) continue;
+			list.AddSprite(piece.source, {at.x + piece.offset.x, at.y + piece.offset.y}, patch.tint, patch.layer, piece.width,
+			               piece.height);
+		}
+	}
 } // namespace engine::ui

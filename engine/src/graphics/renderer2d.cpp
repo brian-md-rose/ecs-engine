@@ -39,6 +39,7 @@ namespace engine::graphics
 	{
 		const auto start = std::chrono::steady_clock::now();
 		Submit(renderer, registry, alpha);
+		screen.Clear();
 		lastDrawTime = std::chrono::steady_clock::now() - start;
 	}
 
@@ -53,7 +54,7 @@ namespace engine::graphics
 		SDL_Texture* handle = renderer.GetTextureHandle(texture);
 
 		// Without a texture, sprites and text can't be drawn: build the batch with no atlas.
-		BatchSettings settings{.camera = camera, .tint = tint, .untintedFromLayer = untintedFromLayer, .alpha = alpha};
+		BatchSettings settings{.camera = camera, .tint = tint, .untintedFromLayer = untintedFromLayer, .alpha = alpha, .screen = &screen};
 		if (handle != nullptr)
 		{
 			settings.atlasWidth = atlas.image.Width();

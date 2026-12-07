@@ -5,6 +5,7 @@
 
 #include "ecs/entity.hpp"
 #include "graphics/color.hpp"
+#include "graphics/drawlist.hpp"
 #include "graphics/image.hpp"
 #include "graphics/transform.hpp"
 
@@ -65,4 +66,8 @@ namespace engine::ui
 	// Fills pieces rather than returning them: MSVC /Wall warns (C4686) about returning a std::array of
 	// these by value.
 	void NinePatchLayout(const NinePatch& patch, std::array<NinePatchPiece, 9>& pieces);
+
+	// Draws patch as nine pieces in a draw list, its top-left at `at` (patch.width x patch.height, tinted and layered as
+	// the patch says), without an entity: for a panel in a screen that is redrawn every frame.
+	void AddPanel(graphics::DrawList& list, const NinePatch& patch, graphics::Position at);
 } // namespace engine::ui

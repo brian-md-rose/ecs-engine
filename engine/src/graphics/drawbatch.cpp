@@ -175,6 +175,49 @@ namespace engine::graphics
 			       (!placement.clipped || OverlapsRect(topLeft, width, height, placement.clip));
 		};
 
+		// Puts text's glyphs, laid out from placement, into the entries. Nothing without an atlas and a font.
+		const auto emitText = [this, &settings, hasAtlas, &visible](const Placement& placement, const Text& text)
+		{
+			if (!hasAtlas || settings.font == nullptr) return;
+			const BitmapFont& font = *settings.font;
+			// Zoom magnifies the text as a whole: its glyphs, spacing and wrap width.
+			const int scale = std::max(text.scale, 1) * placement.zoom;
+			glyphs.clear();
+			coloredGlyphs.clear();
+			if (text.markup)
+			{
+				const MarkupText markup = ParseMarkup(text.value);
+				const std::size_t visibleBytes =
+				    text.visibleBytes < 0 ? std::numeric_limits<std::size_t>::max()
+				                          : static_cast<std::size_t>(text.visibleBytes);
+				LayoutMarkupText(font, markup, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
+				                 text.align, text.color, visibleBytes, coloredGlyphs);
+				for (const ColoredGlyphQuad& colored : coloredGlyphs)
+					glyphs.push_back(colored.quad);
+			}
+			else
+			{
+				LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
+				           text.align, glyphs);
+			}
+			for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+			{
+				const GlyphQuad& glyph = glyphs[glyphIndex];
+				const Color glyphColor = text.markup ? coloredGlyphs[glyphIndex].color : text.color;
+				const auto width = static_cast<float>(glyph.source.width * scale);
+				const auto height = static_cast<float>(glyph.source.height * scale);
+				if (!visible(placement, glyph.screen, width, height)) continue;
+				entries.push_back({.screen = glyph.screen,
+				                   .layer = text.layer,
+				                   .color = glyphColor,
+				                   .clipped = placement.clipped,
+				                   .clip = placement.clip,
+				                   .textured = true,
+				                   .source = glyph.source,
+				                   .size = {width, height}});
+			}
+		};
+
 		const auto collectShape =
 		    [this, &place, &visible](ecs::Entity entity, const Transform& transform, const Shape& shape)
 		{
@@ -291,51 +334,69 @@ namespace engine::graphics
 			registry.Each<Transform, tilemap::TileLayer>(collectTiles);
 		}
 
-		if (hasAtlas && settings.font != nullptr)
+		const auto collectText = [&place, &emitText](ecs::Entity entity, const Transform& transform, const Text& text)
+		{ emitText(place(entity, transform), text); };
+		registry.Each<Transform, Text>(collectText);
+
+		// The game's screen draw list comes last, so within a layer it is above whatever the entities draw, in the
+		// order it was added.
+		if (settings.screen != nullptr)
 		{
-			const BitmapFont& font = *settings.font;
-			const auto collectText =
-			    [this, &font, &place, &visible](ecs::Entity entity, const Transform& transform, const Text& text)
+			for (const DrawList::Item& item : settings.screen->Items())
 			{
-				const Placement placement = place(entity, transform);
-				// Zoom magnifies the text as a whole: its glyphs, spacing and wrap width.
-				const int scale = std::max(text.scale, 1) * placement.zoom;
-				glyphs.clear();
-				coloredGlyphs.clear();
-				if (text.markup)
+				// Where the item shows: inside the view and inside its clip.
+				const auto shows = [&](Position topLeft, float width, float height)
 				{
-					const MarkupText markup = ParseMarkup(text.value);
-					const std::size_t visibleBytes =
-					    text.visibleBytes < 0 ? std::numeric_limits<std::size_t>::max()
-					                          : static_cast<std::size_t>(text.visibleBytes);
-					LayoutMarkupText(font, markup, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
-					                 text.align, text.color, visibleBytes, coloredGlyphs);
-					for (const ColoredGlyphQuad& colored : coloredGlyphs)
-						glyphs.push_back(colored.quad);
+					return Overlaps(topLeft, width, height, camera) &&
+					       (!item.clipped || OverlapsRect(topLeft, width, height, item.clip));
+				};
+				if (item.kind == DrawList::Kind::Rect)
+				{
+					const auto width = static_cast<float>(item.width);
+					const auto height = static_cast<float>(item.height);
+					if (width <= 0.0f || height <= 0.0f || !shows(item.at, width, height)) continue;
+					entries.push_back({.screen = item.at,
+					                   .layer = item.layer,
+					                   .color = item.color,
+					                   .clipped = item.clipped,
+					                   .clip = item.clip,
+					                   .shape = {.kind = ShapeKind::Rectangle,
+					                             .width = width,
+					                             .height = height,
+					                             .color = item.color,
+					                             .layer = item.layer}});
+				}
+				else if (item.kind == DrawList::Kind::Sprite)
+				{
+					if (!hasAtlas) continue;
+					const Position screen = Snap(item.at);
+					const auto width = static_cast<float>(item.width > 0 ? item.width : item.source.width);
+					const auto height = static_cast<float>(item.height > 0 ? item.height : item.source.height);
+					if (width <= 0.0f || height <= 0.0f || !shows(screen, width, height)) continue;
+					entries.push_back({.screen = screen,
+					                   .layer = item.layer,
+					                   .color = item.color,
+					                   .clipped = item.clipped,
+					                   .clip = item.clip,
+					                   .textured = true,
+					                   .source = item.source,
+					                   .size = {width, height},
+					                   .flipX = item.flipX});
 				}
 				else
 				{
-					LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
-					           text.align, glyphs);
+					Text text;
+					text.value = item.text;
+					text.color = item.color;
+					text.layer = item.layer;
+					text.scale = item.scale;
+					text.wrapWidth = item.wrapWidth;
+					text.align = item.align;
+					text.markup = item.markup;
+					text.visibleBytes = item.visibleBytes;
+					emitText(Placement{.screen = item.at, .zoom = 1, .clipped = item.clipped, .clip = item.clip}, text);
 				}
-				for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
-				{
-					const GlyphQuad& glyph = glyphs[glyphIndex];
-					const Color glyphColor = text.markup ? coloredGlyphs[glyphIndex].color : text.color;
-					const auto width = static_cast<float>(glyph.source.width * scale);
-					const auto height = static_cast<float>(glyph.source.height * scale);
-					if (!visible(placement, glyph.screen, width, height)) continue;
-					entries.push_back({.screen = glyph.screen,
-					                   .layer = text.layer,
-					                   .color = glyphColor,
-					                   .clipped = placement.clipped,
-					                   .clip = placement.clip,
-					                   .textured = true,
-					                   .source = glyph.source,
-					                   .size = {width, height}});
-				}
-			};
-			registry.Each<Transform, Text>(collectText);
+			}
 		}
 
 		const auto byLayer = [](const Entry& a, const Entry& b)
