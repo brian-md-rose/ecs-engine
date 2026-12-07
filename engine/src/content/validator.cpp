@@ -198,10 +198,12 @@ namespace engine::content
 			});
 			if (options.font != nullptr)
 			{
+				std::size_t textIndex = 0;
 				registry.Each<graphics::Text>([&](ecs::Entity entity, graphics::Text& text)
 				{
-					CheckText(*options.font, path + "." + EntityLabel(registry, entity, "text"), text.value,
-					          text.markup, issues);
+					CheckText(*options.font,
+					          path + "." + EntityLabel(registry, entity, "texts[" + std::to_string(textIndex++) + "]"),
+					          text.value, text.markup, issues);
 				});
 			}
 			return info;
@@ -317,9 +319,9 @@ namespace engine::content
 					       map.spawns[i].label + " is a second spawn point with that name");
 			}
 
-			if (!map.hasGrid) continue;
 			const auto checkCell = [&](const Spot& spot)
 			{
+				if (!map.hasGrid) return; // reported once, above
 				if (!map.In(spot.cell))
 					Report(issues, true, spot.path, spot.label + " is at " + Describe(spot.cell) + ", outside the map");
 				else if ((map.Flags(spot.cell) & spot.blockedBy) != 0)

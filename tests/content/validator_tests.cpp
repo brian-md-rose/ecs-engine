@@ -294,7 +294,7 @@ TEST_CASE("Map text is checked against the font", "[content]")
 	ecs::Issues issues;
 	content::CheckMaps(options, issues);
 	REQUIRE(issues.errors.size() == 1);
-	CHECK(issues.errors[0].path.rfind("maps.town.text", 0) == 0);
+	CHECK(issues.errors[0].path == "maps.town.texts[0]");
 }
 
 namespace
@@ -360,4 +360,16 @@ TEST_CASE("A warp back from the far side makes it reachable", "[content]")
 	content::CheckMaps(options, issues);
 	// The cave's warp lands at the town's door, on the far side, so that side is a place the player can arrive.
 	CHECK(issues.warnings.empty());
+}
+
+TEST_CASE("Warps are still checked in a map that has no tile layer", "[content]")
+{
+	Game game = TwoRooms();
+	game.maps["bare"] = {
+	    .rows = {"."}, .warps = {{.column = 0, .row = 0, .toMap = "castle", .toSpawn = ""}}, .noLayer = true};
+	ecs::Issues issues;
+	content::CheckMaps(game.Options(), issues);
+	CHECK(Has(issues.errors, "maps.bare", "no tile layer"));
+	CHECK(Has(issues.errors, "maps.bare.warps[0]", "'castle'"));
+	CHECK_FALSE(Has(issues.errors, "maps.bare.warps[0]", "outside the map"));
 }
