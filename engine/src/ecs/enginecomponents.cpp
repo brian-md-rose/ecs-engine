@@ -13,6 +13,7 @@
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
 #include "grid/gridactor.hpp"
+#include "grid/wander.hpp"
 #include "maps/maps.hpp"
 #include "tilemap/tilemap.hpp"
 #include "ui/ninepatch.hpp"
@@ -230,6 +231,15 @@ namespace engine::ecs
 		    .Field("solid", &grid::GridActor::solid, {.tooltip = "other actors cannot step onto its cell"})
 		    .Field("blockedBy", &grid::GridActor::blockedBy,
 		           {.tooltip = "tile flags that stop it: bit 0 solid, 1 water, 2-5 one-way; 8 and up are the game's own"});
+		types.Register<grid::Wander>("Wander")
+		    .Field("homeColumn", &grid::Wander::homeColumn, {.tooltip = "the middle of its area (used once homeSet is on)"})
+		    .Field("homeRow", &grid::Wander::homeRow)
+		    .Field("homeSet", &grid::Wander::homeSet, {.tooltip = "off: its own cell on the first update is the home"})
+		    .Field("radius", &grid::Wander::radius, {.tooltip = "cells it may stray from home; negative for no limit"})
+		    .Field("minPause", &grid::Wander::minPause, {.tooltip = "seconds it stands between steps, at least"})
+		    .Field("maxPause", &grid::Wander::maxPause)
+		    .Field("onlyOn", &grid::Wander::onlyOn, {.tooltip = "if not 0, it steps only onto cells with one of these tile flags"})
+		    .Field("avoid", &grid::Wander::avoid, {.tooltip = "tile flags it never steps onto"});
 		const auto facingNames = std::initializer_list<std::pair<std::string_view, grid::Direction>>{
 		    {"Up", grid::Direction::Up},
 		    {"Down", grid::Direction::Down},

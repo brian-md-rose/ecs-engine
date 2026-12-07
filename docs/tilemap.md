@@ -175,3 +175,24 @@ sign whose cell cannot be entered). Call it when the goal changes, not every upd
 the first cell with a flag in `opaque` (`kSolid` by default); `SeesInFacing` asks whether a target is among them.
 `HasLineOfSight(a, b)` checks the straight line between any two cells (`LineCells`, Bresenham). The two ends are not
 looked at, so a wall can be seen.
+
+## Wandering characters
+
+Add a `grid::Wander` (`grid/wander.hpp`) to a `GridActor` and it ambles about: it stands for a random pause, takes one
+step in a random direction, and repeats, without leaving its area. It only asks the actor for steps, so walls, water,
+ledges and other actors stop it as they stop anything else.
+
+```cpp
+registry.Add<grid::GridActor>(npc, grid::GridActor{.column = 5, .row = 8});
+registry.Add<grid::Wander>(npc, grid::Wander{.radius = 2});          // home is the cell it starts on
+scheduler.Add(ecs::Phase::Update, grid::WanderSystem);                // before GridActorSystem
+```
+
+`radius` is how far it may stray from home (a square, in cells; negative for no limit; `homeColumn`/`homeRow` with
+`homeSet` set a home other than the start). `minPause` and `maxPause` are the seconds it stands between steps.
+`onlyOn` keeps it on cells with one of the given tile flags (a wild creature in the tall grass) and `avoid` keeps it
+off cells with any of them (a villager off the flowerbeds). For any other rule call
+`UpdateWanderers(registry, seconds, random, rule)` yourself, where `rule(entity, cell)` returns false for a cell it
+may not step onto. Set `Wander::paused` to hold one still during a conversation. `WanderSystem` draws from a
+`grid::WanderRandom` resource (seed 1 if you add none), so a seed gives the same walks. A character that has nowhere
+allowed to go simply stays and tries again after the next pause.
