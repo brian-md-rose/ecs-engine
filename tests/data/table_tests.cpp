@@ -406,3 +406,102 @@ TEST_CASE("A list of strings must hold only strings", "[data]")
 	CHECK_FALSE(table.Load(Parse(R"({ "rows": { "b": { "name": "B", "hp": 5, "moves": "ember" } } })"), issues));
 	CHECK(HasError(issues, "monsters.b.moves"));
 }
+
+namespace
+{
+	enum class Element : int
+	{
+		Fire,
+		Water
+	};
+} // namespace
+
+namespace engine::ecs
+{
+	template <> struct FieldCodec<Element>
+	{
+		static constexpr FieldKind kind = FieldKind::Int;
+		static bool Load(Element& out, const core::JsonValue& in, const IEntityIds&, std::string& error)
+		{
+			const auto value = in.AsInt();
+			if (!value)
+			{
+				error = "expected a number";
+				return false;
+			}
+			out = static_cast<Element>(*value);
+			return true;
+		}
+		static bool Save(const Element& in, const IEntityIds&, core::JsonValue& out, std::string&)
+		{
+			out = static_cast<int>(in);
+			return true;
+		}
+	};
+} // namespace engine::ecs
+
+namespace
+{
+	struct Kinds
+	{
+		bool flag = false;
+		int whole = 0;
+		unsigned count = 0;
+		float ratio = 0;
+		std::string text;
+		std::vector<std::string> names;
+		std::vector<int> levels;
+		Element element = Element::Fire;
+	};
+} // namespace
+
+TEST_CASE("Columns know their kind, and a schema is exported as JSON", "[data]")
+{
+	data::Schema<Kinds> schema;
+	schema.Field("flag", &Kinds::flag)
+	    .Field("whole", &Kinds::whole, {.required = true, .min = 0, .max = 9})
+	    .Field("count", &Kinds::count)
+	    .Field("ratio", &Kinds::ratio)
+	    .Field("text", &Kinds::text)
+	    .Field("names", &Kinds::names, {.refTable = "names"})
+	    .Field("levels", &Kinds::levels)
+	    .Field("element", &Kinds::element);
+	const data::Table<Kinds> table("kinds", schema);
+
+	const auto& columns = table.Columns();
+	REQUIRE(columns.size() == 8);
+	CHECK(columns[0].kind == data::ColumnKind::Bool);
+	CHECK(columns[1].kind == data::ColumnKind::Integer);
+	CHECK(columns[2].kind == data::ColumnKind::Integer); // unsigned
+	CHECK(columns[3].kind == data::ColumnKind::Number);
+	CHECK(columns[4].kind == data::ColumnKind::Text);
+	CHECK(columns[5].kind == data::ColumnKind::TextList);
+	CHECK(columns[6].kind == data::ColumnKind::IntegerList);
+	CHECK(columns[7].kind == data::ColumnKind::Other); // an enum with a codec of its own
+
+	const core::JsonValue json = data::SchemaToJson(table);
+	CHECK(json.Find("table")->AsString() == "kinds");
+	const core::JsonValue* list = json.Find("columns");
+	REQUIRE(list->Size() == 8);
+	CHECK((*list)[1].Find("required")->AsBool() == true);
+	CHECK((*list)[1].Find("min")->AsDouble() == 0.0);
+	CHECK((*list)[1].Find("max")->AsDouble() == 9.0);
+	CHECK((*list)[0].Find("min") == nullptr);
+	CHECK((*list)[5].Find("refTable")->AsString() == "names");
+	CHECK((*list)[7].Find("type")->AsString() == "other");
+}
+
+TEST_CASE("A table file is written one row to a line and reads back the same", "[data]")
+{
+	const core::JsonResult parsed = core::ParseJson(R"({"rows":{"a":{"x":1,"y":[1,2]},"b":{"x":2}},"extra":true})");
+	REQUIRE(parsed.value.has_value());
+	const std::string text = data::FormatTableFile(*parsed.value);
+	CHECK(text ==
+	      "{\n  \"rows\": {\n    \"a\": {\"x\":1,\"y\":[1,2]},\n    \"b\": {\"x\":2}\n  },\n  \"extra\": true\n}");
+	const core::JsonResult again = core::ParseJson(text);
+	REQUIRE(again.value.has_value());
+	CHECK(*again.value == *parsed.value);
+
+	const core::JsonResult empty = core::ParseJson(R"({"rows":{}})");
+	CHECK(data::FormatTableFile(*empty.value) == "{\n  \"rows\": {}\n}");
+}
