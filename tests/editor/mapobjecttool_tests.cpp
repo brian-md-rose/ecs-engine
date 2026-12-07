@@ -2,10 +2,10 @@
 
 #include "ecs/name.hpp"
 #include "ecs/world.hpp"
+#include "grid/gridactor.hpp"
 #include "editor/mapobjecttool.hpp"
 #include "editor/tilelayertool.hpp"
 #include "graphics/transform.hpp"
-#include "grid/gridactor.hpp"
 #include "maps/maps.hpp"
 #include "tilemap/tilemap.hpp"
 
@@ -30,10 +30,7 @@ namespace
 	std::size_t Count(World& world)
 	{
 		std::size_t count = 0;
-		world.registry.Each<maps::Warp>([&](Entity, const maps::Warp&)
-		{
-			++count;
-		});
+		world.registry.Each<maps::Warp>([&](Entity, const maps::Warp&) { ++count; });
 		return count;
 	}
 } // namespace
@@ -144,4 +141,25 @@ TEST_CASE("Map objects follow a palette that depends on the tileset", "[editor][
 	const auto tool = engine::editor::WithMapObjects(engine::editor::TileLayerTool());
 	CHECK(engine::editor::PaletteOf(tool, world).size() == 2); // no layer yet: just Warp and Spawn point
 	CHECK(engine::editor::PaletteOf(tool, world).front() == "Warp");
+}
+
+TEST_CASE("Map objects sit after the tileset's tiles, wherever the sheet ends", "[editor][maps]")
+{
+	World world;
+	AddLayer(world); // 32x32 sheet of 16x16 tiles: 4 tiles
+	const auto tool = editor::WithMapObjects(editor::TileLayerTool());
+	REQUIRE(editor::PaletteOf(tool, world).size() == 6);
+
+	tool.paint(world, 3, {1, 1}); // the last tile
+	CHECK(Count(world) == 0);
+	tool.paint(world, 4, {2, 2}); // Warp
+	CHECK(Count(world) == 1);
+
+	// A bigger sheet moves the Warp entry with it.
+	world.registry.Each<tilemap::Tileset>([](Entity, tilemap::Tileset& tileset) { tileset.source = {0, 0, 48, 32}; });
+	REQUIRE(editor::PaletteOf(tool, world).size() == 8); // 6 tiles
+	tool.paint(world, 4, {0, 0});                        // now a tile
+	CHECK(Count(world) == 1);
+	tool.paint(world, 6, {3, 3}); // Warp
+	CHECK(Count(world) == 2);
 }

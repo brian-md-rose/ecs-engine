@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "ecs/world.hpp"
-#include "graphics/transform.hpp"
 #include "grid/direction.hpp"
+#include "graphics/transform.hpp"
 
 namespace engine::editor
 {
@@ -144,13 +144,14 @@ namespace engine::editor
 		std::function<void(ecs::World&, std::size_t)> selectLayer;
 	};
 
-	// The tool's palette for this world: `paletteOf` if the tool has one, else `palette`.
+	// The number of palette entries for this world, without building them.
 	[[nodiscard]] inline std::size_t PaletteSize(const GridTool& tool, ecs::World& world)
 	{
 		if (tool.paletteSize) return tool.paletteSize(world);
 		return tool.paletteOf ? tool.paletteOf(world).size() : tool.palette.size();
 	}
 
+	// The tool's palette for this world: `paletteOf` if the tool has one, else `palette`.
 	[[nodiscard]] inline std::vector<std::string> PaletteOf(const GridTool& tool, ecs::World& world)
 	{
 		return tool.paletteOf ? tool.paletteOf(world) : tool.palette;
