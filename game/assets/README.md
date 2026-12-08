@@ -24,3 +24,9 @@ and [docs/scenes.md](../../docs/scenes.md).
 
 `levels.txt` is the difficulty table ([difficulty.md](../../docs/difficulty.md)), `scenes/` holds the screens and the maze (`level1.json`)
 ([maze-format.md](../../docs/maze-format.md)) and `sprites/` the sprite and font sheets ([pixel-sheets.md](../../docs/pixel-sheets.md)).
+
+## data/
+
+`effects.json` and `pickups.json` are a small sample of the engine's data tables ([docs/data-tables.md](../../docs/data-tables.md)) for
+trying the editor's **Data tables** panel in `tangle_run_editor` (Panels menu). Nothing in the game reads them, so
+editing them changes no gameplay. The schemas are in `game/editor/main.cpp`.
