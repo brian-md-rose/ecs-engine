@@ -2093,6 +2093,7 @@ namespace engine::editor
 
 	void EditorGame::Note(const std::string& text)
 	{
+		message.clear();
 		core::LogInfo(text);
 	}
 

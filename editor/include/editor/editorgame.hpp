@@ -146,8 +146,9 @@ namespace engine::editor
 		std::string message; // the last problem, shown in the menu bar
 		std::string loggedMessage; // the problem last written to the Console, so each is logged once
 
-		// Something that went well (saved, reloaded): written to the Console, not kept in the menu bar.
-		static void Note(const std::string& text);
+		// Something that went well (saved, reloaded): written to the Console, not kept in the menu bar. Like the message it
+		// replaces, it clears an earlier problem from the menu bar.
+		void Note(const std::string& text);
 
 		// Everything the last load, save or Play start reported, for the Issues panel (the menu bar only has room for
 		// the first). Errors first, then warnings.
