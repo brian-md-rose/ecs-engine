@@ -16,4 +16,4 @@ A learning-focused 2D game engine in C++20 built on a hand-written Entity Compon
 
 The repo's `docs/` folder is the detailed reference; these pages are the map. Each page links to the matching doc.
 
-Latest tag: **v0.14.0**. Source: <https://github.com/brian-md-rose/ecs-engine>
+Latest tag: **v0.15.0**. Source: <https://github.com/brian-md-rose/ecs-engine>
