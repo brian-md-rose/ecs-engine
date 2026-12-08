@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-08
+
 ### Added
 - **Tangle Run's editor has a sample data table**: `tangle_run_editor` loads `game/assets/data/effects.json` and `pickups.json` (two tiny tables, one referring to the other) so the **Data tables** panel, with its Edit mode, can be tried without a game of your own. The game itself does not read them.
 - **A draw list for screens** (`graphics::DrawList`, `Renderer2D::Screen()`, `ui::AddPanel`, [docs/ui.md](docs/ui.md)): boxes, nine-patch panels, sprites and text for the screen that last one frame, drawn in logical screen pixels with the entities by layer, with clips. A menu, HUD or battle screen no longer needs an entity per box. `BatchSettings::screen` carries it to `DrawBatch`.
@@ -29,6 +31,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **The editor sample in [docs/new-game.md](docs/new-game.md)** declares `int main(int, char**)`, as SDL's `main` handling needs, so it links.
 - **`ENGINE_SCREENSHOT_DIR` defaults to empty when the engine is fetched by another project**, so F9 no longer writes into the engine's source in the game's build tree. The engine as the top-level project is unchanged.
 - **Visual Studio solution folders** (`Engine`, `ThirdParty/...`) are set when the engine is fetched by a game too, not only when it is the top-level project.
+- **Editor: Console panel no longer trips an ImGui cursor-boundary error** (#190).
 
 ## [0.14.0] - 2026-12-04
 
@@ -305,7 +308,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.9.0...v0.14.0
 [0.9.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.7.0...v0.8.0
