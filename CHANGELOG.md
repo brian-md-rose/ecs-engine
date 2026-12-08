@@ -21,6 +21,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Editor: edit data tables.** The Data tables panel's **Edit** button makes the cells text boxes, with Add row, Duplicate, Delete, move up and down, Save and Revert. Save checks the table with its schema, writes the file one row to a line (fields the schema doesn't know are kept, and a file saved without changes is unchanged), and loads the tables so references between tables are checked. A row that another table refers to can't be deleted or renamed. `TableEdit` (`editor/tableedit.hpp`) does the work without a window.
 - **`data::SchemaToJson` / `SchemasToJson`** export a table's fields, types, limits and references as JSON for outside tools, and `data::FormatTableFile` / `WriteTableFile` write a table file one row to a line. `Column` gains `kind` (`ColumnKind`) and `TableBase::Columns()`.
 
+### Changed
+- **Editor: what went well goes to the Console, not the menu bar.** "reloaded the data tables", "saved <table>", "saved prefab", "applied to prefab" and "the content check found no problems" are now Info lines in the Console instead of red text that stayed in the menu bar. A problem still shows in the menu bar until the next action, and is also written to the Console once as a warning.
+
 ### Fixed
 - **Builds with MSVC 14.51**: braces added to the `std::array` initialisers that C5246 turned into errors under `/Wall /WX` (`grid/pathfinding.cpp`, `input/names.cpp`).
 - **The editor sample in [docs/new-game.md](docs/new-game.md)** declares `int main(int, char**)`, as SDL's `main` handling needs, so it links.

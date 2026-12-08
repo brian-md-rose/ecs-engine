@@ -17,6 +17,7 @@
 
 #include "core/files.hpp"
 #include "core/json.hpp"
+#include "core/log.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/scene.hpp"
 #include "ecs/typeregistry.hpp"
@@ -224,7 +225,7 @@ namespace engine::editor
 		{
 			ecs::Issues issues;
 			if (tables.Load(config.dataFolder, issues))
-				message = "reloaded the data tables";
+				Note("reloaded the data tables");
 			ShowIssues("reloading the data tables", issues);
 		}
 		if (ImGui::IsItemHovered())
@@ -399,7 +400,7 @@ namespace engine::editor
 			else if (rows.Save(table, config.dataFolder, issues))
 			{
 				ecs::Issues loadIssues;
-				if (tables.Load(config.dataFolder, loadIssues)) message = "saved " + table.Name();
+				if (tables.Load(config.dataFolder, loadIssues)) Note("saved " + table.Name());
 				dataEditGeneration = tables.Generation();
 				ShowIssues("loading the data tables after saving " + table.Name(), loadIssues);
 				dataEditError.clear();
@@ -532,7 +533,7 @@ namespace engine::editor
 			{
 				const ecs::Issues found = config.contentCheck();
 				ShowIssues("content check", found);
-				if (found.errors.empty() && found.warnings.empty()) message = "the content check found no problems";
+				if (found.errors.empty() && found.warnings.empty()) Note("the content check found no problems");
 			}
 			if (ImGui::IsItemHovered())
 				ImGui::SetTooltip("Check the maps, tables and text of the game and list what is wrong here.");
@@ -948,7 +949,7 @@ namespace engine::editor
 				dataLookTimer = 0.0;
 				ecs::Issues issues;
 				const auto result = config.dataTables->ReloadIfChanged(config.dataFolder, issues);
-				if (result == data::DataTables::Reload::Reloaded) message = "reloaded the data tables";
+				if (result == data::DataTables::Reload::Reloaded) Note("reloaded the data tables");
 				if (result == data::DataTables::Reload::Failed) ShowIssues("reloading the data tables", issues);
 			}
 		}
@@ -2086,15 +2087,20 @@ namespace engine::editor
 			message = "can't save prefab: " + (error.empty() ? std::string("nothing is selected") : error);
 			return false;
 		}
-		message = "saved prefab " + name;
+		Note("saved prefab " + name);
 		return true;
+	}
+
+	void EditorGame::Note(const std::string& text)
+	{
+		core::LogInfo(text);
 	}
 
 	void EditorGame::ApplySelectedPrefab()
 	{
 		std::string error;
 		if (ApplyToPrefab(edit->world.registry, EnsureTypes(edit->world), panels->selected, PrefabsFolder(), error))
-			message = "applied to prefab " + PrefabNameOf(edit->world.registry, panels->selected);
+			Note("applied to prefab " + PrefabNameOf(edit->world.registry, panels->selected));
 		else
 			message = "can't apply: " + error;
 	}
@@ -2229,6 +2235,14 @@ namespace engine::editor
 		else
 		{
 			ImGui::TextDisabled("%s%s", sceneName.empty() ? "(new scene)" : sceneName.c_str(), dirty ? " *" : "");
+		}
+		// A problem stays in the menu bar until the next action clears it, and is written to the Console once.
+		if (message.empty())
+			loggedMessage.clear();
+		else if (message != loggedMessage)
+		{
+			core::LogWarning(message);
+			loggedMessage = message;
 		}
 		if (!message.empty()) ImGui::TextColored(ImVec4(1.0F, 0.4F, 0.4F, 1.0F), "%s", message.c_str());
 	}
