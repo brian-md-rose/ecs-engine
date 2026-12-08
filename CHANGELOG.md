@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Tangle Run's editor has a sample data table**: `tangle_run_editor` loads `game/assets/data/effects.json` and `pickups.json` (two tiny tables, one referring to the other) so the **Data tables** panel, with its Edit mode, can be tried without a game of your own. The game itself does not read them.
 - **A draw list for screens** (`graphics::DrawList`, `Renderer2D::Screen()`, `ui::AddPanel`, [docs/ui.md](docs/ui.md)): boxes, nine-patch panels, sprites and text for the screen that last one frame, drawn in logical screen pixels with the entities by layer, with clips. A menu, HUD or battle screen no longer needs an entity per box. `BatchSettings::screen` carries it to `DrawBatch`.
 - **Sprites by name from several sheets** (`graphics::SpriteLibrary`, `LoadSpriteFiles`, [docs/pixel-sheets.md](docs/pixel-sheets.md)): add sheets in order, a later sheet's sprite replaces an earlier one of the same name, and the library packs one atlas and gives each sprite's region, animation `Clip` or `Sprite` by name. `Source(name)` says which file set it. `Add(name, image, frames)` takes sprites made in code.
 - **A stock font with lower-case letters** (`graphics/stockfont.hpp`, [docs/ui.md](docs/ui.md)): `MakeStockFont()` gives an atlas and `BitmapFont` for the 94 printable ASCII characters in a 5 x 7 face with descenders, and `StockFontSheet()` the same as a `PixelSheet` to pack with a game's own sprites, so a new game shows text before it draws a font.

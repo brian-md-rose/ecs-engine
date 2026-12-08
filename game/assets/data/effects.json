@@ -1,0 +1,6 @@
+{
+  "rows": {
+    "none": { "description": "Nothing happens." },
+    "frighten": { "description": "Enemies turn blue and can be eaten.", "seconds": 6 }
+  }
+}
