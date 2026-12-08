@@ -198,14 +198,19 @@ namespace engine::editor
 					const std::string line = ConsoleLine(record);
 					// A row you can click: it selects the message, and the strip below shows where it was logged. The
 					// text is drawn over an empty Selectable, so a "##" in a message shows as it is.
-					const ImVec2 rowStart = ImGui::GetCursorPos();
+					// Drawn through the draw list, so the cursor never moves back: ImGui reports an error when a cursor move
+					// extends the window and no item follows it.
 					ImGui::PushID(static_cast<int>(record.id));
-					if (ImGui::Selectable("##row", state.selected == record.id, ImGuiSelectableFlags_AllowDoubleClick))
+					// As wide as the text, so a long line still extends the horizontal scroll range.
+					const float rowWidth = std::max(ImGui::GetContentRegionAvail().x, ImGui::CalcTextSize(line.c_str(), line.c_str() + line.size()).x);
+					if (ImGui::Selectable("##row", state.selected == record.id, ImGuiSelectableFlags_AllowDoubleClick, ImVec2(rowWidth, 0)))
 					{
 						state.selected = record.id;
 						state.note.clear();
 						if (ImGui::IsMouseDoubleClicked(0) && !record.file.empty()) OpenSource(state, record);
 					}
+					const ImVec2 textPos = ImGui::GetItemRectMin();
+					ImGui::GetWindowDrawList()->AddText(textPos, ImGui::GetColorU32(LevelColour(record.level)), line.c_str(), line.c_str() + line.size());
 					if (ImGui::IsItemHovered() && !record.file.empty())
 						ImGui::SetTooltip("%s", ConsoleSource(record).c_str());
 					if (ImGui::BeginPopupContextItem("##lineMenu"))
@@ -214,12 +219,6 @@ namespace engine::editor
 						ImGui::EndPopup();
 					}
 					ImGui::PopID();
-					const ImVec2 rowEnd = ImGui::GetCursorPos();
-					ImGui::SetCursorPos(rowStart);
-					ImGui::PushStyleColor(ImGuiCol_Text, LevelColour(record.level));
-					ImGui::TextUnformatted(line.c_str(), line.c_str() + line.size());
-					ImGui::PopStyleColor();
-					ImGui::SetCursorPos(rowEnd);
 				}
 			}
 			// Stay at the bottom while new messages arrive, unless the user has scrolled up.
