@@ -31,20 +31,16 @@ namespace engine::devui
 		[[nodiscard]] application::DisplayLink Display() override { return game.Display(); }
 		[[nodiscard]] application::ScreenshotLink Screenshot() override { return game.Screenshot(); }
 
-		// Milliseconds spent in the last Render.
+		// Milliseconds spent in the last Render, and in the Update calls of the frame before it (summed; 0 when the
+		// frame ran none). Both are kept up to date whether or not anything reads them, so a widget switched off
+		// and on again shows the current frame, not a backlog.
 		[[nodiscard]] double RenderMs() const noexcept { return renderMs; }
-
-		// Milliseconds spent in Update since the last call, then starts over. The widget calls this once per frame.
-		double TakeUpdateMs() noexcept
-		{
-			const double ms = updateMs;
-			updateMs = 0.0;
-			return ms;
-		}
+		[[nodiscard]] double UpdateMs() const noexcept { return frameUpdateMs; }
 
 	private:
 		application::Game& game;
-		double updateMs = 0.0;
+		double pendingUpdateMs = 0.0; // the updates since the last Render
+		double frameUpdateMs = 0.0;   // the updates of the last whole frame
 		double renderMs = 0.0;
 	};
 

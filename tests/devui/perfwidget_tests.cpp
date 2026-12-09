@@ -64,7 +64,7 @@ TEST_CASE("TimedGame passes the game's answers through", "[devui][perf]")
 	TimedGame timed(game);
 	CHECK_FALSE(timed.ShowSystemCursor());
 	CHECK_FALSE(timed.WantsToQuit());
-	CHECK(timed.TakeUpdateMs() == 0.0);
+	CHECK(timed.UpdateMs() == 0.0);
 }
 
 TEST_CASE("The performance widget draws as an overlay window and TimedGame times the game", "[devui][perf][application]")

@@ -49,7 +49,7 @@ app.Run(timed);                                       // run the wrapper, not th
 
 The "Performance widget" overlay window shows the FPS against the update rate, the average and worst frame time, the
 update time (summed over the frame's fixed updates) and render time, the entity count, a graph of the last 240 frame
-times and the five slowest systems. Pass a null scheduler for a game without one. `game/devui/main.cpp` is a
+times and the five slowest systems. `TimedGame` keeps timing whether or not the widget is on, but the widget records a frame only while it is drawn, so its history has a gap while it is switched off. Pass a null scheduler for a game without one. `game/devui/main.cpp` is a
 complete example.
 
 `devui/profiler.hpp` holds the plain data behind it (`ProfilerHistory`, `Summarize`, `SlowestFirst`,

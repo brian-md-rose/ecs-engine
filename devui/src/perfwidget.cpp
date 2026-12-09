@@ -28,7 +28,7 @@ namespace engine::devui
 		const core::SystemClock clock;
 		const double start = clock.Now();
 		game.Update(dt, input, audio);
-		updateMs += ElapsedMs(clock, start);
+		pendingUpdateMs += ElapsedMs(clock, start);
 	}
 
 	void TimedGame::Render(graphics::Renderer& renderer, double alpha)
@@ -37,6 +37,8 @@ namespace engine::devui
 		const double start = clock.Now();
 		game.Render(renderer, alpha);
 		renderMs = ElapsedMs(clock, start);
+		frameUpdateMs = pendingUpdateMs; // a frame ends at its Render
+		pendingUpdateMs = 0.0;
 	}
 
 	void PerfHistory::Add(const PerfFrame& frame)
@@ -67,7 +69,7 @@ namespace engine::devui
 			const ImGuiIO& io = ImGui::GetIO();
 			const std::size_t entities = world.registry.EntityCount();
 			history->Add({.frameMs = io.DeltaTime * 1000.0F,
-			              .updateMs = static_cast<float>(game.TakeUpdateMs()),
+			              .updateMs = static_cast<float>(game.UpdateMs()),
 			              .renderMs = static_cast<float>(game.RenderMs()),
 			              .entities = entities});
 			const std::vector<ProfilerSample> samples = history->Frames().Ordered();
