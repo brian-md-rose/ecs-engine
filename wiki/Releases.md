@@ -10,6 +10,7 @@ Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0
 | v0.9.0 | 2026-11-24 | Assets, Console, Profiler, Build settings, docking, rotation and scale |
 | v0.14.0 | 2026-12-04 | tile maps, grid movement, UTF-8 text and dialogue, saves, sequencer, input actions, data tables, tile-map editor tools, pathfinding, jingle ducking |
 | v0.15.0 | 2026-12-08 | editable data tables, content validator, tile count from the tileset, wandering characters, stock font, SpriteLibrary, DrawList, NextState::SetAll |
+| v0.16.0 | 2026-12-09 | devui: Dear ImGui overlay and performance widget without the editor (`ENGINE_BUILD_DEVUI`), editor built on it |
 
 ## Cutting a release
 
