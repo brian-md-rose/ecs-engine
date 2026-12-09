@@ -37,6 +37,7 @@ ctest --preset ninja-clang
 | `-DENGINE_BUILD_TESTS=OFF` | skip tests (Catch2 is fetched only when tests or benchmarks are on) |
 | `-DENGINE_BUILD_BENCHMARKS=OFF` | skip benchmarks |
 | `-DENGINE_BUILD_GAME=OFF` | engine only |
+| `-DENGINE_BUILD_DEVUI=ON` | build the ImGui overlay host and performance widget without the editor (`engine::devui`, `tangle_run_devui`); same submodule |
 | `-DENGINE_BUILD_EDITOR=ON` | build the editor and `tangle_run_editor`; run `git submodule update --init thirdparty/imgui` first |
 
 ## Benchmarks

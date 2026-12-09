@@ -27,13 +27,14 @@ include(FetchContent)
 FetchContent_Declare(ecs_engine
     GIT_REPOSITORY https://github.com/brian-md-rose/ecs-engine.git
     GIT_TAG        v0.15.0                             # pin a release, never a branch
-    GIT_SUBMODULES thirdparty/SDL thirdparty/imgui     # imgui only matters when the editor is on
+    GIT_SUBMODULES thirdparty/SDL thirdparty/imgui     # imgui only matters when the editor or devui is on
     GIT_SHALLOW    TRUE)
 set(ENGINE_BUILD_EDITOR ON)                            # optional; leave it out for a shipping-only build
+# set(ENGINE_BUILD_DEVUI ON)                           # or just the ImGui overlay and performance widget, no editor (docs/devui.md)
 FetchContent_MakeAvailable(ecs_engine)
 
 add_executable(my_game src/main.cpp)
-target_link_libraries(my_game PRIVATE engine::editor SDL3::SDL3)   # engine::platform without the editor
+target_link_libraries(my_game PRIVATE engine::editor SDL3::SDL3)   # engine::devui for devui only; engine::platform for neither
 ```
 
 Notes:

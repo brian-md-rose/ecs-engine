@@ -9,7 +9,9 @@ git submodule update --init thirdparty/imgui
 cmake -S . -B build/editor -DENGINE_BUILD_EDITOR=ON
 ```
 
-That adds `engine::editor`, the `tangle_run_editor` executable (Tangle Run with the overlay) and, with tests on, `editor_tests`. CI builds it on Windows (MSVC) only. The code is plain SDL3 and ImGui, and was also built with GCC and Clang during development, but nothing checks that.
+That also turns on `ENGINE_BUILD_DEVUI` (the Dear ImGui targets and the overlay host the editor is built on, see [devui.md](devui.md)). It adds `engine::editor`, the `tangle_run_editor` executable (Tangle Run with the overlay) and, with tests on, `editor_tests`. CI builds it on Windows (MSVC) only. The code is plain SDL3 and ImGui, and was also built with GCC and Clang during development, but nothing checks that.
+
+The editor owns a `devui::Overlay` for the ImGui context, F1, panels and the menu bar, and adds the dock space, the default layout, the Panels and Help menus, About and the ImGui demo. An application uses either an `Editor` or a `devui::Overlay` as its host, never both.
 
 ## Using it
 
