@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-09
+
 ### Added
 - **devui: Dear ImGui debug tools without the editor** (`ENGINE_BUILD_DEVUI`, `engine::devui`, [docs/devui.md](docs/devui.md)). `devui::Overlay` is an `EditorHost` with the ImGui context, F1 toggle, panels and menu bar; **overlay windows** (`AddOverlayWindow`) are drawn every frame even while the overlay is hidden. `devui::TimedGame` and `AddPerfWidget` give an always-on performance widget (FPS, update and render time, entity count, frame-time graph, slowest systems). A game that wants only that no longer compiles the editor. `tangle_run_devui` is a sample, and `devui_tests` and a devui-only CI job check that devui does not depend on the editor.
 
@@ -315,7 +317,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.9.0...v0.14.0
 [0.9.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.8.0...v0.9.0
