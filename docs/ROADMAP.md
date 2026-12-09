@@ -138,6 +138,7 @@ Steps E1 to E7 of the editor plan. See [scenes.md](scenes.md), [editor.md](edito
 - [x] **E7** (v0.8.0): undo and redo.
 - [x] Tangle Run's menu screens laid out by scene files (the game's own change, after v0.8.0). The playing field is still built from code.
 - [x] Editor features after v0.8.0 (see the [Unreleased] notes in the [changelog](../CHANGELOG.md) for what has not been tagged): asset browser with thumbnails, import settings and drag and drop, console, profiler, build settings, docking, rotation and scale on `Transform`, rotate and scale gizmos, basic prefabs, tile tools, game extension points and a Game panel beside the Viewport.
+- [x] **devui** (v0.16.0): Dear ImGui split out of the editor: `ENGINE_BUILD_DEVUI`, `engine::devui` (`Overlay`, always-on overlay windows, `PerfWidget`), and `imgui_demo` as a target of its own. The editor is built on it.
 - [ ] Not started: prefab overrides and nested prefabs, resource editing, animation clips and an animator, and a macOS or Linux editor build (CI builds the editor on Windows only).
 
 ---

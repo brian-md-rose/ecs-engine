@@ -9,6 +9,13 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **devui: Dear ImGui debug tools without the editor** (`ENGINE_BUILD_DEVUI`, `engine::devui`, [docs/devui.md](docs/devui.md)). `devui::Overlay` is an `EditorHost` with the ImGui context, F1 toggle, panels and menu bar; **overlay windows** (`AddOverlayWindow`) are drawn every frame even while the overlay is hidden. `devui::TimedGame` and `AddPerfWidget` give an always-on performance widget (FPS, update and render time, entity count, frame-time graph, slowest systems). A game that wants only that no longer compiles the editor. `tangle_run_devui` is a sample, and `devui_tests` and a devui-only CI job check that devui does not depend on the editor.
+
+### Changed
+- **The `imgui` target moved** from `editor/` to `devui/`, and `imgui_demo.cpp` is a target of its own (`imgui_demo`), linked by `engine::editor` only. `ENGINE_BUILD_EDITOR` still works as before and turns `ENGINE_BUILD_DEVUI` on. A missing `thirdparty/imgui` now names both options.
+- `editor::Editor` is built on a `devui::Overlay`; its public API is unchanged. `ProfilerSample`, `ProfilerHistory`, `ProfilerSummary`, `Summarize`, `SlowestFirst` and `CountsByPopulation` moved to `devui/profiler.hpp`; `editor/profilerpanel.hpp` still provides them in `engine::editor`.
+
 ## [0.15.0] - 2026-12-08
 
 ### Added

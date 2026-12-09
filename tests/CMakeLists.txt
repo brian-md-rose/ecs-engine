@@ -11,6 +11,8 @@ file(GLOB_RECURSE GAME_TEST_SOURCES CONFIGURE_DEPENDS game/*_tests.cpp)
 list(REMOVE_ITEM ENGINE_TEST_SOURCES ${GAME_TEST_SOURCES})
 file(GLOB_RECURSE EDITOR_TEST_SOURCES CONFIGURE_DEPENDS editor/*_tests.cpp)
 list(REMOVE_ITEM ENGINE_TEST_SOURCES ${EDITOR_TEST_SOURCES})
+file(GLOB_RECURSE DEVUI_TEST_SOURCES CONFIGURE_DEPENDS devui/*_tests.cpp)
+list(REMOVE_ITEM ENGINE_TEST_SOURCES ${DEVUI_TEST_SOURCES})
 
 # Tests of the platform library (paths: SDL_GetBasePath; debug panel: the renderer; sheet
 # manifests: image files).
@@ -50,6 +52,16 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${ENGINE_TEST_SOURCES} ${TES
 include(Catch)
 catch_discover_tests(engine_core_tests)
 catch_discover_tests(engine_tests)
+
+# The devui overlay's smoke tests, only when devui is built (ENGINE_BUILD_DEVUI, or the editor, which needs it).
+if(TARGET engine_devui)
+    add_executable(devui_tests ${DEVUI_TEST_SOURCES})
+    target_link_libraries(devui_tests PRIVATE engine::devui engine::warnings SDL3::SDL3 Catch2::Catch2WithMain)
+    if(MSVC)
+        target_compile_options(devui_tests PRIVATE /wd4868)
+    endif()
+    catch_discover_tests(devui_tests)
+endif()
 
 # The editor overlay's smoke tests, only when the editor is built (ENGINE_BUILD_EDITOR).
 if(TARGET engine_editor)

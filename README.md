@@ -135,6 +135,7 @@ the keys or pad buttons of whichever device you used last.
 engine/   static libraries (engine::core, engine::platform)
   include/  application/ audio/ core/ debug/ ecs/ graphics/ grid/ input/ ui/
   src/
+devui/    engine::devui, Dear ImGui overlay host and performance widget (ENGINE_BUILD_DEVUI)
 editor/   engine::editor, the optional Dear ImGui editor (ENGINE_BUILD_EDITOR)
 game/     Tangle Run, the game executable
   assets/   mazes, levels, scenes, sprites, font and music, copied next to the executable on every build
@@ -143,7 +144,7 @@ tests/    Catch2 unit tests for the engine and the game's SDL-free logic
 benchmarks/  Catch2 benchmarks for Registry iteration and component add/remove churn
 docs/     roadmap, style guide, file formats, guides (UI, scenes, editor, display, gamepads, audio), enemy design and decision records
 thirdparty/SDL   SDL3, as a git submodule
-thirdparty/imgui   Dear ImGui, as a git submodule (only needed with ENGINE_BUILD_EDITOR)
+thirdparty/imgui   Dear ImGui, as a git submodule (only needed with ENGINE_BUILD_EDITOR or ENGINE_BUILD_DEVUI)
 thirdparty/stb_vorbis   the stb_vorbis Ogg Vorbis decoder (public domain / MIT), vendored
 ```
 
@@ -185,6 +186,7 @@ Options:
 - `-DENGINE_BUILD_BENCHMARKS=OFF` skips the benchmarks (with the tests also off, Catch2 isn't
   downloaded).
 - `-DENGINE_BUILD_GAME=OFF` builds the engine only.
+- `-DENGINE_BUILD_DEVUI=ON` builds the Dear ImGui overlay host and performance widget without the editor, and `tangle_run_devui` (off by default; same submodule, see [docs/devui.md](docs/devui.md)).
 - `-DENGINE_BUILD_EDITOR=ON` builds the editor and `tangle_run_editor` (off by default; run `git submodule update --init thirdparty/imgui` first, see [docs/editor.md](docs/editor.md)).
 
 **Benchmarks:** `engine_benchmarks` times `Registry::Each` and component add/remove churn at

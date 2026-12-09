@@ -51,6 +51,40 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
+  # devui must not depend on the editor: build it alone (Dear ImGui, the overlay, the performance widget, the
+  # Tangle Run devui sample) and run its tests. Windows is the main target; Linux is the quick check.
+  devui-only:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Install Ninja and SDL build dependencies
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          libx11-dev libxext-dev libxcursor-dev libxfixes-dev libxi-dev
+          libxrandr-dev libxss-dev libxtst-dev libasound2-dev libpulse-dev
+      - name: Configure
+        shell: bash
+        run: >-
+          cmake -S . -B build/devui
+          ${{ runner.os == 'Linux' && '-G Ninja -DCMAKE_BUILD_TYPE=Debug' || '-A x64' }}
+          -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_DEVUI=ON -DENGINE_BUILD_EDITOR=OFF
+      - name: Build
+        run: cmake --build build/devui --config Debug
+      - name: Test
+        run: ctest --test-dir build/devui -C Debug --output-on-failure
+      - name: devui_tests exists and engine_editor does not
+        shell: bash
+        run: |
+          cmake --build build/devui --config Debug --target devui_tests
+          if cmake --build build/devui --config Debug --target engine_editor; then exit 1; fi
+
   # The sparse-set and hook code has aliasing and lifetime risk; ASan and UBSan catch it at
   # run time. Findings abort the test run (-fno-sanitize-recover).
   sanitizers:

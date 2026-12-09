@@ -1,19 +1,25 @@
 #pragma once
 
-#include <deque>
 #include <filesystem>
+#include <map>
 #include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
 
 #include "application/editorhost.hpp"
+#include "devui/overlay.hpp"
 
 namespace engine::editor
 {
 	// A Dear ImGui overlay drawn on top of a running game. Give it to Application::SetEditorHost. F1 shows
 	// and hides it; while it is shown, the mouse and keyboard go to its windows when the pointer or focus is
 	// over one, and to the game otherwise.
+	//
+	// It is a devui::Overlay (it owns one) plus what only an editor needs: a dock space with a default layout,
+	// the Panels and Help menus, About and the ImGui demo. An application has one ImGui context, so it uses
+	// either an Editor or a devui::Overlay as its EditorHost, never both. Give each its own layout file: the
+	// Editor's holds dock data, which means nothing to a plain Overlay.
 	//
 	// Panels are functions that call ImGui; each gets its own window, listed in the Panels menu. Calls
 	// happen once per frame, between the game's Render and the frame being presented.
@@ -23,7 +29,7 @@ namespace engine::editor
 		using PanelFunction = std::function<void()>;
 
 		Editor();
-		~Editor() override;
+		~Editor() override = default;
 
 		Editor(const Editor&) = delete;
 		Editor& operator=(const Editor&) = delete;
@@ -32,14 +38,19 @@ namespace engine::editor
 
 		// Adds a window called name that calls draw each frame while it is open. Panels start closed.
 		// A panel may add more panels while it draws.
-		void AddPanel(std::string name, PanelFunction draw);
+		void AddPanel(std::string name, PanelFunction draw) { overlay.AddPanel(std::move(name), std::move(draw)); }
 
 		// Content for the main menu bar, drawn before the built-in Panels and Help menus: bar adds menus and items
 		// (inside the bar), and dialogs draws popups, called right after, outside the bar. Either may be empty.
 		void SetMenuBar(std::function<void()> bar, std::function<void()> dialogs = {})
 		{
-			menuBar = std::move(bar);
-			menuDialogs = std::move(dialogs);
+			overlay.SetMenuBar(
+			    [this, userBar = std::move(bar)]
+			    {
+				    if (userBar) userBar();
+				    DrawBuiltInMenus();
+			    },
+			    std::move(dialogs));
 		}
 
 		// Where a panel sits in the default layout (used when there is no saved layout, and by Panels > Reset layout).
@@ -57,57 +68,49 @@ namespace engine::editor
 		bool SetPanelDock(std::string_view name, DockArea area);
 
 		// Opens or closes the panel called name; false when there is none.
-		bool SetPanelOpen(std::string_view name, bool open);
+		bool SetPanelOpen(std::string_view name, bool open) { return overlay.SetPanelOpen(name, open); }
 
 		// The size the panel called name opens at the first time (a saved layout wins later); false when there is none.
-		bool SetPanelSize(std::string_view name, float width, float height);
+		bool SetPanelSize(std::string_view name, float width, float height)
+		{
+			return overlay.SetPanelSize(name, width, height);
+		}
 
 		// Where Dear ImGui keeps the panels' positions and sizes between runs (an .ini file, written as they change
 		// and read at the next start). Call before the editor is attached; empty, the default, keeps none.
-		void SetLayoutFile(std::filesystem::path file) { layoutFile = std::move(file); }
+		void SetLayoutFile(std::filesystem::path file)
+		{
+			layoutFile = file;
+			overlay.SetLayoutFile(std::move(file));
+		}
 
-		[[nodiscard]] bool IsVisible() const noexcept { return visible; }
-		void SetVisible(bool shown) noexcept { visible = shown; }
+		[[nodiscard]] bool IsVisible() const noexcept { return overlay.IsVisible(); }
+		void SetVisible(bool shown) noexcept { overlay.SetVisible(shown); }
 
 		// While true, key presses go to the game as well as to the editor (a text box being typed in still keeps
 		// its keys), and the editor's keyboard navigation is off. The standalone editor sets it while a game is
 		// played and the Viewport has the pointer or focus; otherwise ImGui's navigation takes the arrow keys.
-		void SetGameKeys(bool gameGetsKeys) noexcept { gameKeys = gameGetsKeys; }
-		[[nodiscard]] bool GameKeys() const noexcept { return gameKeys; }
+		void SetGameKeys(bool gameGetsKeys) noexcept { overlay.SetGameKeys(gameGetsKeys); }
+		[[nodiscard]] bool GameKeys() const noexcept { return overlay.GameKeys(); }
 
 		// EditorHost:
 		void Attach(const application::EditorSurface& surface) override;
-		void Detach() override;
-		bool OnEvent(const void* sdlEvent) override;
-		void Draw() override;
-		[[nodiscard]] bool WantsSystemCursor() const override { return attached && visible; }
+		void Detach() override { overlay.Detach(); }
+		bool OnEvent(const void* sdlEvent) override { return overlay.OnEvent(sdlEvent); }
+		void Draw() override { overlay.Draw(); }
+		[[nodiscard]] bool WantsSystemCursor() const override { return overlay.WantsSystemCursor(); }
 
 	private:
-		struct Panel
-		{
-			std::string name;
-			PanelFunction draw;
-			bool open = false;
-			float width = 0;
-			float height = 0;
-			DockArea dock = DockArea::None;
-		};
-
-		void DrawUi();
+		void DrawBuiltInMenus();
+		void DrawDockSpace();
 		void DrawAbout();
 		void BuildDefaultLayout(unsigned int dockSpaceId);
 
-		void* renderer = nullptr;         // the SDL_Renderer*, kept for Draw
-		std::filesystem::path layoutFile; // kept alive for ImGuiIO::IniFilename
-		std::string layoutFileText;
-		bool attached = false;
-		bool visible = false;
-		bool gameKeys = false;
+		devui::Overlay overlay;
+		std::filesystem::path layoutFile;
+		std::map<std::string, DockArea, std::less<>> docks; // by panel name, for the default layout
 		bool showAbout = false;
 		bool showImGuiDemo = false;
 		bool buildLayout = false; // build the default layout on the next frame
-		std::function<void()> menuBar;
-		std::function<void()> menuDialogs;
-		std::deque<Panel> panels; // a deque, so a panel adding a panel does not move the one drawing
 	};
 } // namespace engine::editor
