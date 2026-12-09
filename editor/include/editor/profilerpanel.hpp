@@ -8,6 +8,7 @@
 
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
+#include "devui/profiler.hpp"
 #include "editor/editor.hpp"
 
 namespace engine::ecs
@@ -17,54 +18,13 @@ namespace engine::ecs
 
 namespace engine::editor
 {
-	// One frame as the Profiler sees it.
-	struct ProfilerSample
-	{
-		float frameMs = 0.0F;  // the whole frame, from the previous one
-		float updateMs = 0.0F; // of that, the game's Update (0 while nothing runs)
-		std::size_t entities = 0;
-	};
-
-	// The last `capacity` frames, oldest first. Plain data, so it is tested without a window.
-	class ProfilerHistory
-	{
-		std::vector<ProfilerSample> samples; // a ring: `next` is the oldest once full
-		std::size_t next = 0;
-		std::size_t capacity;
-
-	public:
-		explicit ProfilerHistory(std::size_t frames = 240) : capacity(frames == 0 ? 1 : frames) {}
-
-		void Add(const ProfilerSample& sample);
-		void Clear() noexcept
-		{
-			samples.clear();
-			next = 0;
-		}
-		[[nodiscard]] std::size_t Size() const noexcept { return samples.size(); }
-		[[nodiscard]] std::size_t Capacity() const noexcept { return capacity; }
-
-		// The samples, oldest first.
-		[[nodiscard]] std::vector<ProfilerSample> Ordered() const;
-	};
-
-	// Numbers over a run of frames.
-	struct ProfilerSummary
-	{
-		float averageFrameMs = 0.0F;
-		float maxFrameMs = 0.0F;
-		float averageUpdateMs = 0.0F;
-		float fps = 0.0F; // from the average frame time; 0 without frames
-	};
-	[[nodiscard]] ProfilerSummary Summarize(const std::vector<ProfilerSample>& samples);
-
-	// The component counts, biggest first (ties by name).
-	[[nodiscard]] std::vector<ecs::Registry::ComponentCount> CountsByPopulation(
-	    std::vector<ecs::Registry::ComponentCount> counts);
-
-	// The systems slowest first (by smoothed time; ties keep run order).
-	[[nodiscard]] std::vector<ecs::Scheduler::SystemTiming> SlowestFirst(
-	    std::vector<ecs::Scheduler::SystemTiming> timings);
+	// The data types live in devui (the editor's Profiler panel and devui's performance widget share them).
+	using devui::CountsByPopulation;
+	using devui::ProfilerHistory;
+	using devui::ProfilerSample;
+	using devui::ProfilerSummary;
+	using devui::SlowestFirst;
+	using devui::Summarize;
 
 	// What the game's Update costs, handed from the editor's Update to the panel's frame.
 	class Profiler

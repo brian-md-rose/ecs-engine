@@ -36,3 +36,13 @@ else()
     target_compile_options(imgui PRIVATE -w)
     target_compile_options(imgui_demo PRIVATE -w)
 endif()
+
+file(GLOB_RECURSE DEVUI_HEADERS CONFIGURE_DEPENDS include/*.hpp)
+file(GLOB_RECURSE DEVUI_SOURCES CONFIGURE_DEPENDS src/*.cpp)
+
+add_library(engine_devui STATIC ${DEVUI_SOURCES} ${DEVUI_HEADERS})
+add_library(engine::devui ALIAS engine_devui)
+target_include_directories(engine_devui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+# Games write panels against ImGui, so it is public. SDL is only used inside devui's own sources.
+target_link_libraries(engine_devui PUBLIC engine::platform imgui::imgui PRIVATE engine::warnings)
+source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${DEVUI_SOURCES} ${DEVUI_HEADERS})

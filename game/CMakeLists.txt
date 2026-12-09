@@ -63,6 +63,22 @@ if(ENGINE_BUILD_EDITOR)
     target_compile_definitions(tangle_run_editor PRIVATE TANGLE_RUN_SOURCE_SCENES="${CMAKE_CURRENT_SOURCE_DIR}/assets/scenes")
 endif()
 
+# The reference devui integration (ENGINE_BUILD_DEVUI): Tangle Run with the always-on performance widget, no editor.
+if(TARGET engine_devui)
+    add_executable(tangle_run_devui ${GAME_TESTABLE_SOURCES} ${GAME_HEADERS} devui/main.cpp)
+    set_target_properties(tangle_run_devui PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")
+    target_include_directories(tangle_run_devui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(tangle_run_devui PRIVATE engine::devui engine::warnings SDL3::SDL3)
+    add_custom_target(tangle_run_devui_assets
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tangle_run_devui>/assets
+        VERBATIM)
+    add_dependencies(tangle_run_devui tangle_run_devui_assets)
+    if(WIN32)
+        target_sources(tangle_run_devui PRIVATE ${APP_ICON_RC})
+    endif()
+endif()
+
 # The one-off converter from a maze text file to a maze scene (game/editor/maze_to_scene.cpp).
 if(ENGINE_BUILD_EDITOR)
     add_executable(maze_to_scene ${GAME_TESTABLE_SOURCES} ${GAME_HEADERS} editor/maze_to_scene.cpp)
