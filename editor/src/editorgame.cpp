@@ -101,7 +101,25 @@ namespace engine::editor
 		if (!config.assetFolder.empty())
 		{
 			thumbnails = std::make_shared<AssetThumbnails>();
-			panels->assets = AddAssetBrowser(editor, config.assetFolder, thumbnails, config.sceneFolder);
+			AssetBrowserHooks hooks;
+			hooks.types = [this]() -> const ecs::TypeRegistry*
+			{
+				return edit != nullptr ? &EnsureTypes(edit->world) : nullptr;
+			};
+			hooks.renameBlocker = [this]() -> std::string
+			{
+				if (play != nullptr) return "Stop Play first.";
+				if (dirty) return "Save the open scene first (or undo its changes): a rename rewrites scene files.";
+				return {};
+			};
+			// The files changed on disk, so the open scene is read again; a later save would otherwise put the old name
+			// back.
+			hooks.afterRename = [this]
+			{
+				if (!sceneName.empty()) (void)OpenScene(sceneName);
+			};
+			hooks.openScene = [this](const std::string& name) { return !dirty && OpenScene(name); };
+			panels->assets = AddAssetBrowser(editor, config.assetFolder, thumbnails, config.sceneFolder, std::move(hooks));
 		}
 		AddConsolePanel(editor);
 		profiler = AddProfilerPanel(editor, [this]() -> ecs::World&
