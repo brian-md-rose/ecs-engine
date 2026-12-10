@@ -166,8 +166,16 @@ namespace
 		return game::PlacePlayerStart(world, cell.column, cell.row);
 	}
 
-	// A sample of the engine's data tables for trying the editor's Data tables panel (docs/data-tables.md): two small tables
-	// in assets/data that nothing in the game reads, so editing them changes no gameplay.
+	// Play the open scene: the game's own title screen would be spawned over the scene, so skip it. A maze scene
+	// already goes straight to Playing.
+	std::string StartPlayOpenScene(engine::ecs::World& world)
+	{
+		if (!game::HasSceneMaze(world.registry)) world.resources.Get<game::GameScenes>().skipTitleOnce = true;
+		return {};
+	}
+
+	// A sample of the engine's data tables for trying the editor's Data tables panel (docs/data-tables.md): two small
+	// tables in assets/data that nothing in the game reads, so editing them changes no gameplay.
 	struct Effect
 	{
 		std::string description;
@@ -252,6 +260,8 @@ int main(int argc, char** argv)
 	             .dataTables = &sampleTables,
 	             .dataFolder = AssetFolder() / "data",
 	             .onPlay = StartPlay,
+	             .onPlayOpenScene = StartPlayOpenScene,
+	             .playOptionsFile = logFolder.empty() ? std::filesystem::path() : logFolder / "editor-play.txt",
 	             .onPlayFrom = StartPlayFrom,
 	             .entityCommands = HierarchyCommands(),
 	             .gridTool = MazePainter()});

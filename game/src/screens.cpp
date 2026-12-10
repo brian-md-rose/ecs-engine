@@ -87,6 +87,11 @@ namespace game
 
 	void SpawnTitleScreen(World& world, const engine::ecs::FrameContext&)
 	{
+		if (GameScenes* scenes = world.resources.TryGet<GameScenes>(); scenes != nullptr && scenes->skipTitleOnce)
+		{
+			scenes->skipTitleOnce = false;
+			return;
+		}
 		// The title, the menu, the hints and the high score (which ScreenTextSystem fills in, or hides before a
 		// record).
 		SpawnScene(world, "title", Screen::Title);

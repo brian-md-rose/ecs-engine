@@ -155,6 +155,13 @@ namespace engine::editor
 		editor.SetPanelOpen("Viewport", true);
 		editor.SetVisible(true);
 
+		if (!config.playOptionsFile.empty())
+		{
+			std::ifstream options(config.playOptionsFile);
+			std::string line;
+			while (std::getline(options, line))
+				if (line.rfind("playOpenScene=", 0) == 0) playOpenScene = line.find('0', 14) != 14;
+		}
 		const bool asked = !config.openOnStart.empty();
 		if (!config.recentFile.empty())
 		{
@@ -912,6 +919,18 @@ namespace engine::editor
 				return false;
 			}
 		}
+		if (playOpenScene && config.onPlayOpenScene)
+		{
+			const std::string problem = config.onPlayOpenScene(game->world);
+			if (!problem.empty())
+			{
+				message = "can't play: " + problem;
+				ecs::Issues reported;
+				reported.errors.push_back({"", problem});
+				ShowIssues("starting Play", reported);
+				return false;
+			}
+		}
 		if (playFrom && config.onPlayFrom)
 		{
 			const std::string problem = config.onPlayFrom(game->world, *playFrom);
@@ -928,6 +947,16 @@ namespace engine::editor
 		ShowIssues("starting Play", loaded.issues);
 		panels->Select(ecs::Entity::Null);
 		return true;
+	}
+
+	void EditorGame::SetPlayOpenScene(bool on)
+	{
+		playOpenScene = on;
+		if (config.playOptionsFile.empty()) return;
+		std::error_code ignored;
+		std::filesystem::create_directories(config.playOptionsFile.parent_path(), ignored);
+		std::ofstream out(config.playOptionsFile, std::ios::trunc);
+		out << "playOpenScene=" << (on ? 1 : 0) << '\n';
 	}
 
 	void EditorGame::StopPlay()
@@ -2229,6 +2258,7 @@ namespace engine::editor
 			}
 			ImGui::MenuItem("Mute", nullptr, &playMuted);
 		}
+		if (!play && ImGui::MenuItem("Play the open scene", nullptr, playOpenScene)) SetPlayOpenScene(!playOpenScene);
 		if (ImGui::MenuItem(play ? "Stop" : "Play", "F5"))
 		{
 			if (play)

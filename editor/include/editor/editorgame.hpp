@@ -82,6 +82,14 @@ namespace engine::editor
 		// empty string. No hook leaves the game to start as it would.
 		std::function<std::string(ecs::World&)> onPlay = nullptr;
 
+		// Called right after onPlay when "Play the open scene" is on (the default): the game should start on what the scene
+		// holds and not put its own start screen on top of it (Tangle Run skips its title screen). Same return as onPlay.
+		// With the option off, or no hook, the game starts as it would.
+		std::function<std::string(ecs::World&)> onPlayOpenScene = nullptr;
+
+		// Where the Play options (Play the open scene) are kept between sessions; empty keeps them for this run only.
+		std::filesystem::path playOptionsFile = {};
+
 		// Called after onPlay, only for Play from here (a right click on a grid cell in the Viewport): puts the game's
 		// start at that cell. Returns what is wrong with starting there, or an empty string. Without it Play from here
 		// is not offered.
@@ -228,6 +236,7 @@ namespace engine::editor
 		int playSteps = 0;                       // one-update steps asked for while paused
 		float playSpeed = 1.0F;                  // how fast the game runs, 1 = real time
 		bool playMuted = false;                  // the game is given no audio device
+		bool playOpenScene = true;               // Play starts on the open scene, not the game's own start screen
 		std::optional<GridCell> playFrom;        // where the Play being started, or the running one, starts the game
 		std::optional<GridCell> pendingPlayFrom; // asked for by the Viewport menu, started at the next shortcut pass
 		std::optional<GridCell> contextCell;     // the cell the Viewport menu was opened on
@@ -362,6 +371,8 @@ namespace engine::editor
 		[[nodiscard]] float PlaySpeed() const noexcept { return playSpeed; }
 		void SetPlayMuted(bool muted) noexcept { playMuted = muted; }
 		[[nodiscard]] bool PlayMuted() const noexcept { return playMuted; }
+		void SetPlayOpenScene(bool on);
+		[[nodiscard]] bool PlayOpenScene() const noexcept { return playOpenScene; }
 
 		[[nodiscard]] ecs::World& EditWorld() { return edit->world; }
 		[[nodiscard]] ecs::World* PlayWorld() { return play ? &play->world : nullptr; }

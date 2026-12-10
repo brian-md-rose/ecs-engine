@@ -24,6 +24,9 @@ namespace game
 	{
 		SceneFiles files;
 
+		// The editor's Play sets this to start on the open scene: the next title screen is not spawned (once).
+		bool skipTitleOnce = false;
+
 		// The scene called name, or null if there is none.
 		[[nodiscard]] const engine::core::JsonValue* Find(std::string_view name) const noexcept;
 	};
