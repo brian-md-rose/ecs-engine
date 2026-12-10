@@ -42,6 +42,15 @@ TEST_CASE("Entities are labelled by name, or by index when they have none", "[ed
 	CHECK(engine::editor::LabelOf(registry, bare) == "Entity " + std::to_string(bare.id));
 }
 
+TEST_CASE("New entities get a Transform", "[editor][ops]")
+{
+	Registry registry;
+	const Entity top = CreateEntity(registry, "top");
+	const Entity child = CreateEntity(registry, "child", top);
+	CHECK(registry.TryGetComponent<engine::graphics::Transform>(top) != nullptr);
+	CHECK(registry.TryGetComponent<engine::graphics::Transform>(child) != nullptr);
+}
+
 TEST_CASE("SetParent moves entities and refuses loops", "[editor][ops]")
 {
 	Registry registry;
@@ -85,7 +94,7 @@ TEST_CASE("DuplicateTree copies components and points inner references at the co
 	const Entity outside = CreateEntity(registry, "outside");
 	const Entity root = CreateEntity(registry, "root");
 	const Entity child = CreateEntity(registry, "child", root);
-	registry.Add<engine::graphics::Transform>(child, engine::graphics::Transform{.position = {3.0F, 4.0F}});
+	registry.GetComponent<engine::graphics::Transform>(child) = engine::graphics::Transform{.position = {3.0F, 4.0F}};
 	registry.Add<Target>(root, Target{child, 7});    // inside the copied tree
 	registry.Add<Target>(child, Target{outside, 2}); // outside it
 

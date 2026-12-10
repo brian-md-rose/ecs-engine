@@ -65,9 +65,8 @@ namespace
 	Entity MakeDoor(Registry& registry, float x)
 	{
 		const Entity door = CreateEntity(registry, "Door");
-		registry.Add<Transform>(door, Transform{.position = {x, 5}});
+		registry.GetComponent<Transform>(door) = Transform{.position = {x, 5}};
 		const Entity handle = CreateEntity(registry, "Handle", door);
-		registry.Add<Transform>(handle, Transform{});
 		registry.Add<engine::graphics::LocalTransform>(handle, engine::graphics::LocalTransform{.position = {1, 2}});
 		return door;
 	}
