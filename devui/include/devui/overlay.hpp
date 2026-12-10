@@ -40,6 +40,7 @@ namespace engine::devui
 
 		// Opens or closes the panel called name; false when there is none.
 		bool SetPanelOpen(std::string_view name, bool open);
+		[[nodiscard]] bool IsPanelOpen(std::string_view name) const;
 
 		// The size the panel called name opens at the first time (a saved layout wins later); false when there is none.
 		bool SetPanelSize(std::string_view name, float width, float height);
@@ -127,12 +128,15 @@ namespace engine::devui
 		};
 
 		[[nodiscard]] bool AnyOverlayWindowOn() const;
+		void RegisterPanelSettings();
+		void MarkLayoutDirtyIfPanelsChanged();
 		void DrawShownUi();
 		void DrawOverlayWindows();
 
 		void* renderer = nullptr;         // the SDL_Renderer*, kept for Draw
 		std::filesystem::path layoutFile; // kept alive for ImGuiIO::IniFilename
 		std::string layoutFileText;
+		std::string lastPanelState;
 		bool attached = false;
 		bool visible = false;
 		bool gameKeys = false;

@@ -4,6 +4,7 @@
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlrenderer3.h>
+#include <imgui_internal.h> // ImGuiSettingsHandler, for the open-panels section of the layout file
 
 #include <cstddef>
 #include <utility>
@@ -36,6 +37,13 @@ namespace engine::devui
 	void Overlay::AddPanel(std::string name, PanelFunction draw)
 	{
 		panels.push_back({std::move(name), std::move(draw), false, 0, 0});
+	}
+
+	bool Overlay::IsPanelOpen(std::string_view name) const
+	{
+		for (const Panel& panel : panels)
+			if (panel.name == name) return panel.open;
+		return false;
 	}
 
 	bool Overlay::SetPanelOpen(std::string_view name, bool open)
@@ -125,6 +133,8 @@ namespace engine::devui
 
 		IMGUI_CHECKVERSION();
 		ImGui::CreateContext();
+		lastPanelState.clear();
+		RegisterPanelSettings();
 		ImGuiIO& io = ImGui::GetIO();
 		// No imgui.ini next to wherever the game was started from; a layout file only where the game says.
 		layoutFileText = layoutFile.string();
@@ -244,6 +254,7 @@ namespace engine::devui
 			if (ImGui::Begin(panels[i].name.c_str(), &panels[i].open)) panels[i].draw();
 			ImGui::End();
 		}
+		MarkLayoutDirtyIfPanelsChanged();
 	}
 
 	void Overlay::DrawOverlayWindows()
@@ -259,5 +270,52 @@ namespace engine::devui
 				overlayWindows[i].draw();
 			ImGui::End();
 		}
+	}
+} // namespace engine::devui
+
+namespace engine::devui
+{
+	// Which panels are open is saved in the same ini file as the window positions and sizes, in a
+	// [devui][Panels] section with one "Name=0/1" line per panel.
+	void Overlay::RegisterPanelSettings()
+	{
+		ImGuiSettingsHandler handler;
+		handler.TypeName = "devui";
+		handler.TypeHash = ImHashStr("devui");
+		handler.UserData = this;
+		handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler*, const char*) -> void*
+		{
+			return reinterpret_cast<void*>(1);
+		};
+		handler.ReadLineFn = [](ImGuiContext*, ImGuiSettingsHandler* h, void*, const char* line)
+		{
+			Overlay& self = *static_cast<Overlay*>(h->UserData);
+			const std::string_view text(line);
+			const std::size_t eq = text.rfind('=');
+			if (eq == std::string_view::npos || eq + 1 >= text.size()) return;
+			const std::string_view name = text.substr(0, eq);
+			const bool open = text[eq + 1] == '1';
+			for (Panel& panel : self.panels)
+				if (panel.name == name) panel.open = open;
+		};
+		handler.WriteAllFn = [](ImGuiContext*, ImGuiSettingsHandler* h, ImGuiTextBuffer* out)
+		{
+			const Overlay& self = *static_cast<const Overlay*>(h->UserData);
+			out->appendf("[devui][Panels]\n");
+			for (const Panel& panel : self.panels)
+				out->appendf("%s=%d\n", panel.name.c_str(), panel.open ? 1 : 0);
+			out->append("\n");
+		};
+		ImGui::AddSettingsHandler(&handler);
+	}
+
+	void Overlay::MarkLayoutDirtyIfPanelsChanged()
+	{
+		std::string state;
+		for (const Panel& panel : panels)
+			state += panel.open ? '1' : '0';
+		if (state == lastPanelState) return;
+		if (!lastPanelState.empty()) ImGui::MarkIniSettingsDirty();
+		lastPanelState = std::move(state);
 	}
 } // namespace engine::devui

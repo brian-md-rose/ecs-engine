@@ -69,6 +69,7 @@ namespace engine::editor
 
 		// Opens or closes the panel called name; false when there is none.
 		bool SetPanelOpen(std::string_view name, bool open) { return overlay.SetPanelOpen(name, open); }
+		[[nodiscard]] bool IsPanelOpen(std::string_view name) const { return overlay.IsPanelOpen(name); }
 
 		// The size the panel called name opens at the first time (a saved layout wins later); false when there is none.
 		bool SetPanelSize(std::string_view name, float width, float height)
