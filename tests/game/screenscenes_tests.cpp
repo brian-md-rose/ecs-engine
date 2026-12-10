@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "ecs/enginecomponents.hpp"
 #include "ecs/entity.hpp"
@@ -135,4 +136,30 @@ TEST_CASE("The how-to-play list is spawned under the scene's content, and scroll
 		CHECK(rows == static_cast<int>(game::HelpLines().size()));
 	});
 	CHECK(views == 1);
+}
+
+TEST_CASE("A scene played from the editor goes away when the game leaves the Title", "[game][scenes]")
+{
+	game::MazeGame maze{TestMaze(), gametest::SceneAssets()};
+	// What the editor's Play the open scene does: the scene is loaded as it is (unscoped), the title is skipped.
+	maze.world.resources.Get<game::GameScenes>().skipTitleOnce = true;
+	engine::ecs::Registry& registry = maze.world.registry;
+	const std::vector<Entity> loaded = game::SpawnScene(maze.world, "title");
+	REQUIRE_FALSE(loaded.empty());
+	game::ScopeOpenSceneToTitle(maze.world);
+
+	engine::input::Input input;
+	Update(maze, input, 3);
+	CHECK(CountTexts(maze) > 0); // the scene is what is on screen while the Title lasts
+
+	maze.world.resources.Get<engine::ecs::NextState<game::Screen>>().Set(game::Screen::Playing);
+	Update(maze, input, 3);
+	for (const Entity entity : loaded)
+		CHECK_FALSE(registry.IsAlive(entity));
+	int menuButtons = 0;
+	registry.Each<game::MenuButton>([&](Entity, const game::MenuButton&)
+	{
+		++menuButtons;
+	});
+	CHECK(menuButtons == 0);
 }
