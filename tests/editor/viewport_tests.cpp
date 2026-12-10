@@ -7,11 +7,13 @@
 #include "application/application.hpp"
 #include "application/scheduledgame.hpp"
 #include "ecs/hierarchy.hpp"
+#include "ecs/locked.hpp"
 #include "ecs/registry.hpp"
 #include "editor/editor.hpp"
 #include "editor/editorgame.hpp"
 #include "editor/viewport.hpp"
 #include "graphics/font.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/renderer2d.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
@@ -612,4 +614,26 @@ TEST_CASE("The scale gizmo turns with the entity and scales by the travel along 
 	CHECK(ScaledValue(1, 0, 0) == Catch::Approx(0.01F));     // never quite nothing
 	CHECK(ScaledValue(-1, 0.5F, 0) == Catch::Approx(-0.5F)); // the sign (a mirror) is kept
 	CHECK(ScaledValue(1, -2, 0) == Catch::Approx(-2.0F));    // dragging past zero mirrors
+}
+
+TEST_CASE("Locked and hidden entities, and their children, cannot be picked or box-selected", "[editor][viewport]")
+{
+	Registry registry;
+	const Camera camera = MakeCamera();
+	const Entity ground = AddBox(registry, 0, 0, 40, 0);
+	const Entity tile = AddBox(registry, 5, 5, 10, 0);
+	registry.Add<engine::ecs::Parent>(tile, engine::ecs::Parent{.entity = ground});
+	const Position inside{8, 8};
+
+	CHECK(PickEntity(registry, camera, inside) == tile);
+
+	registry.Add<engine::ecs::Locked>(ground);
+	CHECK(engine::editor::IsLocked(registry, tile)); // locked through its parent
+	CHECK(PickEntity(registry, camera, inside) == Entity::Null);
+	CHECK(engine::editor::EntitiesInBox(registry, camera, engine::editor::ScreenRect{0, 0, 50, 50}).empty());
+
+	registry.Remove<engine::ecs::Locked>(ground);
+	registry.Add<engine::graphics::Hidden>(tile);
+	CHECK(engine::editor::IsHidden(registry, tile));
+	CHECK(PickEntity(registry, camera, inside) == ground);
 }

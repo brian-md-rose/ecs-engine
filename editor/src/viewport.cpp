@@ -8,7 +8,9 @@
 #include <numbers>
 
 #include "ecs/hierarchy.hpp"
+#include "ecs/locked.hpp"
 #include "graphics/font.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
@@ -175,6 +177,33 @@ namespace engine::editor
 		return true;
 	}
 
+	namespace
+	{
+		// Whether the entity or an ancestor has Tag. Stops after a few hundred steps so a Parent loop cannot hang.
+		template <typename Tag>
+		bool HasInChain(const ecs::Registry& registry, ecs::Entity entity)
+		{
+			for (int depth = 0; depth < 256 && entity != ecs::Entity::Null; ++depth)
+			{
+				if (registry.HasComponent<Tag>(entity)) return true;
+				const auto* parent = registry.TryGetComponent<ecs::Parent>(entity);
+				if (parent == nullptr) break;
+				entity = parent->entity;
+			}
+			return false;
+		}
+	} // namespace
+
+	bool IsLocked(const ecs::Registry& registry, ecs::Entity entity)
+	{
+		return HasInChain<ecs::Locked>(registry, entity);
+	}
+
+	bool IsHidden(const ecs::Registry& registry, ecs::Entity entity)
+	{
+		return HasInChain<graphics::Hidden>(registry, entity);
+	}
+
 	ecs::Entity PickEntity(const ecs::Registry& registry, const graphics::Camera& camera, graphics::Position point)
 	{
 		ecs::Entity best = ecs::Entity::Null;
@@ -183,6 +212,7 @@ namespace engine::editor
 		{
 			const std::optional<ScreenRect> rect = EntityScreenRect(registry, entity, camera);
 			if (!rect) continue;
+			if (IsLocked(registry, entity) || IsHidden(registry, entity)) continue;
 			if (IsTurned(registry, entity))
 			{
 				if (!QuadContains(*EntityScreenCorners(registry, entity, camera), point)) continue;
@@ -214,6 +244,7 @@ namespace engine::editor
 		{
 			const std::optional<ScreenRect> rect = EntityScreenRect(registry, entity, camera);
 			if (!rect) continue;
+			if (IsLocked(registry, entity) || IsHidden(registry, entity)) continue;
 			const bool overlaps = IsTurned(registry, entity)
 			                          ? QuadOverlaps(*EntityScreenCorners(registry, entity, camera), box)
 			                          : rect->Overlaps(box);

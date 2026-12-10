@@ -19,10 +19,12 @@
 
 #include "core/json.hpp"
 #include "ecs/hierarchy.hpp"
+#include "ecs/locked.hpp"
 #include "ecs/name.hpp"
 #include "ecs/typeregistry.hpp"
 #include "editor/assetdrag.hpp"
 #include "editor/entityops.hpp"
+#include "graphics/hidden.hpp"
 
 namespace engine::editor
 {
@@ -59,6 +61,24 @@ namespace engine::editor
 			std::size_t command = 0; // Command: an index into PanelState::entityCommands
 		};
 
+		// Adds or removes a tag on the entity, and on the whole selection when the entity is part of it, so one click on
+		// a selected row hides or locks them all. The new state follows the clicked entity's.
+		template <typename Tag>
+		void ToggleTag(Registry& registry, const PanelState& state, Entity entity)
+		{
+			const bool add = !registry.HasComponent<Tag>(entity);
+			std::vector<Entity> targets{entity};
+			if (state.IsSelected(entity)) targets = state.All();
+			for (const Entity target : targets)
+			{
+				if (!registry.IsAlive(target)) continue;
+				if (add && !registry.HasComponent<Tag>(target))
+					registry.Add<Tag>(target, Tag{});
+				else if (!add && registry.HasComponent<Tag>(target))
+					registry.Remove<Tag>(target);
+			}
+		}
+
 		void DrawNode(Registry& registry, const Tree& tree, PanelState& state, Pending& pending, Entity entity,
 		              std::vector<Entity>& path)
 		{
@@ -70,9 +90,15 @@ namespace engine::editor
 			if (!hasChildren) flags |= ImGuiTreeNodeFlags_Leaf;
 			if (state.IsSelected(entity)) flags |= ImGuiTreeNodeFlags_Selected;
 			if (!state.filter.empty()) flags |= ImGuiTreeNodeFlags_DefaultOpen;
+			flags |= ImGuiTreeNodeFlags_AllowOverlap; // the Hide and Lock buttons sit on the row
+			const bool hidden = registry.HasComponent<graphics::Hidden>(entity);
+			const bool locked = registry.HasComponent<ecs::Locked>(entity);
 
 			ImGui::PushID(static_cast<int>(entity.id));
+			const float rowRight = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+			if (hidden) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyleColorVec4(ImGuiCol_TextDisabled));
 			const bool open = ImGui::TreeNodeEx(LabelOf(registry, entity).c_str(), flags);
+			if (hidden) ImGui::PopStyleColor();
 			if (ImGui::IsItemClicked(ImGuiMouseButton_Left) && !ImGui::IsItemToggledOpen())
 			{
 				// Ctrl or Shift adds to the selection (or takes the entity out of it); a plain click selects just it.
@@ -116,6 +142,28 @@ namespace engine::editor
 					pending = {Pending::Kind::Reparent, dropped, entity};
 				}
 				ImGui::EndDragDropTarget();
+			}
+
+			{
+				// H hides (it and what is under it) and L locks; lit when set. Both stay in the scene file.
+				bool first = true;
+				const auto toggle = [&](const char* label, bool on, const char* tip) -> bool
+				{
+					if (first) ImGui::SameLine(rowRight - 44.0F);
+					else ImGui::SameLine(0.0F, 2.0F);
+					first = false;
+					const ImVec4 lit = ImGui::GetStyleColorVec4(ImGuiCol_ButtonActive);
+					if (on) ImGui::PushStyleColor(ImGuiCol_Button, lit);
+					else ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0, 0, 0, 0));
+					const bool pressed = ImGui::SmallButton(label);
+					ImGui::PopStyleColor();
+					if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+					return pressed;
+				};
+				if (toggle("H##hide", hidden, "Hide: not drawn, nor are its children (Viewport, Play and the game)"))
+					ToggleTag<graphics::Hidden>(registry, state, entity);
+				if (toggle("L##lock", locked, "Lock: the Viewport will not pick or move it or its children"))
+					ToggleTag<ecs::Locked>(registry, state, entity);
 			}
 
 			if (open)

@@ -4,10 +4,12 @@
 #include <cstdint>
 
 #include "ecs/hierarchy.hpp"
+#include "ecs/locked.hpp"
 #include "ecs/name.hpp"
 #include "ecs/prefabinstance.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/font.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/interpolation.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
@@ -267,6 +269,8 @@ namespace engine::ecs
 		                                     {.tooltip = "added to the sprite's bottom edge to decide what it stands in front of"});
 		types.Register<ClipRect>("ClipRect").Field("rect", &ClipRect::rect);
 		types.RegisterTag<ScreenSpace>("ScreenSpace");
+		types.RegisterTag<Hidden>("Hidden");
+		types.RegisterTag<ecs::Locked>("Locked");
 		types.Register<Text>("Text")
 		    .Field("value", &Text::value)
 		    .Field("color", &Text::color)

@@ -5,6 +5,7 @@
 #include "ecs/hierarchy.hpp"
 #include "ecs/registry.hpp"
 #include "graphics/clip.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/screenspace.hpp"
 
 namespace engine::graphics
@@ -24,6 +25,7 @@ namespace engine::graphics
 		for (int depth = 0; depth < 256 && entity != ecs::Entity::Null; ++depth)
 		{
 			if (registry.HasComponent<ScreenSpace>(entity)) result.screenSpace = true;
+			if (registry.HasComponent<Hidden>(entity)) result.hidden = true;
 			if (const ClipRect* clip = registry.TryGetComponent<ClipRect>(entity))
 			{
 				result.clip = result.clipped ? Intersect(result.clip, clip->rect) : clip->rect;
