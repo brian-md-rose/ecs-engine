@@ -1,8 +1,8 @@
 #pragma once
 
 #include <filesystem>
-#include <map>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,13 +44,11 @@ namespace engine::editor
 		// (inside the bar), and dialogs draws popups, called right after, outside the bar. Either may be empty.
 		void SetMenuBar(std::function<void()> bar, std::function<void()> dialogs = {})
 		{
-			overlay.SetMenuBar(
-			    [this, userBar = std::move(bar)]
-			    {
-				    if (userBar) userBar();
-				    DrawBuiltInMenus();
-			    },
-			    std::move(dialogs));
+			overlay.SetMenuBar([this, userBar = std::move(bar)]
+			{
+				if (userBar) userBar();
+				DrawBuiltInMenus();
+			}, std::move(dialogs));
 		}
 
 		// Where a panel sits in the default layout (used when there is no saved layout, and by Panels > Reset layout).
@@ -69,6 +67,7 @@ namespace engine::editor
 
 		// Opens or closes the panel called name; false when there is none.
 		bool SetPanelOpen(std::string_view name, bool open) { return overlay.SetPanelOpen(name, open); }
+		[[nodiscard]] bool IsPanelOpen(std::string_view name) const { return overlay.IsPanelOpen(name); }
 
 		// The size the panel called name opens at the first time (a saved layout wins later); false when there is none.
 		bool SetPanelSize(std::string_view name, float width, float height)

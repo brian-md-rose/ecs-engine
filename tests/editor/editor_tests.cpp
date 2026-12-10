@@ -204,6 +204,42 @@ TEST_CASE("Panels start docked in the default layout, and the layout is saved wi
 	std::filesystem::remove(layoutFile, ignored);
 }
 
+TEST_CASE("Which panels are open is saved with the layout and restored next session", "[editor][application]")
+{
+	const std::filesystem::path layoutFile = std::filesystem::temp_directory_path() / "ecs-engine-open-test.ini";
+	std::error_code ignored;
+	std::filesystem::remove(layoutFile, ignored);
+	bool skipped = false;
+	const auto session = [&](bool firstSession, bool& aOpen)
+	{
+		Application app(TestConfig());
+		ScriptedGame game;
+		game.pressF1 = false;
+		engine::editor::Editor editor;
+		editor.AddPanel("PanelA", [] {});
+		editor.AddPanel("PanelB", [] {});
+		editor.SetPanelOpen("PanelA", true); // the host's default; a saved layout wins
+		editor.SetPanelOpen("PanelB", true);
+		game.onUpdate = [&](int update)
+		{
+			if (firstSession && update == 2) editor.SetPanelOpen("PanelA", false);
+		};
+		editor.SetVisible(true);
+		editor.SetLayoutFile(layoutFile);
+		app.SetEditorHost(&editor);
+		if (app.Run(game) != 0) skipped = true;
+		aOpen = editor.IsPanelOpen("PanelA");
+	};
+	bool first = true;
+	bool second = true;
+	session(true, first);
+	if (skipped) SKIP("no offscreen video driver");
+	session(false, second);
+	CHECK_FALSE(first);
+	CHECK_FALSE(second);
+	std::filesystem::remove(layoutFile, ignored);
+}
+
 TEST_CASE("The editor swallows F1 but never a quit request", "[editor][application]")
 {
 	Application app(TestConfig());
