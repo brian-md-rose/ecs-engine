@@ -261,7 +261,6 @@ int main(int argc, char** argv)
 	             .dataFolder = AssetFolder() / "data",
 	             .onPlay = StartPlay,
 	             .onPlayOpenScene = StartPlayOpenScene,
-	             .playOptionsFile = logFolder.empty() ? std::filesystem::path() : logFolder / "editor-play.txt",
 	             .onPlayFrom = StartPlayFrom,
 	             .entityCommands = HierarchyCommands(),
 	             .gridTool = MazePainter()});

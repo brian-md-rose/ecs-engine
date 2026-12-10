@@ -702,33 +702,26 @@ TEST_CASE("A game's own inspectors, commands and menu reach the panels", "[edito
 	CHECK(ran == 2);
 }
 
-TEST_CASE("onPlayOpenScene runs after onPlay unless Play the open scene is off, and the choice is remembered",
-          "[editor][game]")
+TEST_CASE("onPlayOpenScene runs for Play Open Scene and not for Play From Start", "[editor][game]")
 {
-	const std::filesystem::path folder = TempFolder("playopen");
 	int calls = 0;
-	{
-		engine::editor::Editor editor;
-		EditorGameConfig config = MakeConfig(folder);
-		config.playOptionsFile = folder / "play.txt";
-		config.onPlayOpenScene = [&](engine::ecs::World&)
-		{
-			++calls;
-			return std::string();
-		};
-		EditorGame game(editor, std::move(config));
-		REQUIRE(game.IsValid());
-		CHECK(game.PlayOpenScene());
-		REQUIRE(game.StartPlay());
-		CHECK(calls == 1);
-		game.StopPlay();
-		game.SetPlayOpenScene(false);
-		REQUIRE(game.StartPlay());
-		CHECK(calls == 1);
-	}
 	engine::editor::Editor editor;
-	EditorGameConfig config = MakeConfig(folder);
-	config.playOptionsFile = folder / "play.txt";
+	EditorGameConfig config = MakeConfig(TempFolder("playopen"));
+	config.onPlayOpenScene = [&](engine::ecs::World&)
+	{
+		++calls;
+		return std::string();
+	};
 	EditorGame game(editor, std::move(config));
-	CHECK_FALSE(game.PlayOpenScene()); // read back from the file
+	REQUIRE(game.IsValid());
+	REQUIRE(game.StartPlay()); // Play Open Scene is the default
+	CHECK(calls == 1);
+	game.StopPlay();
+	REQUIRE(game.StartPlay(false)); // Play From Start
+	CHECK(calls == 1);
+	CHECK(game.RestartPlay()); // keeps its mode
+	CHECK(calls == 1);
+	game.StopPlay();
+	REQUIRE(game.StartPlay(true));
+	CHECK(calls == 2);
 }

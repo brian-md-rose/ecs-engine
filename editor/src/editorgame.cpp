@@ -155,13 +155,6 @@ namespace engine::editor
 		editor.SetPanelOpen("Viewport", true);
 		editor.SetVisible(true);
 
-		if (!config.playOptionsFile.empty())
-		{
-			std::ifstream options(config.playOptionsFile);
-			std::string line;
-			while (std::getline(options, line))
-				if (line.rfind("playOpenScene=", 0) == 0) playOpenScene = line.find('0', 14) != 14;
-		}
 		const bool asked = !config.openOnStart.empty();
 		if (!config.recentFile.empty())
 		{
@@ -864,9 +857,10 @@ namespace engine::editor
 		return true;
 	}
 
-	bool EditorGame::StartPlay()
+	bool EditorGame::StartPlay(bool openScene)
 	{
 		if (play) return true;
+		playOpenScene = openScene;
 		playFrom.reset();
 		return BeginPlay();
 	}
@@ -874,6 +868,7 @@ namespace engine::editor
 	bool EditorGame::StartPlayFrom(GridCell cell)
 	{
 		if (play || !config.onPlayFrom) return false;
+		playOpenScene = true;
 		playFrom = cell;
 		return BeginPlay();
 	}
@@ -947,16 +942,6 @@ namespace engine::editor
 		ShowIssues("starting Play", loaded.issues);
 		panels->Select(ecs::Entity::Null);
 		return true;
-	}
-
-	void EditorGame::SetPlayOpenScene(bool on)
-	{
-		playOpenScene = on;
-		if (config.playOptionsFile.empty()) return;
-		std::error_code ignored;
-		std::filesystem::create_directories(config.playOptionsFile.parent_path(), ignored);
-		std::ofstream out(config.playOptionsFile, std::ios::trunc);
-		out << "playOpenScene=" << (on ? 1 : 0) << '\n';
 	}
 
 	void EditorGame::StopPlay()
@@ -2258,17 +2243,15 @@ namespace engine::editor
 			}
 			ImGui::MenuItem("Mute", nullptr, &playMuted);
 		}
-		if (!play && ImGui::MenuItem("Play the open scene", nullptr, playOpenScene)) SetPlayOpenScene(!playOpenScene);
-		if (ImGui::MenuItem(play ? "Stop" : "Play", "F5"))
+		if (play)
 		{
-			if (play)
-			{
-				StopPlay();
-			}
-			else
-			{
-				(void)StartPlay();
-			}
+			if (ImGui::MenuItem("Stop", "F5")) StopPlay();
+		}
+		else if (ImGui::BeginMenu("Play"))
+		{
+			if (ImGui::MenuItem("Play Open Scene", "F5")) (void)StartPlay(true);
+			if (ImGui::MenuItem("Play From Start")) (void)StartPlay(false);
+			ImGui::EndMenu();
 		}
 
 		if (play)
