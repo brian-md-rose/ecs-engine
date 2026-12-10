@@ -23,6 +23,7 @@ namespace engine::editor
 	{
 		std::size_t filesChanged = 0;
 		std::size_t replaced = 0;
+		std::size_t skipped = 0; // files that could not be read (a parse error), so any name in them was not changed
 		std::string error;
 	};
 

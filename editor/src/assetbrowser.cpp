@@ -401,6 +401,9 @@ namespace engine::editor
 			                                std::to_string(outcome.filesChanged) + " file(s)"
 			                          : "renamed " + oldName + ", but " + outcome.error + "; " +
 			                                std::to_string(outcome.filesChanged) + " file(s) were updated";
+			if (outcome.skipped > 0)
+				state.renameMessage += "; " + std::to_string(outcome.skipped) +
+				                       " file(s) could not be read and were not checked";
 			state.openRename = false;
 		}
 

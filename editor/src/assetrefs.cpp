@@ -116,7 +116,11 @@ namespace engine::editor
 			for (const std::filesystem::path& file : files)
 			{
 				core::JsonResult loaded = core::LoadJson(file);
-				if (!loaded.value) continue;
+				if (!loaded.value)
+				{
+					++outcome.skipped;
+					continue;
+				}
 				std::size_t count = 0;
 				Walk(*loaded.value, wanted,
 				     [&](const std::string&, const std::string&, const std::string&, core::JsonValue& value)
@@ -239,14 +243,17 @@ namespace engine::editor
 	                            const std::string& newName)
 	{
 		if (newName.empty() || newName.find("..") != std::string::npos || newName.find('\\') != std::string::npos ||
-		    newName.front() == '/' || newName.find(':') != std::string::npos)
+		    newName.front() == '/' || newName.back() == '/' || newName.find("//") != std::string::npos ||
+		    newName.find(':') != std::string::npos)
 			return "not a path inside the assets folder: " + newName;
 		const std::filesystem::path from = assetsFolder / oldName;
 		const std::filesystem::path to = assetsFolder / newName;
 		if (from.extension() != to.extension()) return "keep the extension " + from.extension().string();
 		std::error_code error;
 		if (!std::filesystem::exists(from, error)) return "can't find " + oldName + "; Rescan";
-		if (std::filesystem::exists(to, error)) return newName + " already exists";
+		// A name that differs only in case is the same file on Windows: that is a rename, not a clash.
+		if (std::filesystem::exists(to, error) && !(newName != oldName && std::filesystem::equivalent(from, to, error)))
+			return newName + " already exists";
 		if (!std::filesystem::is_directory(to.parent_path(), error)) return "there is no folder " + to.parent_path().string();
 		std::filesystem::rename(from, to, error);
 		if (error) return "can't rename the file: " + error.message();

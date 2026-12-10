@@ -99,6 +99,12 @@ TEST_CASE("Renaming rewrites only the matching asset fields", "[editor][assets]"
 	CHECK(*voice.Find("note")->AsString() == "music/old.ogg");
 	CHECK(*voice.Find("clip")->AsString() == "music/new.ogg");
 
+	// A scene that does not parse is counted, not silently passed over.
+	Write(folder / "scenes" / "broken.json", "{ not json");
+	const auto withBroken = ListJsonFiles({folder / "scenes"});
+	CHECK(RenameAssetReferences(types, withBroken, AssetKind::Sound, "music/new.ogg", "music/n2.ogg").skipped == 1);
+	std::filesystem::remove(folder / "scenes" / "broken.json");
+
 	const RenameOutcome prefab = RenamePrefabReferences(files, "npc", "villager");
 	CHECK(prefab.replaced == 1);
 	CHECK(FindPrefabReferences(files, "villager").size() == 1);
@@ -129,6 +135,8 @@ TEST_CASE("Renaming a sound or a prefab moves its file and refuses clashes", "[e
 	CHECK_FALSE(RenameSoundFile(folder, "music/old.ogg", "music/taken.ogg").empty());
 	CHECK_FALSE(RenameSoundFile(folder, "music/old.ogg", "music/new.wav").empty()); // extension changes
 	CHECK_FALSE(RenameSoundFile(folder, "music/old.ogg", "../escape.ogg").empty());
+	CHECK_FALSE(RenameSoundFile(folder, "music/old.ogg", "music//x.ogg").empty());
+	CHECK_FALSE(RenameSoundFile(folder, "music/old.ogg", "nofolder/x.ogg").empty());
 	CHECK(RenameSoundFile(folder, "music/old.ogg", "music/new.ogg").empty());
 	CHECK(std::filesystem::exists(folder / "music" / "new.ogg"));
 	CHECK_FALSE(std::filesystem::exists(folder / "music" / "old.ogg"));
