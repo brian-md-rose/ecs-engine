@@ -95,7 +95,9 @@ TEST_CASE("Renaming rewrites only the matching asset fields", "[editor][assets]"
 	// The note field, with the same old text, was left alone.
 	const auto reread = engine::core::LoadJson(folder / "scenes" / "a.json");
 	REQUIRE(reread.value);
-	const auto& voice = *(*reread.value->Find("entities"))[0].Find("components")->Find("Voice");
+	const engine::core::JsonValue& entities = *reread.value->Find("entities");
+	const engine::core::JsonValue& first = entities[0];
+	const engine::core::JsonValue& voice = *first.Find("components")->Find("Voice");
 	CHECK(*voice.Find("note")->AsString() == "music/old.ogg");
 	CHECK(*voice.Find("clip")->AsString() == "music/new.ogg");
 
