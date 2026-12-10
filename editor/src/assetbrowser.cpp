@@ -488,7 +488,7 @@ namespace engine::editor
 							ImGui::PushID(static_cast<int>(i));
 							if (ImGui::Selectable(row.c_str(), false) && inScene && hooks.openScene)
 							{
-								if (!hooks.openScene(file)) state.renameMessage = "could not open " + file;
+								if (!hooks.openScene(file)) state.renameMessage = "could not open " + file + " (save or undo the open scene's changes first)";
 							}
 							if (ImGui::IsItemHovered())
 								ImGui::SetTooltip(inScene ? "Click to open this scene" : "A prefab file");
