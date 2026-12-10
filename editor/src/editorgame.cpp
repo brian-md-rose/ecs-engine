@@ -2123,6 +2123,19 @@ namespace engine::editor
 	void EditorGame::DrawMenuBar()
 	{
 		HandleShortcuts();
+		panels->canSavePrefab = Editing() && !config.assetFolder.empty();
+		if (panels->savePrefabRequested)
+		{
+			panels->savePrefabRequested = false;
+			panels->Prune(edit->world.registry);
+			if (panels->canSavePrefab && !panels->selected.IsNull())
+			{
+				prefabName = PrefabNameOf(edit->world.registry, panels->selected);
+				message.clear();
+				dialog = Dialog::SavePrefab;
+				openDialog = true;
+			}
+		}
 		if (ImGui::BeginMenu("Edit"))
 		{
 			if (ImGui::MenuItem("Undo", "Ctrl+Z", false, CanUndo())) (void)Undo();

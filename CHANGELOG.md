@@ -9,6 +9,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+
+- Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
+
 ## [0.16.0] - 2026-12-09
 
 ### Added
