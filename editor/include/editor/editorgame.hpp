@@ -18,8 +18,8 @@
 #include "editor/entitypanels.hpp"
 #include "editor/gridtool.hpp"
 #include "editor/profilerpanel.hpp"
-#include "editor/tableedit.hpp"
 #include "editor/tablegrid.hpp"
+#include "editor/tableedit.hpp"
 #include "editor/viewport.hpp"
 #include "graphics/renderer.hpp"
 
@@ -64,11 +64,10 @@ namespace engine::editor
 		// named on the command line. If it can't be opened the message says so and the editor starts on a new scene.
 		std::string openOnStart = {};
 
-		// A game's data tables (engine::data) and the folder they load from, for the Data tables panel: a read-only
-		// view of every table's rows, with a filter and a Reload button. The editor also looks at the files about once
-		// a second and reloads them when one changed (the tables keep their old rows if the new files have mistakes),
-		// and puts what is wrong in the Issues panel. Null, the default, adds no panel. The tables must outlive the
-		// editor.
+		// A game's data tables (engine::data) and the folder they load from, for the Data tables panel: a read-only view
+		// of every table's rows, with a filter and a Reload button. The editor also looks at the files about once a
+		// second and reloads them when one changed (the tables keep their old rows if the new files have mistakes), and
+		// puts what is wrong in the Issues panel. Null, the default, adds no panel. The tables must outlive the editor.
 		data::DataTables* dataTables = nullptr;
 		std::filesystem::path dataFolder = {};
 
@@ -83,9 +82,9 @@ namespace engine::editor
 		// empty string. No hook leaves the game to start as it would.
 		std::function<std::string(ecs::World&)> onPlay = nullptr;
 
-		// Called right after onPlay when "Play the open scene" is on (the default): the game should start on what the
-		// scene holds and not put its own start screen on top of it (Tangle Run skips its title screen). Same return as
-		// onPlay. With the option off, or no hook, the game starts as it would.
+		// Called right after onPlay when "Play the open scene" is on (the default): the game should start on what the scene
+		// holds and not put its own start screen on top of it (Tangle Run skips its title screen). Same return as onPlay.
+		// With the option off, or no hook, the game starts as it would.
 		std::function<std::string(ecs::World&)> onPlayOpenScene = nullptr;
 
 		// Where the Play options (Play the open scene) are kept between sessions; empty keeps them for this run only.
@@ -152,11 +151,11 @@ namespace engine::editor
 		std::string savedText;           // the scene as last saved or loaded, to see changes against
 		bool dirty = false;
 		int framesSinceCheck = 0;
-		std::string message;       // the last problem, shown in the menu bar
+		std::string message; // the last problem, shown in the menu bar
 		std::string loggedMessage; // the problem last written to the Console, so each is logged once
 
-		// Something that went well (saved, reloaded): written to the Console, not kept in the menu bar. Like the
-		// message it replaces, it clears an earlier problem from the menu bar.
+		// Something that went well (saved, reloaded): written to the Console, not kept in the menu bar. Like the message it
+		// replaces, it clears an earlier problem from the menu bar.
 		void Note(const std::string& text);
 
 		// Everything the last load, save or Play start reported, for the Issues panel (the menu bar only has room for
@@ -167,23 +166,23 @@ namespace engine::editor
 			std::string path;
 			std::string message;
 		};
-		std::string issuesSource;                         // what the issues are about, such as "opening level1.json"
-		double dataLookTimer = 0.0;                       // seconds since the data files were last looked at
-		int dataTable = 0;                                // the table the Data tables panel shows
-		std::string dataFilter;                           // the Data tables panel's row filter
+		std::string issuesSource; // what the issues are about, such as "opening level1.json"
+		double dataLookTimer = 0.0;     // seconds since the data files were last looked at
+		int dataTable = 0;              // the table the Data tables panel shows
+		std::string dataFilter;         // the Data tables panel's row filter
 		std::uint64_t gridGeneration = ~std::uint64_t{0}; // the tables' generation dataGrid was built from
-		int gridTable = -1;                               // the table dataGrid shows
+		int gridTable = -1;             // the table dataGrid shows
 		TableGrid dataGrid;
 		std::vector<std::size_t> dataShown; // the rows of dataGrid that match dataFilter
 		std::string dataShownFilter;        // the filter dataShown was worked out for
 		bool dataShownStale = true;
-		std::optional<TableEdit> dataEdit;    // the table being edited in the Data tables panel, if any
-		int dataEditRow = -1;                 // the selected row of dataEdit
+		std::optional<TableEdit> dataEdit; // the table being edited in the Data tables panel, if any
+		int dataEditRow = -1;              // the selected row of dataEdit
 		std::uint64_t dataEditGeneration = 0; // the tables' generation dataEdit was opened at
-		int dataCellRow = -1;                 // the cell being typed in, if any
+		int dataCellRow = -1;              // the cell being typed in, if any
 		int dataCellColumn = -1;
 		std::string dataCellText;
-		std::string dataEditError; // why the last edit was refused
+		std::string dataEditError;         // why the last edit was refused
 		std::vector<ShownIssue> shownIssues;
 		Action pendingAction = Action::None;
 		std::string pendingName;
@@ -212,9 +211,9 @@ namespace engine::editor
 		SDL_Texture* gameTargetHandle = nullptr;
 		ViewTransform gameView;
 		bool split = false;
-		bool gameDrawn = false;    // the Game panel was drawn since the last Render
-		bool gameActive = false;   // the Game panel had the pointer or focus last frame (the game gets the keys then)
-		bool showGizmos = true;    // the selection outline and gizmo are drawn on the Viewport
+		bool gameDrawn = false;  // the Game panel was drawn since the last Render
+		bool gameActive = false; // the Game panel had the pointer or focus last frame (the game gets the keys then)
+		bool showGizmos = true;  // the selection outline and gizmo are drawn on the Viewport
 		bool showSnapGrid = false; // lines at every snap size are drawn over the Viewport
 		// The grid tool's brush: select (the usual click and drag), a palette entry (its index), or erase.
 		static constexpr std::size_t kRecentScenes = 8; // how many scene names are kept
@@ -223,7 +222,7 @@ namespace engine::editor
 		static constexpr int kBrushCopy = -3;  // drag a rectangle of cells to copy it as a stamp
 		static constexpr int kBrushStamp = -4; // click to put the copied cells down
 		int brush = kBrushSelect;
-		std::vector<char> overlayOn;               // which of the grid tool's overlays are switched on
+		std::vector<char> overlayOn; // which of the grid tool's overlays are switched on
 		GridShape gridShape = GridShape::Freehand; // how a palette brush or the eraser is dragged
 		std::optional<GridCell> shapeStart;        // where a line, rectangle or copy drag began
 		GridStamp stamp;                           // the cells last copied
