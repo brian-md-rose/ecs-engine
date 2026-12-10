@@ -11,6 +11,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 
+- Editor: Assets panel **Find references** and **Rename...** for the selected sprite, sound or prefab (`editor/assetrefs.hpp`, `AssetBrowserHooks`): lists every scene and prefab field that names it, and renames the asset (a manifest line, a sound file or a prefab file) together with those names. Fonts can be searched but not renamed; names in C++ are not touched.
 - Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
 - `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
 - Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.
