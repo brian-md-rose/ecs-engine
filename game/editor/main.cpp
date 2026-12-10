@@ -170,7 +170,12 @@ namespace
 	// already goes straight to Playing.
 	std::string StartPlayOpenScene(engine::ecs::World& world)
 	{
-		if (!game::HasSceneMaze(world.registry)) world.resources.Get<game::GameScenes>().skipTitleOnce = true;
+		if (!game::HasSceneMaze(world.registry))
+		{
+			world.resources.Get<game::GameScenes>().skipTitleOnce = true;
+			// The scene was loaded unscoped; without this its entities outlive the Title and draw over the maze.
+			game::ScopeOpenSceneToTitle(world);
+		}
 		return {};
 	}
 

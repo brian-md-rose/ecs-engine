@@ -44,6 +44,12 @@ namespace game
 	// returned list is empty).
 	std::vector<engine::ecs::Entity> SpawnScene(engine::ecs::World& world, std::string_view name);
 
+	// For a scene the editor loaded straight into the game's world (Play the open scene, not through SpawnScene):
+	// scopes every
+	// entity not already scoped to the Title, so leaving the Title (Start, Options) takes it away. Without this the scene
+	// stays on screen over the maze the game spawns next.
+	void ScopeOpenSceneToTitle(engine::ecs::World& world);
+
 	// SpawnScene, with every entity scoped to the state T = scope, so leaving that state takes them away.
 	template <typename T>
 	std::vector<engine::ecs::Entity> SpawnScene(engine::ecs::World& world, std::string_view name, T scope)

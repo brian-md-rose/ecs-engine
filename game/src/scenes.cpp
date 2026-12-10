@@ -129,3 +129,18 @@ namespace game
 		return loaded.entities;
 	}
 } // namespace game
+
+namespace game
+{
+	void ScopeOpenSceneToTitle(engine::ecs::World& world)
+	{
+		for (const engine::ecs::Entity entity : world.registry.AllEntities())
+		{
+			if (world.registry.HasComponent<engine::ecs::DespawnOnExit<Screen>>(entity) ||
+			    world.registry.HasComponent<engine::ecs::DespawnOnEnter<Screen>>(entity))
+				continue;
+			world.registry.Add<engine::ecs::DespawnOnExit<Screen>>(entity,
+			                                                       engine::ecs::DespawnOnExit<Screen>{Screen::Title});
+		}
+	}
+} // namespace game

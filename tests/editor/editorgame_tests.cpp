@@ -725,3 +725,26 @@ TEST_CASE("onPlayOpenScene runs for Play Open Scene and not for Play From Start"
 	REQUIRE(game.StartPlay(true));
 	CHECK(calls == 2);
 }
+
+TEST_CASE("Opening another scene removes every entity of the one that was open", "[editor][game]")
+{
+	const auto folder = TempFolder("switchscenes");
+	engine::editor::Editor editor;
+	EditorGame game(editor, MakeConfig(folder));
+	REQUIRE(game.IsValid());
+
+	for (int i = 0; i < 5; ++i)
+		AddMover(game.EditWorld(), "title" + std::to_string(i), static_cast<float>(i));
+	REQUIRE(game.SaveSceneAs("title"));
+	game.NewScene();
+	for (int i = 0; i < 3; ++i)
+		AddMover(game.EditWorld(), "maze" + std::to_string(i), static_cast<float>(i));
+	REQUIRE(game.SaveSceneAs("level1"));
+
+	REQUIRE(game.OpenScene("title.json"));
+	CHECK(game.EditWorld().registry.AllEntities().size() == 5);
+	REQUIRE(game.OpenScene("level1.json"));
+	CHECK(game.EditWorld().registry.AllEntities().size() == 3);
+	REQUIRE(game.OpenScene("title.json"));
+	CHECK(game.EditWorld().registry.AllEntities().size() == 5);
+}
