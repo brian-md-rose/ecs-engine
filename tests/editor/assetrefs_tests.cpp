@@ -93,9 +93,11 @@ TEST_CASE("Renaming rewrites only the matching asset fields", "[editor][assets]"
 	CHECK(FindAssetReferences(types, files, AssetKind::Sound, "music/new.ogg").size() == 1);
 
 	// The note field, with the same old text, was left alone.
-	const auto text = engine::core::ReadTextFile(folder / "scenes" / "a.json");
-	REQUIRE(text);
-	CHECK(text->find("\"note\": \"music/old.ogg\"") != std::string::npos);
+	const auto reread = engine::core::LoadJson(folder / "scenes" / "a.json");
+	REQUIRE(reread.value);
+	const auto& voice = *(*reread.value->Find("entities"))[0].Find("components")->Find("Voice");
+	CHECK(*voice.Find("note")->AsString() == "music/old.ogg");
+	CHECK(*voice.Find("clip")->AsString() == "music/new.ogg");
 
 	const RenameOutcome prefab = RenamePrefabReferences(files, "npc", "villager");
 	CHECK(prefab.replaced == 1);

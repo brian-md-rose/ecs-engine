@@ -1,9 +1,9 @@
 #include "editor/assetrefs.hpp"
 
 #include <algorithm>
+#include <cstdint>
 #include <fstream>
 #include <functional>
-#include <optional>
 #include <system_error>
 
 #include "core/json.hpp"

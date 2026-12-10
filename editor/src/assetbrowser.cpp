@@ -452,8 +452,11 @@ namespace engine::editor
 				if (ImGui::Button("Rename")) RenameNow(catalog, sceneFolder, state, hooks, thumbnails);
 				if (!blocker.empty() || state.renameTo.empty()) ImGui::EndDisabled();
 				ImGui::SameLine();
-				if (ImGui::Button(state.openRename ? "Cancel" : "Close") || !state.openRename)
+				if (ImGui::Button("Cancel") || !state.openRename)
+				{
+					state.openRename = false;
 					ImGui::CloseCurrentPopup();
+				}
 				ImGui::EndPopup();
 			}
 			else if (!state.renameMessage.empty() && !state.openRename)
