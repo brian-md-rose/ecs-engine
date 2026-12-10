@@ -10,6 +10,7 @@
 #include "graphics/camera.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/drawbatch.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/sprite.hpp"
 
@@ -782,4 +783,26 @@ TEST_CASE("Markup text draws its colours and only the visible bytes", "[graphics
 	registry.GetComponent<Text>(entity).visibleBytes = 0;
 	batch.Build(registry, AtlasSettings(&font));
 	CHECK(batch.ItemCount() == 0);
+}
+
+TEST_CASE("A Hidden entity and its children are not drawn", "[graphics][batch]")
+{
+	using engine::ecs::Parent;
+	Registry registry;
+	const Entity parent = AddRectangle(registry, {10.0f, 20.0f}, 0);
+	const Entity child = AddRectangle(registry, {30.0f, 20.0f}, 0);
+	registry.Add<Parent>(child, Parent{.entity = parent});
+	AddRectangle(registry, {50.0f, 20.0f}, 0);
+
+	DrawBatch batch;
+	batch.Build(registry, kCamera);
+	CHECK(batch.Vertices().size() == 12);
+
+	registry.Add<engine::graphics::Hidden>(parent);
+	batch.Build(registry, kCamera);
+	CHECK(batch.Vertices().size() == 4); // only the unrelated rectangle
+
+	registry.Remove<engine::graphics::Hidden>(parent);
+	batch.Build(registry, kCamera);
+	CHECK(batch.Vertices().size() == 12);
 }

@@ -154,6 +154,7 @@ namespace engine::graphics
 			int zoom;
 			bool clipped;
 			PixelRect clip;
+			bool hidden = false; // it or an ancestor has Hidden: nothing is drawn
 		};
 		const auto place = [&registry, &camera, &worldPosition](ecs::Entity entity, const Transform& transform)
 		{
@@ -161,12 +162,14 @@ namespace engine::graphics
 			const Ancestry ancestry = ResolveAncestry(registry, entity);
 			if (ancestry.screenSpace)
 			{
-				return Placement{.screen = world, .zoom = 1, .clipped = ancestry.clipped, .clip = ancestry.clip};
+				return Placement{.screen = world, .zoom = 1, .clipped = ancestry.clipped, .clip = ancestry.clip,
+				                 .hidden = ancestry.hidden};
 			}
 			return Placement{.screen = camera.WorldToScreen(world),
 			                 .zoom = camera.EffectiveZoom(),
 			                 .clipped = ancestry.clipped,
-			                 .clip = ancestry.clip};
+			                 .clip = ancestry.clip,
+			                 .hidden = ancestry.hidden};
 		};
 		// Whether a width x height box at topLeft shows: inside the view and inside its clip.
 		const auto visible = [&camera](const Placement& placement, Position topLeft, float width, float height)
@@ -178,7 +181,7 @@ namespace engine::graphics
 		// Puts text's glyphs, laid out from placement, into the entries. Nothing without an atlas and a font.
 		const auto emitText = [this, &settings, hasAtlas, &visible](const Placement& placement, const Text& text)
 		{
-			if (!hasAtlas || settings.font == nullptr) return;
+			if (!hasAtlas || settings.font == nullptr || placement.hidden) return;
 			const BitmapFont& font = *settings.font;
 			// Zoom magnifies the text as a whole: its glyphs, spacing and wrap width.
 			const int scale = std::max(text.scale, 1) * placement.zoom;
@@ -222,6 +225,7 @@ namespace engine::graphics
 		    [this, &place, &visible](ecs::Entity entity, const Transform& transform, const Shape& shape)
 		{
 			const Placement placement = place(entity, transform);
+			if (placement.hidden) return;
 			Shape drawn = shape;
 			const auto factor = static_cast<float>(placement.zoom);
 			drawn.width *= factor;
@@ -247,6 +251,7 @@ namespace engine::graphics
 			    [this, &registry, &place, &visible](ecs::Entity entity, const Transform& transform, const Sprite& sprite)
 			{
 				const Placement placement = place(entity, transform);
+				if (placement.hidden) return;
 				const Position screen = Snap(placement.screen);
 				// Its own size if it has one (stretched), else the picture's, magnified by the zoom.
 				const auto width =
@@ -282,6 +287,7 @@ namespace engine::graphics
 				const auto* tileset = registry.TryGetComponent<tilemap::Tileset>(layer.tileset);
 				if (tileset == nullptr || tileset->tileWidth <= 0 || tileset->tileHeight <= 0) return;
 				const Placement placement = place(entity, transform);
+				if (placement.hidden) return;
 				const Position origin = Snap(placement.screen);
 				const auto cellWidth = static_cast<float>(tileset->tileWidth * placement.zoom);
 				const auto cellHeight = static_cast<float>(tileset->tileHeight * placement.zoom);

@@ -19,6 +19,7 @@ namespace engine::ui
 		const graphics::Ancestry ancestry = graphics::ResolveAncestry(registry, entity);
 		PointerPoint point;
 		point.position = ancestry.screenSpace ? mouse.position : camera.ScreenToWorld(mouse.position);
+		point.hidden = ancestry.hidden;
 		if (ancestry.clipped)
 		{
 			// The clip is in screen pixels whatever space the entity is in.
@@ -36,7 +37,7 @@ namespace engine::ui
 	{
 		if (!mouse.inside) return false;
 		const PointerPoint point = PointerInSpaceOf(registry, entity, mouse, camera);
-		if (!point.inClip) return false;
+		if (!point.inClip || point.hidden) return false;
 		const graphics::Position& at = transform.position;
 		return point.position.x >= at.x && point.position.x < at.x + hitbox.width && point.position.y >= at.y &&
 		       point.position.y < at.y + hitbox.height;

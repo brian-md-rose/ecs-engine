@@ -129,6 +129,7 @@ namespace engine::ui
 	{
 		graphics::Position position{};
 		bool inClip = true; // false when the entity is clipped and the pointer is outside the clip
+		bool hidden = false; // the entity or an ancestor has graphics::Hidden: it is not drawn, so it takes no pointer
 	};
 	[[nodiscard]] PointerPoint PointerInSpaceOf(ecs::Registry& registry, ecs::Entity entity, const input::Mouse& mouse,
 	                                            const graphics::Camera& camera);

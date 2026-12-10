@@ -11,10 +11,11 @@ namespace engine::ecs
 namespace engine::graphics
 {
 	// What an entity inherits from itself and its ancestors (through ecs::Parent): ScreenSpace if any
-	// of them has it, and every ClipRect among them, intersected.
+	// of them has it, Hidden if any of them has it, and every ClipRect among them, intersected.
 	struct Ancestry
 	{
 		bool screenSpace = false;
+		bool hidden = false; // Hidden on the entity or any ancestor: it is not drawn
 		bool clipped = false;
 		PixelRect clip{}; // meaningful when clipped; zero-sized if the clips don't overlap
 	};

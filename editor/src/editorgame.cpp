@@ -1617,6 +1617,7 @@ namespace engine::editor
 			dragged.clear();
 			for (const ecs::Entity entity : SelectionRoots(world.registry, *panels))
 			{
+				if (IsLocked(world.registry, entity)) continue; // a locked entity stays where it is
 				if (const auto at = MovablePosition(world.registry, entity))
 					dragged.push_back({entity, *at, MovableRotation(world.registry, entity).value_or(0.0F),
 					                   MovableScale(world.registry, entity).value_or(graphics::Scale{})});
@@ -2039,6 +2040,7 @@ namespace engine::editor
 			{
 				for (const ecs::Entity entity : SelectionRoots(registry, *panels))
 				{
+					if (IsLocked(registry, entity)) continue;
 					if (const auto at = MovablePosition(registry, entity))
 						(void)SetMovablePosition(registry, entity,
 						                         DragTarget(*at, LocalDelta(registry, entity, by), false,

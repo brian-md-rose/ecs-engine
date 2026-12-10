@@ -37,6 +37,11 @@ namespace engine::editor
 	[[nodiscard]] std::optional<ScreenRect> EntityScreenRect(const ecs::Registry& registry, ecs::Entity entity,
 	                                                         const graphics::Camera& camera);
 
+	// Whether the entity or any ancestor has ecs::Locked (the Viewport will not pick or move it) or graphics::Hidden
+	// (it is not drawn, so it cannot be picked either).
+	[[nodiscard]] bool IsLocked(const ecs::Registry& registry, ecs::Entity entity);
+	[[nodiscard]] bool IsHidden(const ecs::Registry& registry, ecs::Entity entity);
+
 	// The entity drawn at point (logical pixels): the highest layer wins, and on a tie the later one in the
 	// registry. Entity::Null if nothing is there.
 	[[nodiscard]] ecs::Entity PickEntity(const ecs::Registry& registry, const graphics::Camera& camera,

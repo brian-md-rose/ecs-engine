@@ -7,6 +7,7 @@
 #include "ecs/scheduler.hpp"
 #include "ecs/world.hpp"
 #include "graphics/clip.hpp"
+#include "graphics/hidden.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/transform.hpp"
 #include "input/input.hpp"
@@ -328,4 +329,20 @@ TEST_CASE("The pointer system does nothing without its resource or an input", "[
 	world.resources.Emplace<PointerState>();
 	engine::ui::UiPointerSystem(world, context); // no input
 	CHECK_FALSE(world.resources.Get<PointerState>().overUi);
+}
+
+TEST_CASE("A hidden button, or one under a hidden parent, takes no pointer", "[ui]")
+{
+	Fixture f;
+	const Entity parent = f.Button({0.0f, 0.0f}, 40.0f, 40.0f);
+	const Entity child = f.Button({5.0f, 5.0f}, 10.0f, 10.0f);
+	f.world.registry.Add<engine::ecs::Parent>(child, engine::ecs::Parent{.entity = parent});
+
+	f.Move(8.0f, 8.0f);
+	f.Update();
+	CHECK(f.Pointer().hovered == child);
+
+	f.world.registry.Add<engine::graphics::Hidden>(parent);
+	f.Update();
+	CHECK(f.Pointer().hovered == Entity::Null);
 }
