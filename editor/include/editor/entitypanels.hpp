@@ -64,6 +64,11 @@ namespace engine::editor
 		std::vector<Command> componentCommands; // in the right-click menu of that component's header in the Inspector
 		std::vector<Command> entityCommands;    // in the right-click menu of an entity in the Hierarchy
 
+		// "Save as prefab..." in the Hierarchy right-click menu: shown while canSavePrefab is true (the host sets it
+		// each frame); choosing it selects the entity and sets savePrefabRequested, which the host clears when it acts.
+		bool canSavePrefab = false;
+		bool savePrefabRequested = false;
+
 		// The whole selection: the primary first, then the others. Empty if nothing is selected.
 		[[nodiscard]] std::vector<ecs::Entity> All() const;
 		[[nodiscard]] bool IsSelected(ecs::Entity entity) const;

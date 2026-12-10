@@ -88,6 +88,11 @@ namespace engine::editor
 				if (ImGui::MenuItem("Add child")) pending = {Pending::Kind::AddChild, entity, Entity::Null};
 				if (ImGui::MenuItem("Duplicate")) pending = {Pending::Kind::Duplicate, entity, Entity::Null};
 				if (ImGui::MenuItem("Delete")) pending = {Pending::Kind::Delete, entity, Entity::Null};
+				if (state.canSavePrefab && ImGui::MenuItem("Save as prefab..."))
+				{
+					state.Select(entity); // the host saves the primary selection, so it must be the clicked entity
+					state.savePrefabRequested = true;
+				}
 				if (!state.entityCommands.empty()) ImGui::Separator();
 				for (std::size_t i = 0; i < state.entityCommands.size(); ++i)
 				{
