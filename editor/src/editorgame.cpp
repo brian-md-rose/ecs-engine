@@ -1431,6 +1431,22 @@ namespace engine::editor
 			ImGui::SameLine();
 			ImGui::Checkbox("Grid lines", &showSnapGrid);
 			if (ImGui::IsItemHovered()) ImGui::SetTooltip("Draw a line at every grid size over the scene.");
+			// The scene's tile size, when it has a grid (a maze or tile map): one click makes it the snap size.
+			if (config.gridTool.grid)
+			{
+				if (const std::optional<GridInfo> cells = config.gridTool.grid(edit->world))
+				{
+					const int tile = static_cast<int>(std::lround(cells->cellWidth));
+					ImGui::SameLine();
+					if (ImGui::Button("Tile size")) snapSize = std::clamp(tile, 1, 256);
+					if (ImGui::IsItemHovered())
+						ImGui::SetTooltip("Set the grid size to this scene's tile size (%d).", tile);
+				}
+			}
+			ImGui::SameLine();
+			ImGui::TextDisabled("screen %dx%d", targetWidth, targetHeight);
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("The game's logical screen: the picture below is exactly this size at 100%%.");
 		}
 		// The grid tool's palette, when the scene being edited has a grid (a maze).
 		std::optional<GridInfo> grid;
