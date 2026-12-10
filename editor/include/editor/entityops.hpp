@@ -40,7 +40,7 @@ namespace engine::editor
 	// The entity's Name, or "Entity <index>" if it has none or the name is empty.
 	[[nodiscard]] std::string LabelOf(const ecs::Registry& registry, ecs::Entity entity);
 
-	// A new entity called name, under parent unless that is null.
+	// A new entity called name with a default Transform, under parent unless that is null.
 	ecs::Entity CreateEntity(ecs::Registry& registry, const std::string& name, ecs::Entity parent = ecs::Entity::Null);
 
 	// A new top-level entity called name with a Transform and a Sprite showing source, centred on centre (picture

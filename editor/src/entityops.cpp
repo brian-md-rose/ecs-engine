@@ -12,6 +12,7 @@
 #include "ecs/name.hpp"
 #include "ecs/scene.hpp"
 #include "graphics/sprite.hpp"
+#include "graphics/transform.hpp"
 
 namespace engine::editor
 {
@@ -56,6 +57,7 @@ namespace engine::editor
 	{
 		const Entity entity = registry.Create();
 		registry.Add<ecs::Name>(entity, ecs::Name{name});
+		registry.Add<graphics::Transform>(entity, graphics::Transform{});
 		if (!parent.IsNull() && registry.IsAlive(parent)) registry.Add<ecs::Parent>(entity, ecs::Parent{parent});
 		return entity;
 	}
@@ -66,8 +68,8 @@ namespace engine::editor
 		const Entity entity = CreateEntity(registry, name);
 		const float halfWidth = static_cast<float>(source.width) * 0.5F;
 		const float halfHeight = static_cast<float>(source.height) * 0.5F;
-		registry.Add<graphics::Transform>(entity, graphics::Transform{.position = {std::round(centre.x - halfWidth),
-		                                                                           std::round(centre.y - halfHeight)}});
+		registry.GetComponent<graphics::Transform>(entity) =
+		    graphics::Transform{.position = {std::round(centre.x - halfWidth), std::round(centre.y - halfHeight)}};
 		graphics::Sprite sprite;
 		sprite.source = source;
 		registry.Add<graphics::Sprite>(entity, sprite);
