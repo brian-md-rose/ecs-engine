@@ -1,8 +1,8 @@
 #pragma once
 
 #include <filesystem>
-#include <functional>
 #include <map>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -44,11 +44,13 @@ namespace engine::editor
 		// (inside the bar), and dialogs draws popups, called right after, outside the bar. Either may be empty.
 		void SetMenuBar(std::function<void()> bar, std::function<void()> dialogs = {})
 		{
-			overlay.SetMenuBar([this, userBar = std::move(bar)]
-			{
-				if (userBar) userBar();
-				DrawBuiltInMenus();
-			}, std::move(dialogs));
+			overlay.SetMenuBar(
+			    [this, userBar = std::move(bar)]
+			    {
+				    if (userBar) userBar();
+				    DrawBuiltInMenus();
+			    },
+			    std::move(dialogs));
 		}
 
 		// Where a panel sits in the default layout (used when there is no saved layout, and by Panels > Reset layout).

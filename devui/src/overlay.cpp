@@ -264,8 +264,8 @@ namespace engine::devui
 			if (!overlayWindows[i].on) continue;
 			// With the overlay hidden the window takes no input (the events are not fed to ImGui then), so it
 			// is a plain readout; shown, it can be moved and closed. ImGui remembers its position in the layout file.
-			const ImGuiWindowFlags flags = visible ? ImGuiWindowFlags_AlwaysAutoResize
-			                                       : (ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
+			const ImGuiWindowFlags flags =
+			    visible ? ImGuiWindowFlags_AlwaysAutoResize : (ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
 			if (ImGui::Begin(overlayWindows[i].name.c_str(), visible ? &overlayWindows[i].on : nullptr, flags))
 				overlayWindows[i].draw();
 			ImGui::End();
