@@ -8,9 +8,15 @@ namespace engine::collision
 	{
 		originX = x;
 		originY = y;
-		cellSize = std::max(cell, 1.0F);
-		columns = std::max(1, static_cast<int>(std::ceil(width / cellSize)));
-		rows = std::max(1, static_cast<int>(std::ceil(height / cellSize)));
+		cellSize = cell > 1.0F ? cell : 1.0F; // also catches NaN
+		const auto cellsAcross = [this](float extent) {
+			const float count = std::ceil(extent / cellSize);
+			// Compared as a float first, so a huge, infinite or NaN size cannot overflow the conversion. An area bigger
+			// than the cap allows is still correct: the edge cells take what lies beyond them.
+			return count >= 1.0F ? static_cast<int>(std::min(count, static_cast<float>(kMaxCellsAcross))) : 1;
+		};
+		columns = cellsAcross(width);
+		rows = cellsAcross(height);
 		cellStart.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows) + 1, 0U);
 		cellItems.clear();
 		built = false;

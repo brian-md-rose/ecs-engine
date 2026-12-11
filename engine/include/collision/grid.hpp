@@ -21,6 +21,9 @@ namespace engine::collision
 	// thousands of bullets) testing directly is faster, because the build costs more than the few tests it saves.
 	class UniformGrid
 	{
+		// The most cells along one side, so columns * rows and every cell index fit an int.
+		static constexpr int kMaxCellsAcross = 2048;
+
 		float originX = 0;
 		float originY = 0;
 		float cellSize = 16;

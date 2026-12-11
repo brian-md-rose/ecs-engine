@@ -170,3 +170,39 @@ TEST_CASE("A grid with a zero-sized area still works", "[collision][grid]")
 	QueryStats stats;
 	CHECK(Pairs(grid, kBullet, kEnemy, stats) == std::vector<Pair>{{2, 1}});
 }
+
+TEST_CASE("A huge, infinite or NaN area does not break Configure", "[collision][grid]")
+{
+	constexpr float inf = std::numeric_limits<float>::infinity();
+	constexpr float nan = std::numeric_limits<float>::quiet_NaN();
+	for (const float size : {1e30F, inf, nan, -5.0F})
+	{
+		UniformGrid grid;
+		grid.Configure(0, 0, size, size, 0.001F);
+		grid.Insert({Shape::OfCircle({50, 50, 3}), kEnemy, 1});
+		grid.Insert({Shape::OfCircle({52, 50, 3}), kBullet, 2});
+		grid.Build();
+		QueryStats stats;
+		CHECK(Pairs(grid, kBullet, kEnemy, stats) == std::vector<Pair>{{2, 1}});
+	}
+	UniformGrid nanCell;
+	nanCell.Configure(0, 0, 100, 100, nan);
+	CHECK(nanCell.CellSize() == 1.0F);
+}
+
+TEST_CASE("Configure again after Build changes the area and clears the build", "[collision][grid]")
+{
+	UniformGrid grid;
+	grid.Configure(0, 0, 100, 100, 10);
+	grid.Insert({Shape::OfCircle({5, 5, 3}), kEnemy, 1});
+	grid.Build();
+	grid.Configure(0, 0, 400, 400, 20);
+	QueryStats stats;
+	int hits = 0;
+	grid.ForEachOverlapWith(Shape::OfCircle({5, 5, 3}), kEnemy, stats, [&](const Item&) { ++hits; });
+	CHECK(hits == 0); // not built for the new area yet
+	grid.Build();
+	grid.ForEachOverlapWith(Shape::OfCircle({5, 5, 3}), kEnemy, stats, [&](const Item&) { ++hits; });
+	CHECK(hits == 1);
+	CHECK(grid.CellSize() == 20.0F);
+}
