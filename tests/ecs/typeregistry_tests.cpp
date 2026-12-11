@@ -8,6 +8,7 @@
 
 #include "assert_guard.hpp"
 #include "core/json.hpp"
+#include "ecs/lifetime.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
@@ -279,6 +280,8 @@ TEST_CASE("Every engine component round-trips through JSON", "[ecs][typeregistry
 	registry.Add<engine::ui::Hitbox>(e, engine::ui::Hitbox{10.0f, 12.0f, 3, false});
 	registry.Add<engine::collision::Collider>(
 	    e, engine::collision::Collider{engine::collision::ColliderKind::Circle, 1.5f, -2.0f, 0, 0, 3.5f, 4});
+	registry.Add<engine::ecs::Lifetime>(e, engine::ecs::Lifetime{77});
+	registry.Add<engine::ecs::KillOutside>(e, engine::ecs::KillOutside{12.5f});
 	registry.Add<engine::ui::Interactable>(e);
 	registry.Add<engine::ui::FocusOrder>(e, engine::ui::FocusOrder{4});
 	registry.Add<engine::ui::ScrollView>(e, engine::ui::ScrollView{.content = parent, .viewHeight = 100.0f});
@@ -306,6 +309,8 @@ TEST_CASE("Every engine component round-trips through JSON", "[ecs][typeregistry
 	CHECK(registry.GetComponent<engine::ui::ScrollView>(copy).content == parent);
 	CHECK(registry.GetComponent<engine::collision::Collider>(copy).kind == engine::collision::ColliderKind::Circle);
 	CHECK(registry.GetComponent<engine::collision::Collider>(copy).layer == 4);
+	CHECK(registry.GetComponent<engine::ecs::Lifetime>(copy).updates == 77);
+	CHECK(registry.GetComponent<engine::ecs::KillOutside>(copy).margin == 12.5f);
 }
 
 TEST_CASE("Float fields reject out-of-range and non-finite values", "[ecs][typeregistry]")

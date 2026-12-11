@@ -5,6 +5,7 @@
 
 #include "collision/colliders.hpp"
 #include "ecs/hierarchy.hpp"
+#include "ecs/lifetime.hpp"
 #include "ecs/locked.hpp"
 #include "ecs/name.hpp"
 #include "ecs/prefabinstance.hpp"
@@ -300,6 +301,10 @@ namespace engine::ecs
 		    .Field("height", &ui::NinePatch::height)
 		    .Field("tint", &ui::NinePatch::tint)
 		    .Field("layer", &ui::NinePatch::layer);
+		types.Register<Lifetime>("Lifetime")
+		    .Field("updates", &Lifetime::updates, {.tooltip = "fixed updates left; destroyed when it reaches 0"});
+		types.Register<KillOutside>("KillOutside")
+		    .Field("margin", &KillOutside::margin, {.tooltip = "world units outside the kill area before it is destroyed"});
 		types.Register<collision::Collider>("Collider")
 		    .EnumField("kind", &collision::Collider::kind,
 		               {{"Box", collision::ColliderKind::Box}, {"Circle", collision::ColliderKind::Circle}})
