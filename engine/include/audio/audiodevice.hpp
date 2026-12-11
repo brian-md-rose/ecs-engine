@@ -57,6 +57,7 @@ namespace engine::audio
 		[[nodiscard]] bool IsBusy(const Voice& voice) const;
 		void ApplyGain(const Voice& voice) const;
 		void ApplyMusicVolume() const;
+		PlayCounters counters;
 		void ReapMusic();
 		float NextRandom();
 
@@ -77,6 +78,11 @@ namespace engine::audio
 		// priority, or is dropped if all of them matter more (see ChooseVoice). The samples are copied, so sound
 		// needn't outlive the call. The sound plays at its own sample rate and channel count; SDL converts.
 		void Play(const Sound& sound, const PlayOptions& options = {});
+
+		// How many sounds were started, cut off an older one, or were dropped for lack of a voice since the last reset
+		// (see PlayCounters). A game that floods the mixer reads these to see how much it is losing.
+		[[nodiscard]] const PlayCounters& Counters() const noexcept { return counters; }
+		void ResetCounters() noexcept { counters = {}; }
 
 		// The volume of a bus, 0 to 1, applied at once to what is playing on it. And a master volume over all of them.
 		void SetBusVolume(Bus bus, float volume);
