@@ -242,3 +242,24 @@ TEST_CASE("Losing focus lets go of every pad button too", "[input][gamepad]")
 	CHECK_FALSE(input.PadDown(PadButton::R1));
 	CHECK(input.pads[0].connected);
 }
+
+TEST_CASE("The raw stick keeps what the deadzone removes", "[input][gamepad]")
+{
+	Input input;
+	input.pads[0].Connect(PadFamily::Xbox);
+	input.pads[0].OnAxis(PadAxis::RightX, 0.1f); // inside the default deadzone
+	CHECK(input.pads[0].Right() == Stick{});
+	CHECK_THAT(input.pads[0].RawRight().x, WithinAbs(0.1, 1e-6));
+	CHECK(input.PadRightStick() == Stick{});
+	CHECK_THAT(input.PadRawRightStick().x, WithinAbs(0.1, 1e-6));
+	input.pads[0].OnAxis(PadAxis::LeftY, -0.15f);
+	CHECK_THAT(input.pads[0].RawLeft().y, WithinAbs(-0.15, 1e-6));
+	// Added across pads and kept in the unit circle, like the deadzoned stick.
+	input.pads[1].Connect(PadFamily::Xbox);
+	input.pads[0].OnAxis(PadAxis::RightX, 1.0f);
+	input.pads[1].OnAxis(PadAxis::RightX, 1.0f);
+	CHECK_THAT(input.PadRawRightStick().x, WithinAbs(1.0, 1e-5));
+	input.pads[0].Disconnect();
+	input.pads[1].Disconnect();
+	CHECK(input.PadRawRightStick() == Stick{});
+}

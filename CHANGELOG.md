@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Raw sticks** (`Gamepad::RawLeft()` / `RawRight()`, `Input::PadRawRightStick()`): the stick positions before the deadzone, for games that want their own dead zone or response curve.
 - **Mixer counters** (`AudioDevice::Counters()`, `PlayCounters`): how many sounds were played, how many of those cut off a playing sound (stolen) and how many were dropped because every voice was busy with something more important, since the last `ResetCounters()`.
 - **`Lifetime` and `KillOutside`** (`ecs/lifetime.hpp`): an entity that destroys itself after N fixed updates, or once its Transform is outside a `KillArea` (usually `KillArea::Of(camera)`) by more than a margin. `LifetimeSystem` and `KillOutsideSystem` for the scheduler; deaths go through the command buffer, so a thing that qualifies twice is destroyed once. Registered for scenes and prefabs.
 - **Kinematic mover** (`collision/mover.hpp`): `MoveX` / `MoveY` move a `Body` through a `TileGrid` and `Solid`s a whole pixel at a time (no tunnelling), with `stepUp` for slopes, `snapDown` for downhill, one-way platforms and `dropThrough`; `MoveSolid` carries riders, pushes bodies and reports crushes. Last part of the collision work.

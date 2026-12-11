@@ -52,6 +52,9 @@ namespace engine::input
 		[[nodiscard]] bool PadDirectionHeld(PadDirection direction) const;
 		// The right stick of the connected pads added together, kept within the unit circle.
 		[[nodiscard]] Stick PadRightStick() const;
+		// The same before the deadzone is applied (see Gamepad::RawRight): the raw right sticks of the connected pads added
+		// together, kept within the unit circle.
+		[[nodiscard]] Stick PadRawRightStick() const;
 		// The family of the first connected pad, Generic if there is none.
 		[[nodiscard]] PadFamily PadFamilyInUse() const;
 
