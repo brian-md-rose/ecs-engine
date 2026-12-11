@@ -16,6 +16,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 
+- `graphics::Text` has `shadowColor`, `shadowX`, `shadowY` and `outlineColor`, `outlineWidth`: a drop shadow and an outline in one entity or `DrawList::AddText` call, instead of drawing the line twice. Off by default; all five are scene fields.
+
 - Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
 - `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
 - Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.

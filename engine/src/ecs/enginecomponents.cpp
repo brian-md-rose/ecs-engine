@@ -280,7 +280,12 @@ namespace engine::ecs
 		    .EnumField("align", &Text::align,
 		               {{"Left", Align::Left}, {"Centre", Align::Centre}, {"Right", Align::Right}})
 		    .Field("markup", &Text::markup)
-		    .Field("visibleBytes", &Text::visibleBytes);
+		    .Field("visibleBytes", &Text::visibleBytes)
+		    .Field("shadowColor", &Text::shadowColor)
+		    .Field("shadowX", &Text::shadowX)
+		    .Field("shadowY", &Text::shadowY)
+		    .Field("outlineColor", &Text::outlineColor)
+		    .Field("outlineWidth", &Text::outlineWidth);
 		types.Register<ui::NinePatch>("NinePatch")
 		    .Field("source", &ui::NinePatch::source)
 		    .Field("left", &ui::NinePatch::left)

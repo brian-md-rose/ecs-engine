@@ -128,5 +128,14 @@ namespace engine::graphics
 		bool markup = false;
 		// With markup: how many bytes of the plain text show, -1 for all. A typewriter reveal counts this up.
 		int visibleBytes = -1;
+		// A drop shadow: the text drawn again in shadowColor, shifted by shadowX and shadowY logical pixels
+		// (not scaled by `scale`; zoom does scale them). Off while both are 0.
+		Color shadowColor{0, 0, 0};
+		int shadowX = 0;
+		int shadowY = 0;
+		// An outline: the text drawn again in outlineColor at the 8 positions outlineWidth logical pixels
+		// around it (zoom scales it). Off while 0. Drawn under the shadow, which is under the text.
+		Color outlineColor{0, 0, 0};
+		int outlineWidth = 0;
 	};
 } // namespace engine::graphics
