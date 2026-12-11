@@ -49,7 +49,7 @@ namespace engine::collision
 
 		const float entry = std::max(x.entry, y.entry);
 		const float exit = std::min(x.exit, y.exit);
-		if (entry > exit || exit < 0.0F || entry >= 1.0F) return none;
+		if (entry >= exit || exit < 0.0F || entry >= 1.0F) return none; // entry == exit is a single point, a graze
 		if (entry < 0.0F) return none; // moving apart, not overlapping: an axis was already passed
 
 		SweepHit hit;

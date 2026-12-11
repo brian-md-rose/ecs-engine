@@ -146,3 +146,13 @@ TEST_CASE("A diagonal sweep into a corner reports the side entered last", "[coll
 	CHECK_THAT(hit.time, WithinAbs(2.0 / 3.0, 1e-6));
 	CHECK(hit.normalY == -1);
 }
+
+TEST_CASE("A path that only grazes a corner is not a hit", "[collision]")
+{
+	// The boxes touch at one corner at time 0 and then move apart: touching is not overlapping.
+	CHECK_FALSE(Sweep({0, 0, 10, 10}, 10, 10, {10, -10, 10, 10}).hit);
+	// Moving into the corner's neighbour area does hit, at time 0.
+	const SweepHit hit = Sweep({0, 0, 10, 10}, 10, -10, {10, -10, 10, 10});
+	REQUIRE(hit.hit);
+	CHECK(hit.time == 0.0F);
+}
