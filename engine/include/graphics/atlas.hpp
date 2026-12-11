@@ -16,6 +16,14 @@ namespace engine::graphics
 		PixelRect solid;                // a 1 x 1 opaque white pixel
 	};
 
+	// image with every pixel white and its alpha kept: tinted, it draws a sprite as one flat colour.
+	[[nodiscard]] Image SilhouetteOf(const Image& image);
+
+	// image with white, opaque pixels only where image is fully transparent but has a visible pixel (alpha above 0) next
+	// to it, up, down, left or right: a one-pixel outline just outside the shape. Pixels at the very edge of the image
+	// count their missing neighbours as transparent.
+	[[nodiscard]] Image OutlineOf(const Image& image);
+
 	// Atlases are this wide, or as wide as the widest image if that is wider.
 	inline constexpr int kAtlasWidth = 256;
 

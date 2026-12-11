@@ -174,3 +174,36 @@ TEST_CASE("PackAtlas grows wider for an image wider than the usual atlas", "[gra
 	CHECK(atlas.image.Width() >= 400);
 	CHECK(atlas.regions[0].x + 400 <= atlas.image.Width());
 }
+
+TEST_CASE("A silhouette keeps the alpha and turns every colour white", "[graphics][atlas]")
+{
+	Image image(3, 3);
+	image.Set(1, 1, Rgba{10, 20, 30, 200});
+	const Image silhouette = engine::graphics::SilhouetteOf(image);
+	REQUIRE(silhouette.Width() == 3);
+	CHECK(silhouette.At(1, 1) == Rgba{255, 255, 255, 200});
+	CHECK(silhouette.At(0, 0).a == 0);
+}
+
+TEST_CASE("An outline is the empty pixels that touch the shape up, down, left or right", "[graphics][atlas]")
+{
+	Image image(5, 5);
+	image.Set(2, 2, Rgba{10, 20, 30, 1}); // any visible pixel is part of the shape
+	const Image outline = engine::graphics::OutlineOf(image);
+	const Rgba white{255, 255, 255, 255};
+	CHECK(outline.At(1, 2) == white);
+	CHECK(outline.At(3, 2) == white);
+	CHECK(outline.At(2, 1) == white);
+	CHECK(outline.At(2, 3) == white);
+	CHECK(outline.At(2, 2).a == 0); // the shape itself is not in the outline
+	CHECK(outline.At(1, 1).a == 0); // a diagonal neighbour is not touching
+	CHECK(outline.At(0, 0).a == 0);
+
+	// A shape at the edge of the image has an outline only on the side that is inside it.
+	Image edge(3, 3);
+	edge.Set(0, 0, Rgba{1, 1, 1, 255});
+	const Image edgeOutline = engine::graphics::OutlineOf(edge);
+	CHECK(edgeOutline.At(1, 0) == white);
+	CHECK(edgeOutline.At(0, 1) == white);
+	CHECK(edgeOutline.At(1, 1).a == 0);
+}

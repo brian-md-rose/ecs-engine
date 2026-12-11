@@ -49,6 +49,11 @@ namespace engine::graphics
 		{
 			renderer.DestroyTexture(texture);
 			texture = renderer.CreateTexture(atlas.image);
+			// The copies for Flat and Outline sprites are made again, when next wanted.
+			renderer.DestroyTexture(silhouetteTexture);
+			renderer.DestroyTexture(outlineTexture);
+			silhouetteTexture = kNoTexture;
+			outlineTexture = kNoTexture;
 			uploadPending = false;
 		}
 		SDL_Texture* handle = renderer.GetTextureHandle(texture);
@@ -88,7 +93,19 @@ namespace engine::graphics
 				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetRenderClipRect failed: %s", SDL_GetError());
 			}
 			if (run.firstIndex + run.indexCount > indexCount) break;
-			if (!SDL_RenderGeometry(sdlRenderer, handle, sdlVertices.data(), static_cast<int>(sdlVertices.size()),
+			SDL_Texture* runTexture = handle;
+			if (run.look == SpriteLook::Flat)
+			{
+				if (silhouetteTexture == kNoTexture) silhouetteTexture = renderer.CreateTexture(SilhouetteOf(atlas.image));
+				runTexture = renderer.GetTextureHandle(silhouetteTexture);
+			}
+			else if (run.look == SpriteLook::Outline)
+			{
+				if (outlineTexture == kNoTexture) outlineTexture = renderer.CreateTexture(OutlineOf(atlas.image));
+				runTexture = renderer.GetTextureHandle(outlineTexture);
+			}
+			if (runTexture == nullptr) continue;
+			if (!SDL_RenderGeometry(sdlRenderer, runTexture, sdlVertices.data(), static_cast<int>(sdlVertices.size()),
 			                        batch.Indices().data() + run.firstIndex, run.indexCount))
 			{
 				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_RenderGeometry failed: %s", SDL_GetError());

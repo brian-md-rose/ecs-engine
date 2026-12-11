@@ -16,6 +16,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 
+- **Flat-colour and outline sprites in `DrawList`**: `AddSprite` takes a `SpriteLook`. `Flat` draws every visible pixel of the picture in the tint colour (keeping its alpha): a silhouette or a white hit flash. `Outline` draws only a one-pixel outline just outside the shape (in picture pixels, so it scales with the sprite), for a see-through outline. Both come from copies of the atlas (`graphics::SilhouetteOf`, `OutlineOf`) that `Renderer2D` makes the first time they are used, so a game that never uses them pays nothing. The outline needs the transparent pixel `PackAtlas` leaves round each picture.
+
 - **Filled triangles, quads and polygons in `DrawList`**: `AddTriangle`, `AddQuad` and `AddPolygon` fill shapes with free corners (in logical screen pixels), with a colour, layer and depth like the other adds. Quads and polygons must be convex. They are drawn as untextured triangle fans, so a shape that took a row of rectangles is now one item.
 
 - **A depth key for `DrawList` items**: `AddRect`, `AddSprite` and `Text::depth` (for `AddText`) take a float `depth`, a sort key within the layer. Items with a depth draw after those without one, smallest first, and equal depths keep the order added; `graphics::kNoDepth` (the default) means unsorted, so nothing existing changes.

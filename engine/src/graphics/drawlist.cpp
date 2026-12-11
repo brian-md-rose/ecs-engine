@@ -39,7 +39,7 @@ namespace engine::graphics
 	}
 
 	void DrawList::AddSprite(PixelRect source, Position at, Color tint, std::uint8_t layer, int width, int height,
-	                         bool flipX, float depth)
+	                         bool flipX, float depth, SpriteLook look)
 	{
 		Item item{.kind = Kind::Sprite,
 		          .at = at,
@@ -49,7 +49,8 @@ namespace engine::graphics
 		          .layer = layer,
 		          .source = source,
 		          .flipX = flipX,
-		          .depth = depth};
+		          .depth = depth,
+		          .look = look};
 		Place(item);
 		items.push_back(std::move(item));
 	}

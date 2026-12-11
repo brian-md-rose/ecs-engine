@@ -60,4 +60,37 @@ namespace engine::graphics
 		}
 		return atlas;
 	}
+
+	Image SilhouetteOf(const Image& image)
+	{
+		Image result(image.Width(), image.Height());
+		for (int y = 0; y < image.Height(); ++y)
+		{
+			for (int x = 0; x < image.Width(); ++x)
+			{
+				result.Set(x, y, Rgba{255, 255, 255, image.At(x, y).a});
+			}
+		}
+		return result;
+	}
+
+	Image OutlineOf(const Image& image)
+	{
+		const int width = image.Width();
+		const int height = image.Height();
+		Image result(width, height);
+		const auto visible = [&](int x, int y) { return x >= 0 && y >= 0 && x < width && y < height && image.At(x, y).a > 0; };
+		for (int y = 0; y < height; ++y)
+		{
+			for (int x = 0; x < width; ++x)
+			{
+				if (image.At(x, y).a > 0) continue;
+				if (visible(x - 1, y) || visible(x + 1, y) || visible(x, y - 1) || visible(x, y + 1))
+				{
+					result.Set(x, y, Rgba{255, 255, 255, 255});
+				}
+			}
+		}
+		return result;
+	}
 } // namespace engine::graphics
