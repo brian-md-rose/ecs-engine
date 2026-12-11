@@ -13,7 +13,7 @@ namespace
 	using namespace engine::collision;
 	using engine::ecs::Entity;
 	using engine::ecs::Registry;
-	namespace tm = engine::tilemap;
+	namespace tmap = engine::tilemap;
 } // namespace
 
 TEST_CASE("A packed shape unpacks to the same shape", "[collision][tileshapes]")
@@ -160,22 +160,22 @@ namespace
 	               bool properties = true)
 	{
 		const Entity tileset = registry.Create();
-		tm::Tileset set;
+		tmap::Tileset set;
 		set.source = {0, 0, 64, 16};
 		set.tileWidth = 16;
 		set.tileHeight = tileHeight;
 		set.flags = std::move(flags);
 		set.shapes = std::move(shapes);
-		registry.Add<tm::Tileset>(tileset, set);
+		registry.Add<tmap::Tileset>(tileset, set);
 		const Entity layer = registry.Create();
 		registry.Add<engine::graphics::Transform>(layer, engine::graphics::Transform{});
-		tm::TileLayer tl;
+		tmap::TileLayer tl;
 		tl.tileset = tileset;
 		tl.width = columns;
 		tl.height = rows;
 		tl.tiles = std::move(tiles);
 		tl.properties = properties;
-		registry.Add<tm::TileLayer>(layer, tl);
+		registry.Add<tmap::TileLayer>(layer, tl);
 		return layer;
 	}
 } // namespace
@@ -184,7 +184,7 @@ TEST_CASE("A grid is built from a map's tile shapes and flags", "[collision][til
 {
 	Registry registry;
 	// Tile 1: no shape, solid flag (a block). Tile 2: a 45 degree slope. Tile 3: top-only. Tile 4: nothing.
-	MakeMap(registry, 3, 2, {0, 2, 3, 1, 4, 0}, {tm::kSolid, 0, 0, 0},
+	MakeMap(registry, 3, 2, {0, 2, 3, 1, 4, 0}, {tmap::kSolid, 0, 0, 0},
 	        {0, PackShape(Shapes::Slope(0, 16)), PackShape(Shapes::TopOnly()), 0});
 	TileGrid grid;
 	REQUIRE(BuildTileGrid(registry, grid));
@@ -218,7 +218,7 @@ TEST_CASE("No map, or tiles that are not square, leave the grid alone", "[collis
 	}
 	{
 		Registry registry;
-		MakeMap(registry, 2, 2, {1, 1, 1, 1}, {tm::kSolid}, {}, 24);
+		MakeMap(registry, 2, 2, {1, 1, 1, 1}, {tmap::kSolid}, {}, 24);
 		CHECK_FALSE(BuildTileGrid(registry, grid));
 	}
 	CHECK(grid.Columns() == 2);
@@ -229,9 +229,9 @@ TEST_CASE("Layers at another origin or tile size are skipped", "[collision][tile
 {
 	Registry registry;
 	MakeMap(registry, 1, 1, {1}, {0}, {0});                // the map: an empty cell, at the origin
-	const Entity moved = MakeMap(registry, 1, 1, {1}, {tm::kSolid}, {}); // solid, but offset
+	const Entity moved = MakeMap(registry, 1, 1, {1}, {tmap::kSolid}, {}); // solid, but offset
 	registry.Get<engine::graphics::Transform>(moved).position = {16.0F, 0.0F};
-	MakeMap(registry, 1, 1, {1}, {tm::kSolid}, {}, 8);     // solid, but a different tile size
+	MakeMap(registry, 1, 1, {1}, {tmap::kSolid}, {}, 8);     // solid, but a different tile size
 	TileGrid grid;
 	REQUIRE(BuildTileGrid(registry, grid));
 	CHECK(grid.At(0, 0) == Shapes::Empty());
