@@ -31,14 +31,12 @@ namespace engine::collision
 
 	void ColliderSet::SortByEntity()
 	{
-		std::vector<std::size_t> order(items.size());
+		order.resize(items.size());
 		std::iota(order.begin(), order.end(), std::size_t{0});
 		std::sort(order.begin(), order.end(),
 		          [&](std::size_t a, std::size_t b) { return entities[a].id < entities[b].id; });
-		std::vector<Item> sortedItems;
-		std::vector<ecs::Entity> sortedEntities;
-		sortedItems.reserve(items.size());
-		sortedEntities.reserve(items.size());
+		sortedItems.clear();
+		sortedEntities.clear();
 		for (const std::size_t from : order)
 		{
 			Item item = items[from];
@@ -46,8 +44,8 @@ namespace engine::collision
 			sortedItems.push_back(item);
 			sortedEntities.push_back(entities[from]);
 		}
-		items = std::move(sortedItems);
-		entities = std::move(sortedEntities);
+		items.swap(sortedItems);
+		entities.swap(sortedEntities);
 	}
 
 	void ColliderSet::FillGrid(UniformGrid& grid) const

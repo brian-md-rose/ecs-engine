@@ -54,6 +54,9 @@ namespace engine::collision
 	{
 		std::vector<Item> items;
 		std::vector<ecs::Entity> entities;
+		std::vector<std::size_t> order;           // scratch for SortByEntity, kept so it allocates nothing after warm-up
+		std::vector<Item> sortedItems;
+		std::vector<ecs::Entity> sortedEntities;
 
 	public:
 		// Rebuilds the snapshot. The items come in the registry's iteration order, which changes as entities are

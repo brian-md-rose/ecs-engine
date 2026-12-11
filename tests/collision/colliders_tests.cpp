@@ -164,3 +164,16 @@ TEST_CASE("An out-of-range layer is clamped, not undefined", "[collision][collid
 	CHECK(set.Items()[0].layer == Layer(31));
 	CHECK(set.Items()[1].layer == Layer(0));
 }
+
+TEST_CASE("A circle with an offset goes through Collect at its world position", "[collision][colliders]")
+{
+	Registry registry;
+	Add(registry, 100, 40, CircleOf(6, 3, 2, -4));
+	ColliderSet set;
+	set.Collect(registry);
+	REQUIRE(set.Size() == 1);
+	const Item& item = set.Items()[0];
+	CHECK(item.layer == Layer(3));
+	REQUIRE(item.shape.kind == Shape::Kind::Circle);
+	CHECK(item.shape.circle == Circle{102, 36, 6});
+}
