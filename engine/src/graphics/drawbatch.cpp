@@ -563,30 +563,41 @@ namespace engine::graphics
 		}
 	}
 
+	int DrawBatch::CircleSegmentsFor(float screenRadius) noexcept
+	{
+		if (!(screenRadius >= 3.0f)) return 8; // also NaN
+		if (screenRadius < 5.0f) return 10;
+		if (screenRadius < 8.0f) return 12;
+		if (screenRadius < 12.0f) return 16;
+		if (screenRadius < 18.0f) return 20;
+		return kCircleSegments;
+	}
+
 	void DrawBatch::AddCircle(const Entry& entry, Position uv)
 	{
-		// A fan around the centre: one centre vertex, kCircleSegments rim vertices, and one
+		// A fan around the centre: one centre vertex, one rim vertex per segment (fewer for a small circle), and one
 		// triangle per segment. A rotation or scale turns and stretches the fan about the centre.
 		const int centre = static_cast<int>(vertices.size());
 		const float radius = entry.shape.radius;
 		const Turn turn = TurnOf(entry.rotation);
+		const int segments = CircleSegmentsFor(radius * std::max(std::abs(entry.scale.x), std::abs(entry.scale.y)));
 		const Position middle{entry.screen.x + radius, entry.screen.y + radius};
 
 		vertices.push_back({middle, entry.color, uv});
-		for (int i = 0; i < kCircleSegments; ++i)
+		for (int i = 0; i < segments; ++i)
 		{
 			const float angle =
-			    2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kCircleSegments);
+			    2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(segments);
 			vertices.push_back(
 			    {FromCentre(middle, turn, entry.scale, radius * std::cos(angle), radius * std::sin(angle)), entry.color,
 			     uv});
 		}
 
-		for (int i = 0; i < kCircleSegments; ++i)
+		for (int i = 0; i < segments; ++i)
 		{
 			indices.push_back(centre);
 			indices.push_back(centre + 1 + i);
-			indices.push_back(centre + 1 + (i + 1) % kCircleSegments);
+			indices.push_back(centre + 1 + (i + 1) % segments);
 		}
 	}
 
