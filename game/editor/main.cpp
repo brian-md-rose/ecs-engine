@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "application/application.hpp"
+#include "core/frametimings.hpp"
 #include "core/log.hpp"
 #include "core/paths.hpp"
 #include "core/sdllog.hpp"
@@ -224,6 +225,11 @@ int main(int argc, char** argv)
 			i += width - 1; // a screenshot option and its value, read by Application::SetScreenshotArgs
 			continue;
 		}
+		if (const int width = engine::core::BenchArgWidth(argv[i]); width > 0)
+		{
+			i += width - 1; // a timing option and its value, read by Application::SetBenchArgs
+			continue;
+		}
 		if (std::strcmp(argv[i], "--overlay") == 0)
 			overlay = true;
 		else if (argv[i][0] != '-' && openScene.empty())
@@ -233,6 +239,7 @@ int main(int argc, char** argv)
 	Application app(game::MazeGame::kConfig);
 	app.SetScreenshotFolder(engine::graphics::ScreenshotDirectory(logFolder));
 	app.SetScreenshotArgs(engine::graphics::ParseScreenshotArgs(argc, argv));
+	app.SetBenchArgs(engine::core::ParseBenchArgs(argc, argv));
 	engine::editor::Editor editor;
 	// Panel positions and the scenes last opened are kept with the log, so the next start picks up where this left off.
 	if (!logFolder.empty()) editor.SetLayoutFile(logFolder / "editor-layout.ini");

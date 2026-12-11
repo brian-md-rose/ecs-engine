@@ -2,7 +2,9 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -273,20 +275,37 @@ namespace engine::application
 		updatesRun = 0;
 		bool automationDone = false; // the --screenshot-after picture has been taken
 		int exitCode = 0;
-		while (PumpEvents() && !game.WantsToQuit() && !automationDone)
+		frameTimings.Reset();
+		std::ofstream csv;
+		if (!frameCsvPath.empty())
 		{
+			csv.open(frameCsvPath, std::ios::trunc);
+			if (csv) csv << core::FrameCsvHeader();
+			else SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "cannot write the frame CSV: %s", frameCsvPath.string().c_str());
+		}
+		using WallClock = std::chrono::steady_clock;
+		const auto seconds = [](WallClock::duration d) { return std::chrono::duration<double>(d).count(); };
+		double lastUpdateSeconds = 0.0;
+		double lastRenderSeconds = 0.0;
+		double lastFrameSeconds = 0.0;
+		bool benchDone = false;
+		while (PumpEvents() && !game.WantsToQuit() && !automationDone && !benchDone)
+		{
+			const WallClock::time_point frameStart = WallClock::now();
 			const TimeLink time = game.Time();
 			if (time.request != nullptr) core::ApplyTimeRequest(timestep, *time.request);
 			const double now = clock.Now();
 			const int updates = timestep.Advance(now - previous);
 			previous = now;
 
+			const WallClock::time_point updateStart = WallClock::now();
 			for (int i = 0; i < updates; ++i)
 			{
 				game.Update(timestep.Step(), input, &audio);
 				input.EndUpdate();
 				++updatesRun;
 			}
+			lastUpdateSeconds = seconds(WallClock::now() - updateStart);
 			if (time.info != nullptr)
 			{
 				core::FillTimeInfo(timestep, *time.info);
@@ -307,8 +326,10 @@ namespace engine::application
 				}
 			}
 
+			const WallClock::time_point renderStart = WallClock::now();
 			game.Render(renderer, timestep.Alpha());
 			if (editor != nullptr) editor->Draw();
+			lastRenderSeconds = seconds(WallClock::now() - renderStart);
 			++framesDrawn;
 			const bool automatic = (screenshotAfter > 0 && framesDrawn == screenshotAfter) ||
 			                       (screenshotAfterUpdates > 0 && updatesRun >= screenshotAfterUpdates);
@@ -331,6 +352,24 @@ namespace engine::application
 				const double delay = graphics::FrameDelaySeconds(now, clock.Now(), display.frameCap);
 				if (delay > 0.0) SDL_DelayNS(static_cast<Uint64>(delay * 1e9));
 			}
+
+			// The frame is over: its whole length, with the swap and any wait, goes with its update and draw times.
+			lastFrameSeconds = seconds(WallClock::now() - frameStart);
+			frameTimings.AddFrame(lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
+			if (time.info != nullptr)
+			{
+				// All three from the frame just finished, for the next frame to read.
+				time.info->lastUpdateSeconds = lastUpdateSeconds;
+				time.info->lastRenderSeconds = lastRenderSeconds;
+				time.info->lastFrameSeconds = lastFrameSeconds;
+			}
+			if (csv)
+			{
+				csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
+				                         updates);
+				if (frameTimings.Frames() % 600 == 0) csv.flush(); // so a crash in a long soak loses little
+			}
+			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
 		}
 
 		if ((screenshotAfter > 0 || screenshotAfterUpdates > 0) && !automationDone)
@@ -340,9 +379,17 @@ namespace engine::application
 			             screenshotAfter, screenshotAfterUpdates);
 			exitCode = 1;
 		}
+		if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::FormatSummary(frameTimings.Summary()).c_str());
 		if (editor != nullptr) editor->Detach();
 		if (!cursorShown) SDL_ShowCursor(); // the pointer belongs to the user after the game
 		return exitCode;
+	}
+
+	void Application::SetBenchArgs(const core::BenchArgs& args)
+	{
+		if (!args.error.empty()) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "bad option: %s", args.error.c_str());
+		if (args.frames > 0) benchFrames = args.frames;
+		if (!args.csvPath.empty()) frameCsvPath = args.csvPath;
 	}
 
 	void Application::SetScreenshotArgs(const graphics::ScreenshotArgs& args)
