@@ -391,3 +391,43 @@ TEST_CASE("A failed load leaves the existing component untouched", "[ecs][typere
 	CHECK_FALSE(types.Find("Brain")->Load(registry, e, Parse(R"({"level": "x"})"), FakeIds{}, issues, "b"));
 	CHECK(registry.GetComponent<Brain>(e).level == 4);
 }
+
+TEST_CASE("A Color loads as [r, g, b] or [r, g, b, a] and keeps its alpha through a save", "[ecs][typeregistry]")
+{
+	TypeRegistry types;
+	engine::ecs::RegisterEngineComponents(types);
+	Registry registry;
+	const FakeIds ids;
+	const auto load = [&](const char* json)
+	{
+		const Entity e = registry.Create();
+		Issues issues;
+		const bool ok = types.Find("Shape")->Load(registry, e, Parse(json), ids, issues, "c");
+		return std::pair{ok, e};
+	};
+
+	const auto [opaqueOk, opaque] = load(R"({"color": [1, 2, 3]})");
+	REQUIRE(opaqueOk);
+	CHECK(registry.GetComponent<engine::graphics::Shape>(opaque).color.a == 255);
+
+	const auto [clearOk, clear] = load(R"({"color": [1, 2, 3, 40]})");
+	REQUIRE(clearOk);
+	CHECK(registry.GetComponent<engine::graphics::Shape>(clear).color.a == 40);
+
+	// Saved and loaded again, the alpha survives; an opaque colour is still written as three numbers.
+	const auto roundTrip = [&](Entity from)
+	{
+		JsonValue out;
+		Issues issues;
+		REQUIRE(types.Find("Shape")->Save(registry, from, ids, out, issues, "c"));
+		const Entity to = registry.Create();
+		REQUIRE(types.Find("Shape")->Load(registry, to, out, ids, issues, "c"));
+		return registry.GetComponent<engine::graphics::Shape>(to).color;
+	};
+	CHECK(roundTrip(clear).a == 40);
+	CHECK(roundTrip(opaque).a == 255);
+
+	const auto [badOk, bad] = load(R"({"color": [1, 2, 3, 4, 5]})");
+	CHECK_FALSE(badOk);
+	(void)bad;
+}

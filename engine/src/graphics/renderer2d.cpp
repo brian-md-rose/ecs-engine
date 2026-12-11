@@ -71,7 +71,8 @@ namespace engine::graphics
 		sdlVertices.clear();
 		for (const Vertex& vertex : batch.Vertices())
 		{
-			const SDL_FColor colour{Channel(vertex.color.r), Channel(vertex.color.g), Channel(vertex.color.b), 1.0f};
+			const SDL_FColor colour{Channel(vertex.color.r), Channel(vertex.color.g), Channel(vertex.color.b),
+			                          Channel(vertex.color.a)};
 			sdlVertices.push_back({{vertex.position.x, vertex.position.y}, colour, {vertex.uv.x, vertex.uv.y}});
 		}
 

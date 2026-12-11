@@ -62,6 +62,7 @@ namespace engine::ecs
 		array.Append(value.r);
 		array.Append(value.g);
 		array.Append(value.b);
+		if (value.a != 255) array.Append(value.a);
 		out = std::move(array);
 		return true;
 	}
@@ -70,14 +71,14 @@ namespace engine::ecs
 	                                       std::string& error)
 	{
 		const core::JsonArray* array = in.AsArray();
-		if (array == nullptr || array->size() != 3)
+		if (array == nullptr || (array->size() != 3 && array->size() != 4))
 		{
-			error = "expected an array of 3 numbers [r, g, b]";
+			error = "expected an array of 3 or 4 numbers [r, g, b] or [r, g, b, a]";
 			return false;
 		}
 		graphics::Color loaded;
-		std::array<std::uint8_t*, 3> channels = {&loaded.r, &loaded.g, &loaded.b};
-		for (std::size_t i = 0; i < channels.size(); ++i)
+		std::array<std::uint8_t*, 4> channels = {&loaded.r, &loaded.g, &loaded.b, &loaded.a};
+		for (std::size_t i = 0; i < array->size(); ++i)
 		{
 			std::string channelError;
 			if (!FieldCodec<std::uint8_t>::Load(*channels[i], (*array)[i], ids, channelError))
