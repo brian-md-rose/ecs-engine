@@ -367,6 +367,7 @@ namespace engine::application
 			{
 				csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
 				                         updates);
+				if (frameTimings.Frames() % 600 == 0) csv.flush(); // so a crash in a long soak loses little
 			}
 			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
 		}
@@ -378,7 +379,7 @@ namespace engine::application
 			             screenshotAfter, screenshotAfterUpdates);
 			exitCode = 1;
 		}
-		if (benchDone) SDL_Log("bench: %s", core::FormatSummary(frameTimings.Summary()).c_str());
+		if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::FormatSummary(frameTimings.Summary()).c_str());
 		if (editor != nullptr) editor->Detach();
 		if (!cursorShown) SDL_ShowCursor(); // the pointer belongs to the user after the game
 		return exitCode;
