@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -13,7 +14,7 @@ namespace engine::core
 	// clears it. An unset field leaves that setting as it is.
 	struct TimeRequest
 	{
-		std::optional<double> timeScale; // 1 is normal; see FixedTimestep::SetTimeScale for the limits
+		std::optional<double> timeScale; // 1 is normal; below 0 is treated as 0, and 0 stops updates without setting paused
 		std::optional<bool> paused;      // while paused no update runs and the picture stays where it was
 	};
 
@@ -31,7 +32,7 @@ namespace engine::core
 	// Applies and clears a pending request. Does nothing for an unset field.
 	inline void ApplyTimeRequest(FixedTimestep& timestep, TimeRequest& request)
 	{
-		if (request.timeScale) timestep.SetTimeScale(*request.timeScale);
+		if (request.timeScale) timestep.SetTimeScale(std::max(*request.timeScale, 0.0)); // below 0 is treated as 0
 		if (request.paused) timestep.SetPaused(*request.paused);
 		request = {};
 	}

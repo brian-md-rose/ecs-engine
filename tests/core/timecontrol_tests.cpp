@@ -51,3 +51,14 @@ TEST_CASE("Time info reports the settings in force", "[timecontrol]")
 	CHECK(info.timeScale == 0.5);
 	CHECK(info.paused);
 }
+
+TEST_CASE("A negative time scale is treated as zero, and zero is not a pause", "[timecontrol]")
+{
+	FixedTimestep timestep(kStep);
+	TimeRequest request;
+	request.timeScale = -3.0;
+	ApplyTimeRequest(timestep, request);
+	CHECK(timestep.TimeScale() == 0.0);
+	CHECK_FALSE(timestep.Paused());
+	CHECK(timestep.Advance(kStep * 5) == 0);
+}

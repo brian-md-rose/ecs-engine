@@ -18,6 +18,7 @@ list(REMOVE_ITEM ENGINE_TEST_SOURCES ${DEVUI_TEST_SOURCES})
 # manifests: image files).
 set(PLATFORM_TEST_NAMES
     application/screenshot_tests.cpp
+    application/timelink_tests.cpp
     audio/audiodevice_tests.cpp
     audio/soundfile_tests.cpp
     content/sheetcheck_tests.cpp
