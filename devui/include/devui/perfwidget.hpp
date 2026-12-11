@@ -18,7 +18,7 @@ namespace engine::devui
 	// Wraps a Game and times it, so the performance widget can show what Update and Render cost. Run the
 	// wrapper instead of the game: Application::Run(timed). Update is summed over the frame's fixed updates
 	// (there may be none, or several), Render is the game's Render call. Everything else the Game interface asks
-	// (quit, cursor, display, screenshot) is passed through.
+	// (quit, cursor, display, screenshot, time) is passed through.
 	class TimedGame final : public application::Game
 	{
 	public:
@@ -30,6 +30,7 @@ namespace engine::devui
 		[[nodiscard]] bool ShowSystemCursor() const override { return game.ShowSystemCursor(); }
 		[[nodiscard]] application::DisplayLink Display() override { return game.Display(); }
 		[[nodiscard]] application::ScreenshotLink Screenshot() override { return game.Screenshot(); }
+		[[nodiscard]] application::TimeLink Time() override { return game.Time(); }
 
 		// Milliseconds spent in the last Render, and in the Update calls of the frame before it (summed; 0 when the
 		// frame ran none). Both are kept up to date whether or not anything reads them, so a widget switched off

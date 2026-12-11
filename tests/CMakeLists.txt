@@ -22,6 +22,7 @@ set(PLATFORM_TEST_NAMES
     audio/soundfile_tests.cpp
     content/sheetcheck_tests.cpp
     core/paths_tests.cpp
+    core/timecontrol_tests.cpp
     debug/debugpanel_tests.cpp
     graphics/sheetmanifest_tests.cpp
     graphics/spritelibraryfile_tests.cpp
