@@ -399,11 +399,11 @@ namespace engine::graphics
 					const Position screen = Snap(item.at);
 					const auto width = static_cast<float>(item.width > 0 ? item.width : item.source.width);
 					const auto height = static_cast<float>(item.height > 0 ? item.height : item.source.height);
-					if (width <= 0.0f || height <= 0.0f || !shows(screen, width, height)) continue;
+					if (width <= 0.0f || height <= 0.0f) continue;
 					Position drawnAt = screen;
 					Position drawnSize{width, height};
 					PixelRect from = item.source;
-					if (item.look == SpriteLook::Outline)
+					if (item.look == SpriteLook::Outline && item.source.width > 0 && item.source.height > 0)
 					{
 						// One picture pixel more on every side that has a pixel of atlas to spare: that is where the
 						// outline lies. (A picture's own size is in pixels of the atlas; width and height may stretch it.)
@@ -424,6 +424,8 @@ namespace engine::graphics
 							drawnSize.y += 2.0f * pixelY;
 						}
 					}
+					// Shown if any of what is drawn is in view, the outline included.
+					if (!shows(drawnAt, drawnSize.x, drawnSize.y)) continue;
 					entries.push_back({.screen = drawnAt,
 					                   .layer = item.layer,
 					                   .sortY = item.depth,
