@@ -21,6 +21,7 @@
 #include "graphics/sprite.hpp"
 #include "graphics/transform.hpp"
 #include "ui/ninepatch.hpp"
+#include "collision/colliders.hpp"
 #include "ui/ui.hpp"
 
 namespace
@@ -276,6 +277,8 @@ TEST_CASE("Every engine component round-trips through JSON", "[ecs][typeregistry
 	    e, engine::graphics::Text{"HI", Color{9, 8, 7}, 3, 2, 40, engine::graphics::Align::Centre});
 	registry.Add<engine::ui::NinePatch>(e, engine::ui::NinePatch{{1, 2, 3, 4}, 1, 2, 3, 4, 50, 60, Color{5, 6, 7}, 8});
 	registry.Add<engine::ui::Hitbox>(e, engine::ui::Hitbox{10.0f, 12.0f, 3, false});
+	registry.Add<engine::collision::Collider>(
+	    e, engine::collision::Collider{engine::collision::ColliderKind::Circle, 1.5f, -2.0f, 0, 0, 3.5f, 4});
 	registry.Add<engine::ui::Interactable>(e);
 	registry.Add<engine::ui::FocusOrder>(e, engine::ui::FocusOrder{4});
 	registry.Add<engine::ui::ScrollView>(e, engine::ui::ScrollView{.content = parent, .viewHeight = 100.0f});
@@ -301,6 +304,8 @@ TEST_CASE("Every engine component round-trips through JSON", "[ecs][typeregistry
 	CHECK(registry.GetComponent<engine::ui::NinePatch>(copy).bottom == 4);
 	CHECK_FALSE(registry.GetComponent<engine::ui::Hitbox>(copy).blocksBelow);
 	CHECK(registry.GetComponent<engine::ui::ScrollView>(copy).content == parent);
+	CHECK(registry.GetComponent<engine::collision::Collider>(copy).kind == engine::collision::ColliderKind::Circle);
+	CHECK(registry.GetComponent<engine::collision::Collider>(copy).layer == 4);
 }
 
 TEST_CASE("Float fields reject out-of-range and non-finite values", "[ecs][typeregistry]")
