@@ -87,7 +87,7 @@ namespace engine::editor
 		};
 
 		ecs::Issues issues;
-		const std::array<ecs::Entity, 1> roots{root};
+		const std::array<ecs::Entity, 1> roots{{root}};
 		const std::string text = CopyTrees(registry, types, roots, issues);
 		if (text.empty())
 		{
