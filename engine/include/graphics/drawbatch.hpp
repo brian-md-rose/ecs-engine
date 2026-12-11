@@ -73,7 +73,7 @@ namespace engine::graphics
 
 	private:
 		// The sort key of everything that is not y-sorted: below any real key, so it draws first in its layer.
-		static constexpr float kUnsorted = -3.0e38f;
+		static constexpr float kUnsorted = kNoDepth;
 
 		struct Entry
 		{

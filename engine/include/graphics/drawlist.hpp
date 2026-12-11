@@ -57,6 +57,7 @@ namespace engine::graphics
 			int shadowY = 0;            // Text
 			Color outlineColor{0, 0, 0}; // Text
 			int outlineWidth = 0;       // Text
+			float depth = kNoDepth;     // the sort key within the layer
 			bool clipped = false;
 			PixelRect clip{};
 		};
@@ -80,15 +81,19 @@ namespace engine::graphics
 		[[nodiscard]] const std::vector<Item>& Items() const noexcept { return items; }
 
 		// A filled box, `at` its top-left.
-		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0);
+		//
+		// Every Add takes an optional depth, a sort key within its layer: items with a depth draw after those without
+		// one, smallest first, so a scene of overlapping things can sort by (say) the y of their feet instead of
+		// sorting a list itself. Equal depths keep the order added. kNoDepth, the default, is not sorted.
+		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
 
 		// A picture cut from the atlas, `at` its top-left; width and height of 0 draw it at its own size. tint
 		// multiplies its colours (white leaves them as drawn).
 		void AddSprite(PixelRect source, Position at, Color tint = {}, std::uint8_t layer = 0, int width = 0,
-		               int height = 0, bool flipX = false);
+		               int height = 0, bool flipX = false, float depth = kNoDepth);
 
 		// Text in the Renderer2D's font, `at` its top-left (see Text: scale, wrapping, alignment, markup).
-		// style.value is ignored; the text is the first argument.
+		// style.value is ignored; the text is the first argument. style.depth is the sort key.
 		void AddText(std::string_view value, Position at, const Text& style = {});
 
 		// Limits what is added next to rect, narrowed to the clip already in force. Pair each with PopClip.

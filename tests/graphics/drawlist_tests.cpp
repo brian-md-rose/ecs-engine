@@ -1,3 +1,4 @@
+#include <array>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -221,4 +222,38 @@ TEST_CASE("Alpha in a colour reaches the vertices, and a tint multiplies it", "[
 	CHECK(batch.Vertices()[0].color.a == 100);
 	CHECK(batch.Vertices()[4].color.a == 128);
 	CHECK(batch.Vertices()[8].color.a == 255);
+}
+
+TEST_CASE("A depth sorts items within a layer, after those without one, and keeps the order of equal depths",
+          "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddRect({0.0f, 0.0f}, 4, 4, {50, 0, 0}, 1, 5.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {10, 0, 0}, 1, 1.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {1, 0, 0}, 1); // no depth: first in the layer
+	list.AddRect({0.0f, 0.0f}, 4, 4, {31, 0, 0}, 1, 3.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {32, 0, 0}, 1, 3.0f); // equal depth: after the one added before it
+	list.AddRect({0.0f, 0.0f}, 4, 4, {99, 0, 0}, 0, 100.0f); // a lower layer is under all of them whatever its depth
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 6);
+	const std::array<int, 6> expected{99, 1, 10, 31, 32, 50};
+	for (std::size_t i = 0; i < expected.size(); ++i) CHECK(batch.Vertices()[i * 4].color.r == expected[i]);
+}
+
+TEST_CASE("A depth sorts sprites and text with the rest of the layer", "[graphics][drawlist]")
+{
+	Registry registry;
+	const BitmapFont font = TestFont();
+	DrawList list;
+	list.AddText("H", {0.0f, 0.0f}, {.color = {7, 0, 0}, .depth = 4.0f});
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {0.0f, 0.0f}, {5, 0, 0}, 0, 0, 0, false, 2.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {3, 0, 0}, 0, 6.0f);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list, &font));
+	REQUIRE(batch.ItemCount() == 3);
+	CHECK(batch.Vertices()[0].color.r == 5);
+	CHECK(batch.Vertices()[4].color.r == 7);
+	CHECK(batch.Vertices()[8].color.r == 3);
 }

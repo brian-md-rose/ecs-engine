@@ -24,15 +24,21 @@ namespace engine::graphics
 		item.clip = clips.back();
 	}
 
-	void DrawList::AddRect(Position at, int width, int height, Color color, std::uint8_t layer)
+	void DrawList::AddRect(Position at, int width, int height, Color color, std::uint8_t layer, float depth)
 	{
-		Item item{.kind = Kind::Rect, .at = at, .width = width, .height = height, .color = color, .layer = layer};
+		Item item{.kind = Kind::Rect,
+		          .at = at,
+		          .width = width,
+		          .height = height,
+		          .color = color,
+		          .layer = layer,
+		          .depth = depth};
 		Place(item);
 		items.push_back(std::move(item));
 	}
 
 	void DrawList::AddSprite(PixelRect source, Position at, Color tint, std::uint8_t layer, int width, int height,
-	                         bool flipX)
+	                         bool flipX, float depth)
 	{
 		Item item{.kind = Kind::Sprite,
 		          .at = at,
@@ -41,7 +47,8 @@ namespace engine::graphics
 		          .color = tint,
 		          .layer = layer,
 		          .source = source,
-		          .flipX = flipX};
+		          .flipX = flipX,
+		          .depth = depth};
 		Place(item);
 		items.push_back(std::move(item));
 	}
@@ -62,7 +69,8 @@ namespace engine::graphics
 		          .shadowX = style.shadowX,
 		          .shadowY = style.shadowY,
 		          .outlineColor = style.outlineColor,
-		          .outlineWidth = style.outlineWidth};
+		          .outlineWidth = style.outlineWidth,
+		          .depth = style.depth};
 		Place(item);
 		items.push_back(std::move(item));
 	}

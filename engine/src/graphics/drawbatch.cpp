@@ -220,6 +220,7 @@ namespace engine::graphics
 					if (!visible(placement, at, width, height)) continue;
 					entries.push_back({.screen = at,
 					                   .layer = text.layer,
+					                   .sortY = text.depth,
 					                   .color = glyphColor,
 					                   .clipped = placement.clipped,
 					                   .clip = placement.clip,
@@ -381,6 +382,7 @@ namespace engine::graphics
 					if (width <= 0.0f || height <= 0.0f || !shows(item.at, width, height)) continue;
 					entries.push_back({.screen = item.at,
 					                   .layer = item.layer,
+					                   .sortY = item.depth,
 					                   .color = item.color,
 					                   .clipped = item.clipped,
 					                   .clip = item.clip,
@@ -399,6 +401,7 @@ namespace engine::graphics
 					if (width <= 0.0f || height <= 0.0f || !shows(screen, width, height)) continue;
 					entries.push_back({.screen = screen,
 					                   .layer = item.layer,
+					                   .sortY = item.depth,
 					                   .color = item.color,
 					                   .clipped = item.clipped,
 					                   .clip = item.clip,
@@ -423,6 +426,7 @@ namespace engine::graphics
 					text.shadowY = item.shadowY;
 					text.outlineColor = item.outlineColor;
 					text.outlineWidth = item.outlineWidth;
+					text.depth = item.depth;
 					emitText(Placement{.screen = item.at, .zoom = 1, .clipped = item.clipped, .clip = item.clip}, text);
 				}
 			}
