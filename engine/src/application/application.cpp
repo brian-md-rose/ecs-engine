@@ -316,9 +316,6 @@ namespace engine::application
 				time.info->updatesTotal = static_cast<std::uint64_t>(updatesRun);
 				time.info->framesTotal = static_cast<std::uint64_t>(framesDrawn) + 1;
 				time.info->stallCapHits = timestep.StallCapHits();
-				time.info->lastUpdateSeconds = lastUpdateSeconds;
-				time.info->lastRenderSeconds = lastRenderSeconds;
-				time.info->lastFrameSeconds = lastFrameSeconds;
 			}
 			audio.Update();
 
@@ -351,6 +348,13 @@ namespace engine::application
 			}
 			renderer.Present();
 			frameTimings.AddFrame(lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
+			if (time.info != nullptr)
+			{
+				// All three from the frame just finished, for the next frame to read.
+				time.info->lastUpdateSeconds = lastUpdateSeconds;
+				time.info->lastRenderSeconds = lastRenderSeconds;
+				time.info->lastFrameSeconds = lastFrameSeconds;
+			}
 			if (csv) csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
 			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
 
