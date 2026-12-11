@@ -207,3 +207,18 @@ TEST_CASE("Text with an outline and a shadow draws them under the text, in their
 	CHECK(batch.Vertices()[9 * 4].color.r == 9);
 	CHECK(batch.Vertices()[9 * 4].position.x == 10.0f);
 }
+
+TEST_CASE("Alpha in a colour reaches the vertices, and a tint multiplies it", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddRect({0.0f, 0.0f}, 4, 4, {10, 20, 30, 100});
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {50.0f, 60.0f}, {255, 255, 255, 128});
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {70.0f, 60.0f});
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 3);
+	CHECK(batch.Vertices()[0].color.a == 100);
+	CHECK(batch.Vertices()[4].color.a == 128);
+	CHECK(batch.Vertices()[8].color.a == 255);
+}

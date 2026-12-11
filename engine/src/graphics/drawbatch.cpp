@@ -119,7 +119,7 @@ namespace engine::graphics
 
 		[[nodiscard]] Color Multiply(Color a, Color b)
 		{
-			return {Multiply(a.r, b.r), Multiply(a.g, b.g), Multiply(a.b, b.b)};
+			return {Multiply(a.r, b.r), Multiply(a.g, b.g), Multiply(a.b, b.b), Multiply(a.a, b.a)};
 		}
 	} // namespace
 

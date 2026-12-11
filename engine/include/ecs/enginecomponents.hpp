@@ -12,7 +12,7 @@
 // types a game's own components are likely to hold: Color, Position and PixelRect.
 namespace engine::ecs
 {
-	// A Color is written as [r, g, b].
+	// A Color is written as [r, g, b], or [r, g, b, a] when it is not fully opaque; both load.
 	template <> struct FieldCodec<graphics::Color>
 	{
 		static constexpr FieldKind kind = FieldKind::Custom;
