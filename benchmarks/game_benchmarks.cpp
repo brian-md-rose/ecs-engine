@@ -137,13 +137,15 @@ TEST_CASE("Mover: bodies walking and falling through a big tile map", "[benchmar
 	options.snapDown = 2;
 	for (const std::size_t count : {100U, 1'000U})
 	{
-		std::vector<col::Body> bodies(count);
+		std::vector<col::Body> start(count);
 		for (std::size_t i = 0; i < count; ++i)
 		{
-			bodies[i].box = {static_cast<int>(Spread(i, 5, 16000.0F)), 18 * (kRows - 3), 12, 16};
+			start[i].box = {static_cast<int>(Spread(i, 5, 16000.0F)), 18 * (kRows - 3), 12, 16};
 		}
+		std::vector<col::Body> bodies;
 		BENCHMARK(Label("MoveX+MoveY bodies", count))
 		{
+			bodies = start; // every run starts from the same place, so every run does the same work
 			int contacts = 0;
 			for (std::size_t i = 0; i < count; ++i)
 			{
