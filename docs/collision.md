@@ -50,6 +50,14 @@ Items are visited in list order, with the A side outermost, so the pairs come ou
 
 Items come in the registry's iteration order, which shifts as entities are created and destroyed. When the order of reported pairs must not depend on that (replays, state hashes), call `set.SortByEntity()` after `Collect`.
 
+## Tile shapes
+
+`collision/tileshapes.hpp` has the collision shapes of map tiles for side-on movement, in whole pixels (`PixelBox`): `Shapes::Solid()` (a block), `Shapes::TopOnly()` (stood on from above, passed through from below and the sides), and `Shapes::Slope(left, right)` (solid under a straight line, heights in pixels up from the tile bottom: `Slope(0, 16)` is a 45 degree rise, `Slope(0, 8)` and `Slope(8, 16)` are the two halves of a 2:1 rise, and the heights meet across the join). `SolidHeight` gives the solid pixels of a column, measured at the column's middle and rounded half up so a falling slope is the mirror of a rising one.
+
+`TileGrid` holds the shapes. `Overlaps(box)` is true for any solid pixel (blocks and slopes) or past the left or right edge, which is wall at every height; above and below the grid is open. `TopOnlyUnder(box)` tells a box resting on a tile boundary that a platform is under it.
+
+**Where shapes come from:** `Tileset::shapes` holds one packed number per tile (`PackShape`: kind in bits 0 to 7, slope left height in 8 to 15, right in 16 to 23; 0 is no shape), saved in scenes next to `flags`. `BuildTileGrid(registry, grid)` reads the map (the layers with `properties` on) into a `TileGrid`; a tile with no shape but the `kSolid` flag is a full block, so existing maps work unchanged, and a cell takes the strongest shape of its layers. Tiles must be square. Editing shapes in the editor palette is still raw numbers in the Tileset fields; a proper picker is a later step.
+
 ## Not here yet
 
-Tile shapes and the kinematic mover (the rest of Release A).
+The kinematic mover and moving solids (the last part of the collision work in Release A).

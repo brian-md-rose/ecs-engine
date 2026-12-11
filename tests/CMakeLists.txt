@@ -26,6 +26,7 @@ set(PLATFORM_TEST_NAMES
     collision/grid_tests.cpp
     collision/pairs_tests.cpp
     collision/shapes_tests.cpp
+    collision/tileshapes_tests.cpp
     core/paths_tests.cpp
     core/timecontrol_tests.cpp
     debug/debugpanel_tests.cpp

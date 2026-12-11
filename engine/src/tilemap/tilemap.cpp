@@ -35,6 +35,13 @@ namespace engine::tilemap
 		return index < flags.size() ? flags[index] : 0;
 	}
 
+	std::uint32_t Tileset::ShapeBitsOf(TileId id) const noexcept
+	{
+		if (id <= kNoTile) return 0;
+		const auto index = static_cast<std::size_t>(id - 1);
+		return index < shapes.size() ? shapes[index] : 0;
+	}
+
 	bool InBounds(const TileLayer& layer, Cell cell) noexcept
 	{
 		return cell.column >= 0 && cell.row >= 0 && cell.column < layer.width && cell.row < layer.height;
