@@ -230,7 +230,7 @@ TEST_CASE("Layers at another origin or tile size are skipped", "[collision][tile
 	Registry registry;
 	MakeMap(registry, 1, 1, {1}, {0}, {0});                // the map: an empty cell, at the origin
 	const Entity moved = MakeMap(registry, 1, 1, {1}, {tmap::kSolid}, {}); // solid, but offset
-	registry.Get<engine::graphics::Transform>(moved).position = {16.0F, 0.0F};
+	registry.GetComponent<engine::graphics::Transform>(moved).position = {16.0F, 0.0F};
 	MakeMap(registry, 1, 1, {1}, {tmap::kSolid}, {}, 8);     // solid, but a different tile size
 	TileGrid grid;
 	REQUIRE(BuildTileGrid(registry, grid));
