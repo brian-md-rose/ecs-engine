@@ -112,12 +112,12 @@ namespace engine::graphics
 	void LayoutText(const BitmapFont& font, std::string_view text, Position origin, int scale, int wrapWidth,
 	                Align align, std::vector<GlyphQuad>& quads);
 
-	// Component: text drawn with the Renderer2D's font, its top at the entity's Transform (and by default
-	// its left; see align).
-	// The glyphs are white in the atlas and take on color.
 	// The sort key of everything drawn in order of adding: below any real key, so it draws first in its layer.
 	inline constexpr float kNoDepth = -3.0e38f;
 
+	// Component: text drawn with the Renderer2D's font, its top at the entity's Transform (and by default
+	// its left; see align).
+	// The glyphs are white in the atlas and take on color.
 	struct Text
 	{
 		std::string value{};

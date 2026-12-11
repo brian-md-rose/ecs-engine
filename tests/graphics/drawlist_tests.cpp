@@ -241,3 +241,19 @@ TEST_CASE("A depth sorts items within a layer, after those without one, and keep
 	const std::array<int, 6> expected{99, 1, 10, 31, 32, 50};
 	for (std::size_t i = 0; i < expected.size(); ++i) CHECK(batch.Vertices()[i * 4].color.r == expected[i]);
 }
+
+TEST_CASE("A depth sorts sprites and text with the rest of the layer", "[graphics][drawlist]")
+{
+	Registry registry;
+	const BitmapFont font = TestFont();
+	DrawList list;
+	list.AddText("H", {0.0f, 0.0f}, {.color = {7, 0, 0}, .depth = 4.0f});
+	list.AddSprite({.x = 16, .y = 0, .width = 8, .height = 8}, {0.0f, 0.0f}, {5, 0, 0}, 0, 0, 0, false, 2.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {3, 0, 0}, 0, 6.0f);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list, &font));
+	REQUIRE(batch.ItemCount() == 3);
+	CHECK(batch.Vertices()[0].color.r == 5);
+	CHECK(batch.Vertices()[4].color.r == 7);
+	CHECK(batch.Vertices()[8].color.r == 3);
+}
