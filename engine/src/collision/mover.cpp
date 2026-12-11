@@ -155,20 +155,18 @@ namespace engine::collision
 		{
 			const int delta = axis == 0 ? dx : dy;
 			if (delta == 0) continue;
-			// Who rides is decided before the solid moves.
-			std::vector<bool> rider(bodies.size(), false);
-			for (std::size_t i = 0; i < bodies.size(); ++i) rider[i] = RidesOn(bodies[i], solid);
+			// Riders (decided before the solid moves) go first, so no scratch list is needed.
+			for (Body& body : bodies)
+			{
+				if (!RidesOn(body, solid)) continue;
+				if (axis == 0) MoveX(body, static_cast<float>(delta), inner);
+				else MoveY(body, static_cast<float>(delta), inner);
+			}
 			if (axis == 0) solid.box.x += delta;
 			else solid.box.y += delta;
 			for (std::size_t i = 0; i < bodies.size(); ++i)
 			{
 				Body& body = bodies[i];
-				if (rider[i])
-				{
-					if (axis == 0) MoveX(body, static_cast<float>(delta), inner);
-					else MoveY(body, static_cast<float>(delta), inner);
-					continue;
-				}
 				if (solid.oneWay || !Overlaps(body.box, solid.box)) continue;
 				// In the way: shove the body out the far side along the move.
 				int push = 0;

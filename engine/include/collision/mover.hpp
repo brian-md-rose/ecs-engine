@@ -68,7 +68,7 @@ namespace engine::collision
 	Contacts MoveY(Body& body, float amount, const Scene& scene, const MoveOptions& options = {}) noexcept;
 
 	// Moves a solid by whole pixels, x then y. Bodies standing on it are carried, and bodies in its way are pushed
-	// along (if they cannot move, they are crushed). `scene.solids` may include `solid` itself. Indexes into `bodies`
+	// along (if they cannot move, they are crushed). `scene.solids` may include `solid` itself, but then it must be the same object (it is skipped by address). Indexes into `bodies`
 	// of crushed bodies are added to `crushed`; the solid is moved in any case.
 	void MoveSolid(Solid& solid, int dx, int dy, std::span<Body> bodies, const Scene& scene,
 	               std::vector<std::size_t>& crushed);

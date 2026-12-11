@@ -193,3 +193,53 @@ TEST_CASE("Odd amounts move nothing", "[collision][mover]")
 	CHECK(body.box.x == 16);
 	CHECK(body.box.y == 40);
 }
+
+TEST_CASE("A one-way solid carries riders but never pushes", "[collision][mover]")
+{
+	TileGrid grid(20, 6, 16);
+	Solid ledge{{32, 60, 40, 4}, true};
+	Body bodies[] = {Body{{40, 50, 10, 10}}, Body{{50, 58, 10, 10}}}; // on top, and one overlapping it
+	std::vector<std::size_t> crushed;
+	const Scene scene{&grid, {}, nullptr};
+	MoveSolid(ledge, 8, 0, bodies, scene, crushed);
+	CHECK(bodies[0].box.x == 48);
+	CHECK(bodies[1].box.x == 50);
+	CHECK(crushed.empty());
+}
+
+TEST_CASE("A solid dropping onto a body crushes it against the floor", "[collision][mover]")
+{
+	TileGrid grid(10, 6, 16);
+	for (int x = 0; x < 10; ++x) grid.Set(x, 5, Shapes::Solid());
+	Solid press{{16, 20, 30, 10}, false};
+	Body bodies[] = {Body{{20, 70, 10, 10}}}; // standing on the floor at y 80
+	std::vector<std::size_t> crushed;
+	const Scene scene{&grid, {}, nullptr};
+	MoveSolid(press, 0, 45, bodies, scene, crushed); // bottom reaches 75: pushes the body down into the floor
+	CHECK(crushed.size() == 1);
+	MoveSolid(press, 3, 5, bodies, scene, crushed); // still overlapping on both axes: reported once
+	CHECK(crushed.size() == 1);
+}
+
+TEST_CASE("stepUp climbs low steps but not under a ceiling", "[collision][mover]")
+{
+	TileGrid grid(10, 6, 16);
+	for (int x = 0; x < 10; ++x) grid.Set(x, 5, Shapes::Solid());
+	const Solid step{{40, 78, 16, 2}, false}; // a 2 px step on the floor
+	const Solid solids[] = {step};
+	const Scene scene{&grid, solids, nullptr};
+	MoveOptions options;
+	options.stepUp = 1;
+	Body low{{20, 70, 10, 10}};
+	CHECK(MoveX(low, 40.0F, scene, options).right); // 2 px is too tall for stepUp 1
+	options.stepUp = 2;
+	Body body{{20, 70, 10, 10}};
+	MoveX(body, 40.0F, scene, options);
+	CHECK(body.box.x == 60);
+	CHECK(body.box.y == 68);
+	const Solid ceiling{{0, 64, 200, 6}, false}; // too low to climb under
+	const Solid both[] = {step, ceiling};
+	const Scene tight{&grid, both, nullptr};
+	Body under{{20, 70, 10, 10}};
+	CHECK(MoveX(under, 40.0F, tight, options).right);
+}
