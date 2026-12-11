@@ -119,7 +119,7 @@ TEST_CASE("A big shape covering many cells is reported once", "[collision][grid]
 	int hits = 0;
 	grid.ForEachOverlapWith(Shape::OfBox({0, 0, 100, 100}), kEnemy | kBullet, stats, [&](const Item&) { ++hits; });
 	CHECK(hits == 2);
-	CHECK(grid.CellEntries() > 2 * 10); // the box is in all 100 cells
+	CHECK(grid.CellEntries() >= 100); // the box alone is in all 100 cells
 }
 
 TEST_CASE("Queries before Build find nothing, and Clear starts over", "[collision][grid]")
@@ -205,4 +205,32 @@ TEST_CASE("Configure again after Build changes the area and clears the build", "
 	grid.ForEachOverlapWith(Shape::OfCircle({5, 5, 3}), kEnemy, stats, [&](const Item&) { ++hits; });
 	CHECK(hits == 1);
 	CHECK(grid.CellSize() == 20.0F);
+}
+
+TEST_CASE("Inserting after Build means queries find nothing until Build is called again", "[collision][grid]")
+{
+	UniformGrid grid;
+	grid.Configure(0, 0, 100, 100, 10);
+	grid.Insert({Shape::OfCircle({5, 5, 3}), kEnemy, 1});
+	grid.Build();
+	grid.Insert({Shape::OfCircle({6, 5, 3}), kEnemy, 2});
+	QueryStats stats;
+	std::vector<std::uint32_t> found;
+	grid.ForEachOverlapWith(Shape::OfCircle({5, 5, 3}), kEnemy, stats, [&](const Item& item) { found.push_back(item.id); });
+	CHECK(found.empty());
+	grid.Build();
+	grid.ForEachOverlapWith(Shape::OfCircle({5, 5, 3}), kEnemy, stats, [&](const Item& item) { found.push_back(item.id); });
+	CHECK(found == std::vector<std::uint32_t>{1, 2});
+}
+
+TEST_CASE("Two shapes far outside a small area still find each other", "[collision][grid]")
+{
+	UniformGrid grid;
+	grid.Configure(0, 0, 100, 100, 10);
+	grid.Insert({Shape::OfCircle({5000, 5000, 3}), kEnemy, 1});
+	grid.Insert({Shape::OfCircle({5002, 5000, 3}), kBullet, 2});
+	grid.Insert({Shape::OfCircle({-5000, 5000, 3}), kBullet, 3});
+	grid.Build();
+	QueryStats stats;
+	CHECK(Pairs(grid, kBullet, kEnemy, stats) == std::vector<Pair>{{2, 1}});
 }

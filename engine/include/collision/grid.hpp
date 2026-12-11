@@ -59,7 +59,11 @@ namespace engine::collision
 		[[nodiscard]] float CellSize() const noexcept { return cellSize; }
 
 		void Clear() noexcept;
-		void Insert(const Item& item) { items.push_back(item); }
+		void Insert(const Item& item)
+		{
+			items.push_back(item);
+			built = false; // the cell lists no longer cover every item: queries find nothing until the next Build
+		}
 		// Sorts the inserted items into cells. Queries before the first Build find nothing.
 		void Build();
 
