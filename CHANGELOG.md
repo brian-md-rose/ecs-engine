@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Game-loop benchmarks** (`benchmarks/game_benchmarks.cpp`, tags `[collision]`, `[mover]`, `[draw]`, `[spawn]`): one player and many-vs-many collision queries (brute force against the grid), `MoveX`/`MoveY` for 100 and 1000 bodies on a 1000 x 100 tile map, `DrawBatch::Build` for 1k to 20k sprites and small circles, and spawn/destroy through the command buffer. Run in an optimized build (see the ninja-bench preset).
 - **Whole-run frame timings** (`core/frametimings.hpp`): `FrameTimings` keeps the average and worst update time, draw time and frame time of a run; `TimeInfo` gains `lastUpdateSeconds`, `lastRenderSeconds` and `lastFrameSeconds` for the last finished frame; `Application::Timings()`. `--bench-frames N` (`SetBenchFrames`) runs N frames, logs one summary line and exits, and `--frame-csv PATH` (`SetFrameCsv`) writes a CSV row per frame for a soak run. The sample game and editor accept both flags.
 - **Cheaper small circles**: a circle now gets 8 to 24 rim points by its on-screen radius (`DrawBatch::CircleSegmentsFor`) instead of always 24, so thousands of small circles (bullets) cost closer to sprites. Big circles are unchanged.
 - **Raw sticks** (`Gamepad::RawLeft()` / `RawRight()`, `Input::PadRawRightStick()`): the stick positions before the deadzone, for games that want their own dead zone or response curve.
