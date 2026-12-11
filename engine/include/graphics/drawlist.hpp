@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,7 +34,8 @@ namespace engine::graphics
 		{
 			Rect,
 			Sprite,
-			Text
+			Text,
+			Polygon
 		};
 
 		struct Item
@@ -58,6 +60,7 @@ namespace engine::graphics
 			Color outlineColor{0, 0, 0}; // Text
 			int outlineWidth = 0;       // Text
 			float depth = kNoDepth;     // the sort key within the layer
+			std::vector<Position> points{}; // Polygon: the corners in order, in logical screen pixels
 			bool clipped = false;
 			PixelRect clip{};
 		};
@@ -86,6 +89,18 @@ namespace engine::graphics
 		// one, smallest first, so a scene of overlapping things can sort by (say) the y of their feet instead of
 		// sorting a list itself. Equal depths keep the order added. kNoDepth, the default, is not sorted.
 		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
+
+		// A filled triangle with free corners, in logical screen pixels.
+		void AddTriangle(Position a, Position b, Position c, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
+
+		// A filled quad with free corners, in order round its edge (clockwise or not). It must be convex.
+		void AddQuad(Position a, Position b, Position c, Position d, Color color, std::uint8_t layer = 0,
+		             float depth = kNoDepth);
+
+		// A filled convex polygon, its corners in order round the edge. Fewer than 3 corners draw nothing. A concave
+		// polygon fills wrongly (it is drawn as a fan from the first corner), so split it into convex parts. The edges
+		// are not smoothed, as for every other shape. Corners are used as given, not snapped to pixels.
+		void AddPolygon(std::span<const Position> points, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
 
 		// A picture cut from the atlas, `at` its top-left; width and height of 0 draw it at its own size. tint
 		// multiplies its colours (white leaves them as drawn).

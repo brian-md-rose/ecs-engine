@@ -90,9 +90,13 @@ namespace engine::graphics
 			bool flipX = false;    // textured quads
 			float rotation = 0;    // degrees, about the middle of the box; shapes and textured quads (not text)
 			Scale scale{};         // stretches the box about its middle
+			bool polygon = false;          // a convex fan over polygonPoints[pointFirst, pointFirst + pointCount)
+			std::size_t pointFirst = 0;
+			std::size_t pointCount = 0;
 		};
 
 		std::vector<Entry> entries;
+		std::vector<Position> polygonPoints; // the corners of the draw list's polygons, camera applied
 		std::vector<GlyphQuad> glyphs; // reused by text layout
 		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
 		Text listText;                 // reused for the draw list's text
@@ -103,6 +107,7 @@ namespace engine::graphics
 		void AddRectangle(const Entry& entry, Position uv);
 		void AddCircle(const Entry& entry, Position uv);
 		void AddQuad(const Entry& entry, const BatchSettings& settings);
+		void AddPolygon(const Entry& entry, Position uv);
 
 	public:
 		// Rim points per circle: enough to look round at 3-4x scale without many vertices.
