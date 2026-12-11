@@ -9,6 +9,11 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- **MSVC 14.51**: braces on the `std::array` initialisers in `grid/wander.cpp` and the editor's `prefabs.cpp` that C5246 turned into errors under `/Wall /WX`.
+
+
 ### Added
 
 - Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.

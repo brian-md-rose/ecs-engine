@@ -45,7 +45,7 @@ namespace engine::grid
 			    if (wander.wait > 0.0f) return;
 			    wander.wait = -1.0f;
 
-			    std::array<Direction, 4> directions{Direction::Up, Direction::Down, Direction::Left, Direction::Right};
+			    std::array<Direction, 4> directions{{Direction::Up, Direction::Down, Direction::Left, Direction::Right}};
 			    random.Shuffle(std::span<Direction>(directions));
 			    for (const Direction direction : directions)
 			    {
