@@ -1,6 +1,5 @@
 #pragma once
 
-#include <algorithm>
 #include <cstdint>
 #include <optional>
 
@@ -32,7 +31,7 @@ namespace engine::core
 	// Applies and clears a pending request. Does nothing for an unset field.
 	inline void ApplyTimeRequest(FixedTimestep& timestep, TimeRequest& request)
 	{
-		if (request.timeScale) timestep.SetTimeScale(std::max(*request.timeScale, 0.0)); // below 0 is treated as 0
+		if (request.timeScale) timestep.SetTimeScale(*request.timeScale > 0.0 ? *request.timeScale : 0.0); // below 0, and NaN, count as 0
 		if (request.paused) timestep.SetPaused(*request.paused);
 		request = {};
 	}

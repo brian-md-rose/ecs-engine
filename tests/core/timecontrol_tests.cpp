@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <limits>
+
 #include "core/fixedtimestep.hpp"
 #include "core/timecontrol.hpp"
 
@@ -60,5 +62,15 @@ TEST_CASE("A negative time scale is treated as zero, and zero is not a pause", "
 	ApplyTimeRequest(timestep, request);
 	CHECK(timestep.TimeScale() == 0.0);
 	CHECK_FALSE(timestep.Paused());
+	CHECK(timestep.Advance(kStep * 5) == 0);
+}
+
+TEST_CASE("A time scale that is not a number is treated as zero", "[timecontrol]")
+{
+	FixedTimestep timestep(kStep);
+	TimeRequest request;
+	request.timeScale = std::numeric_limits<double>::quiet_NaN();
+	ApplyTimeRequest(timestep, request);
+	CHECK(timestep.TimeScale() == 0.0);
 	CHECK(timestep.Advance(kStep * 5) == 0);
 }

@@ -19,7 +19,7 @@ request.timeScale = 4.0;  // 1 is normal, 0.5 slow motion, 4 fast forward
 request.paused = true;    // no update runs; the picture stays where it was
 ```
 
-An unset field leaves that setting alone. `Application` applies the request before the next frame's updates and clears it, so a request made inside `Update` takes effect from the next frame (the updates still left in this frame run). A time scale below 0 is treated as 0. A scale of 0 stops the updates but `paused` stays false, so use `paused` to pause.
+An unset field leaves that setting alone. `Application` applies the request before the next frame's updates and clears it, so a request made inside `Update` takes effect from the next frame (the updates still left in this frame run). A time scale below 0, or not a number, is treated as 0. A scale of 0 stops the updates but `paused` stays false, so use `paused` to pause.
 
 ## Reading
 
