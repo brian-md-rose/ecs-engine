@@ -22,6 +22,7 @@ set(PLATFORM_TEST_NAMES
     audio/audiodevice_tests.cpp
     audio/soundfile_tests.cpp
     content/sheetcheck_tests.cpp
+    collision/grid_tests.cpp
     collision/pairs_tests.cpp
     collision/shapes_tests.cpp
     core/paths_tests.cpp
