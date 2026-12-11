@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
 #include <vector>
 
 #include "collision/tileshapes.hpp"
@@ -222,4 +223,17 @@ TEST_CASE("No map, or tiles that are not square, leave the grid alone", "[collis
 	}
 	CHECK(grid.Columns() == 2);
 	CHECK(grid.TileSize() == 8);
+}
+
+TEST_CASE("Layers at another origin or tile size are skipped", "[collision][tileshapes]")
+{
+	Registry registry;
+	MakeMap(registry, 1, 1, {1}, {0}, {0});                // the map: an empty cell, at the origin
+	const Entity moved = MakeMap(registry, 1, 1, {1}, {tm::kSolid}, {}); // solid, but offset
+	registry.Get<engine::graphics::Transform>(moved).position = {16.0F, 0.0F};
+	MakeMap(registry, 1, 1, {1}, {tm::kSolid}, {}, 8);     // solid, but a different tile size
+	TileGrid grid;
+	REQUIRE(BuildTileGrid(registry, grid));
+	CHECK(grid.At(0, 0) == Shapes::Empty());
+	CHECK(grid.OriginX() == 0.0F);
 }
