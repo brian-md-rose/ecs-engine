@@ -10,6 +10,7 @@
 #include "application/editorhost.hpp"
 #include "audio/audiodevice.hpp"
 #include "core/clock.hpp"
+#include "core/frametimings.hpp"
 #include "core/timecontrol.hpp"
 #include "graphics/display.hpp"
 #include "graphics/renderer.hpp"
@@ -139,6 +140,9 @@ namespace engine::application
 		bool screenshotAsked = false;                             // the key was pressed since the last frame
 		int screenshotAfter = 0; // save the screenshot at this frame, then quit (0: off)
 		int screenshotAfterUpdates = 0; // save the first frame drawn after this many updates, then quit (0: off)
+		int benchFrames = 0;                      // run this many frames, print the timing summary, then quit (0: off)
+		std::filesystem::path frameCsvPath;       // write one CSV row of timings per frame here (empty: off)
+		core::FrameTimings frameTimings;          // the whole run
 		long long updatesRun = 0;
 		int framesDrawn = 0;
 
@@ -188,6 +192,16 @@ namespace engine::application
 		// run at a fixed rate whatever the frame rate, so the picture shows the same point of the game on any machine. If
 		// both are set, whichever comes first.
 		void SetScreenshotAfterUpdates(int updates) noexcept { screenshotAfterUpdates = updates; }
+
+		// For scripts and soak tests: after this many frames, logs one timing summary line (see core::FormatSummary) and
+		// closes the application. 0 or less turns it off.
+		void SetBenchFrames(int frames) noexcept { benchFrames = frames; }
+		// Writes the timings of every frame to this CSV file (see core::FrameCsvHeader), for plotting a long run.
+		void SetFrameCsv(std::filesystem::path path) { frameCsvPath = std::move(path); }
+		// Applies core::ParseBenchArgs: --bench-frames and --frame-csv. A bad option is logged and ignored.
+		void SetBenchArgs(const core::BenchArgs& args);
+		// Frame timings of the run so far: average and worst update, draw and whole-frame time.
+		[[nodiscard]] const core::FrameTimings& Timings() const noexcept { return frameTimings; }
 
 		// Applies the command-line options of graphics::ParseScreenshotArgs: a directory replaces the screenshot
 		// folder, and a frame count is SetScreenshotAfter. A bad option is logged and ignored.

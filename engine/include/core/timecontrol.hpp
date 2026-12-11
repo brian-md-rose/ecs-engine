@@ -26,6 +26,11 @@ namespace engine::core
 		std::uint64_t updatesTotal = 0;   // fixed updates run since Run began
 		std::uint64_t framesTotal = 0;    // frames drawn since Run began
 		std::uint64_t stallCapHits = 0;   // frames where the max-updates cap dropped time (FixedTimestep::MaxUpdates)
+		// The last finished frame, in seconds: game updates (all of the frame's fixed updates), drawing, and the time since
+		// the frame before began. Zero until one frame has finished.
+		double lastUpdateSeconds = 0.0;
+		double lastRenderSeconds = 0.0;
+		double lastFrameSeconds = 0.0;
 	};
 
 	// Applies and clears a pending request. Does nothing for an unset field.

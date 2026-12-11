@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Whole-run frame timings** (`core/frametimings.hpp`): `FrameTimings` keeps the average and worst update time, draw time and frame time of a run; `TimeInfo` gains `lastUpdateSeconds`, `lastRenderSeconds` and `lastFrameSeconds` for the last finished frame; `Application::Timings()`. `--bench-frames N` (`SetBenchFrames`) runs N frames, logs one summary line and exits, and `--frame-csv PATH` (`SetFrameCsv`) writes a CSV row per frame for a soak run. The sample game and editor accept both flags.
 - **Cheaper small circles**: a circle now gets 8 to 24 rim points by its on-screen radius (`DrawBatch::CircleSegmentsFor`) instead of always 24, so thousands of small circles (bullets) cost closer to sprites. Big circles are unchanged.
 - **Raw sticks** (`Gamepad::RawLeft()` / `RawRight()`, `Input::PadRawRightStick()`): the stick positions before the deadzone, for games that want their own dead zone or response curve.
 - **Mixer counters** (`AudioDevice::Counters()`, `PlayCounters`): how many sounds were played, how many of those cut off a playing sound (stolen) and how many were dropped because every voice was busy with something more important, since the last `ResetCounters()`.
