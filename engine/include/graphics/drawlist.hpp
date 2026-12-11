@@ -52,6 +52,11 @@ namespace engine::graphics
 			Align align = Align::Left; // Text
 			bool markup = false;   // Text
 			int visibleBytes = -1; // Text, with markup
+			Color shadowColor{0, 0, 0}; // Text: see graphics::Text
+			int shadowX = 0;            // Text
+			int shadowY = 0;            // Text
+			Color outlineColor{0, 0, 0}; // Text
+			int outlineWidth = 0;       // Text
 			bool clipped = false;
 			PixelRect clip{};
 		};

@@ -57,7 +57,12 @@ namespace engine::graphics
 		          .wrapWidth = style.wrapWidth,
 		          .align = style.align,
 		          .markup = style.markup,
-		          .visibleBytes = style.visibleBytes};
+		          .visibleBytes = style.visibleBytes,
+		          .shadowColor = style.shadowColor,
+		          .shadowX = style.shadowX,
+		          .shadowY = style.shadowY,
+		          .outlineColor = style.outlineColor,
+		          .outlineWidth = style.outlineWidth};
 		Place(item);
 		items.push_back(std::move(item));
 	}

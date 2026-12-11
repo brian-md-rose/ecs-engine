@@ -181,3 +181,29 @@ TEST_CASE("A panel in the draw list is nine pieces that fill its size", "[graphi
 	}
 	CHECK(area == 60 * 30);
 }
+
+TEST_CASE("Text with an outline and a shadow draws them under the text, in their colours", "[graphics][drawlist]")
+{
+	Registry registry;
+	const BitmapFont font = TestFont();
+	DrawList list;
+	list.AddText("H", {10.0f, 10.0f},
+	             {.color = {9, 9, 9},
+	              .shadowColor = {1, 2, 3},
+	              .shadowX = 2,
+	              .shadowY = 3,
+	              .outlineColor = {4, 5, 6},
+	              .outlineWidth = 1});
+	DrawBatch batch;
+	batch.Build(registry, Settings(list, &font));
+	// 8 outline copies, 1 shadow, then the text itself on top.
+	REQUIRE(batch.ItemCount() == 10);
+	CHECK(batch.Vertices()[0].color.r == 4);
+	CHECK(batch.Vertices()[0].position.x == 9.0f);
+	CHECK(batch.Vertices()[0].position.y == 9.0f);
+	CHECK(batch.Vertices()[8 * 4].color.r == 1);
+	CHECK(batch.Vertices()[8 * 4].position.x == 12.0f);
+	CHECK(batch.Vertices()[8 * 4].position.y == 13.0f);
+	CHECK(batch.Vertices()[9 * 4].color.r == 9);
+	CHECK(batch.Vertices()[9 * 4].position.x == 10.0f);
+}

@@ -203,22 +203,40 @@ namespace engine::graphics
 				LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
 				           text.align, glyphs);
 			}
-			for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+			// One pass over the glyphs, shifted by (dx, dy) and, if given, all in one colour. Passes go in the
+			// order outline, shadow, text, so each lies under the next (entries of a layer keep their order).
+			const auto pass = [&](int dx, int dy, const Color* flat)
 			{
-				const GlyphQuad& glyph = glyphs[glyphIndex];
-				const Color glyphColor = text.markup ? coloredGlyphs[glyphIndex].color : text.color;
-				const auto width = static_cast<float>(glyph.source.width * scale);
-				const auto height = static_cast<float>(glyph.source.height * scale);
-				if (!visible(placement, glyph.screen, width, height)) continue;
-				entries.push_back({.screen = glyph.screen,
-				                   .layer = text.layer,
-				                   .color = glyphColor,
-				                   .clipped = placement.clipped,
-				                   .clip = placement.clip,
-				                   .textured = true,
-				                   .source = glyph.source,
-				                   .size = {width, height}});
+				const auto shift = Position{static_cast<float>(dx * placement.zoom),
+				                            static_cast<float>(dy * placement.zoom)};
+				for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+				{
+					const GlyphQuad& glyph = glyphs[glyphIndex];
+					const Color glyphColor =
+					    flat != nullptr ? *flat : (text.markup ? coloredGlyphs[glyphIndex].color : text.color);
+					const auto width = static_cast<float>(glyph.source.width * scale);
+					const auto height = static_cast<float>(glyph.source.height * scale);
+					const Position at{glyph.screen.x + shift.x, glyph.screen.y + shift.y};
+					if (!visible(placement, at, width, height)) continue;
+					entries.push_back({.screen = at,
+					                   .layer = text.layer,
+					                   .color = glyphColor,
+					                   .clipped = placement.clipped,
+					                   .clip = placement.clip,
+					                   .textured = true,
+					                   .source = glyph.source,
+					                   .size = {width, height}});
+				}
+			};
+			if (text.outlineWidth > 0)
+			{
+				const int w = text.outlineWidth;
+				for (const int dy : {-w, 0, w})
+					for (const int dx : {-w, 0, w})
+						if (dx != 0 || dy != 0) pass(dx, dy, &text.outlineColor);
 			}
+			if (text.shadowX != 0 || text.shadowY != 0) pass(text.shadowX, text.shadowY, &text.shadowColor);
+			pass(0, 0, nullptr);
 		};
 
 		const auto collectShape =
@@ -400,6 +418,11 @@ namespace engine::graphics
 					text.align = item.align;
 					text.markup = item.markup;
 					text.visibleBytes = item.visibleBytes;
+					text.shadowColor = item.shadowColor;
+					text.shadowX = item.shadowX;
+					text.shadowY = item.shadowY;
+					text.outlineColor = item.outlineColor;
+					text.outlineWidth = item.outlineWidth;
 					emitText(Placement{.screen = item.at, .zoom = 1, .clipped = item.clipped, .clip = item.clip}, text);
 				}
 			}
