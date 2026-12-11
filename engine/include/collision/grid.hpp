@@ -44,6 +44,10 @@ namespace engine::collision
 			int x0, y0, x1, y1;
 		};
 		[[nodiscard]] CellRange Cover(const Box& bounds) const noexcept;
+		[[nodiscard]] std::size_t CellIndex(int cx, int cy) const noexcept
+		{
+			return static_cast<std::size_t>(cy) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(cx);
+		}
 		// Fills `found` with the indices of the items on a layer in mask that overlap shape, in list order.
 		void Collect(const Shape& shape, LayerMask mask, QueryStats& stats);
 

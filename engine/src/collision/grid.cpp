@@ -53,7 +53,7 @@ namespace engine::collision
 			{
 				for (int cx = range.x0; cx <= range.x1; ++cx)
 				{
-					++cellStart[static_cast<std::size_t>(cy * columns + cx) + 1];
+					++cellStart[CellIndex(cx, cy) + 1];
 				}
 			}
 		}
@@ -68,7 +68,7 @@ namespace engine::collision
 			{
 				for (int cx = range.x0; cx <= range.x1; ++cx)
 				{
-					cellItems[cursor[static_cast<std::size_t>(cy * columns + cx)]++] = i;
+					cellItems[cursor[CellIndex(cx, cy)]++] = i;
 				}
 			}
 		}
@@ -93,7 +93,7 @@ namespace engine::collision
 		{
 			for (int cx = range.x0; cx <= range.x1; ++cx)
 			{
-				const auto cell = static_cast<std::size_t>(cy * columns + cx);
+				const auto cell = CellIndex(cx, cy);
 				for (std::uint32_t at = cellStart[cell]; at < cellStart[cell + 1]; ++at)
 				{
 					const std::uint32_t index = cellItems[at];
