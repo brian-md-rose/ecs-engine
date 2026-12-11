@@ -26,7 +26,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 include(FetchContent)
 FetchContent_Declare(ecs_engine
     GIT_REPOSITORY https://github.com/brian-md-rose/ecs-engine.git
-    GIT_TAG        v0.16.0                             # pin a release, never a branch
+    GIT_TAG        v0.17.0                             # pin a release, never a branch
     GIT_SUBMODULES thirdparty/SDL thirdparty/imgui     # imgui only matters when the editor or devui is on
     GIT_SHALLOW    TRUE)
 set(ENGINE_BUILD_EDITOR ON)                            # optional; leave it out for a shipping-only build

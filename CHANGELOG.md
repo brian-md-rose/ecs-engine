@@ -9,28 +9,21 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
-### Fixed
-
-- **MSVC 14.51**: braces on the `std::array` initialisers in `grid/wander.cpp` and the editor's `prefabs.cpp` that C5246 turned into errors under `/Wall /WX`.
-
+## [0.17.0] - 2026-12-11
 
 ### Added
-
 - **Flat-colour and outline sprites in `DrawList`**: `AddSprite` takes a `SpriteLook`. `Flat` draws every visible pixel of the picture in the tint colour (keeping its alpha): a silhouette or a white hit flash. `Outline` draws only a one-pixel outline just outside the shape (in picture pixels, so it scales with the sprite), for a see-through outline. Both come from copies of the atlas (`graphics::SilhouetteOf`, `OutlineOf`) that `Renderer2D` makes the first time they are used, so a game that never uses them pays nothing. The outline needs the transparent pixel `PackAtlas` leaves round each picture.
-
 - **Filled triangles, quads and polygons in `DrawList`**: `AddTriangle`, `AddQuad` and `AddPolygon` fill shapes with free corners (in logical screen pixels), with a colour, layer and depth like the other adds. Quads and polygons must be convex. They are drawn as untextured triangle fans, so a shape that took a row of rectangles is now one item.
-
 - **A depth key for `DrawList` items**: `AddRect`, `AddSprite` and `Text::depth` (for `AddText`) take a float `depth`, a sort key within the layer. Items with a depth draw after those without one, smallest first, and equal depths keep the order added; `graphics::kNoDepth` (the default) means unsorted, so nothing existing changes.
-
 - **`--screenshot-after-updates N`** (`graphics::ScreenshotArgs::afterUpdates`, `Application::SetScreenshotAfterUpdates`): saves the first frame drawn once N game updates have run, then exits, so a scripted screenshot lands at the same point of the game on any machine. `--screenshot-after` still counts frames drawn.
-
 - **Alpha in `graphics::Color`**: a fourth channel `a` (255 by default, so existing colours are unchanged). Rectangles, shapes, text, shadows and sprite tints draw see-through when it is below 255, and a tint's alpha multiplies the sprite's. In scene files a colour is `[r, g, b]` or `[r, g, b, a]`; an opaque colour still saves as three numbers.
-
 - `graphics::Text` has `shadowColor`, `shadowX`, `shadowY` and `outlineColor`, `outlineWidth`: a drop shadow and an outline in one entity or `DrawList::AddText` call, instead of drawing the line twice. Off by default; all five are scene fields.
-
 - Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
 - `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
 - Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.
+
+### Fixed
+- **MSVC 14.51**: braces on the `std::array` initialisers in `grid/wander.cpp` and the editor's `prefabs.cpp` that C5246 turned into errors under `/Wall /WX`.
 
 ## [0.16.0] - 2026-12-09
 
@@ -340,7 +333,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.9.0...v0.14.0
