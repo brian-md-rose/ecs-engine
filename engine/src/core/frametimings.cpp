@@ -1,9 +1,9 @@
 #include "core/frametimings.hpp"
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
-#include <cstdio>
 #include <system_error>
 
 namespace engine::core
@@ -15,11 +15,14 @@ namespace engine::core
 			return std::isfinite(seconds) && seconds > 0.0 ? seconds : 0.0;
 		}
 
-		std::string Number(double value, const char* format)
+		// value with `decimals` digits after the point.
+		std::string Number(double value, int decimals)
 		{
-			char buffer[64];
-			std::snprintf(buffer, sizeof buffer, format, value);
-			return buffer;
+			std::array<char, 64> buffer{};
+			const auto result =
+			    std::to_chars(buffer.data(), buffer.data() + buffer.size(), value, std::chars_format::fixed, decimals);
+			if (result.ec != std::errc()) return "0";
+			return std::string(buffer.data(), result.ptr);
 		}
 
 		constexpr std::string_view kFramesFlag = "--bench-frames";
@@ -69,10 +72,10 @@ namespace engine::core
 	std::string FormatSummary(const FrameTimingSummary& s)
 	{
 		std::string line = "frames=" + std::to_string(s.frames) + " updates=" + std::to_string(s.updates) +
-		                   " fps=" + Number(s.fps, "%.1f");
-		line += " update_ms=" + Number(s.updateAverageMs, "%.3f") + "/" + Number(s.updateWorstMs, "%.3f");
-		line += " render_ms=" + Number(s.renderAverageMs, "%.3f") + "/" + Number(s.renderWorstMs, "%.3f");
-		line += " frame_ms=" + Number(s.frameAverageMs, "%.3f") + "/" + Number(s.frameWorstMs, "%.3f");
+		                   " fps=" + Number(s.fps, 1);
+		line += " update_ms=" + Number(s.updateAverageMs, 3) + "/" + Number(s.updateWorstMs, 3);
+		line += " render_ms=" + Number(s.renderAverageMs, 3) + "/" + Number(s.renderWorstMs, 3);
+		line += " frame_ms=" + Number(s.frameAverageMs, 3) + "/" + Number(s.frameWorstMs, 3);
 		return line;
 	}
 
@@ -83,8 +86,8 @@ namespace engine::core
 
 	std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
 	{
-		return std::to_string(frame) + "," + Number(Clean(update) * 1000.0, "%.4f") + "," +
-		       Number(Clean(render) * 1000.0, "%.4f") + "," + Number(Clean(frameTime) * 1000.0, "%.4f") + "," +
+		return std::to_string(frame) + "," + Number(Clean(update) * 1000.0, 4) + "," +
+		       Number(Clean(render) * 1000.0, 4) + "," + Number(Clean(frameTime) * 1000.0, 4) + "," +
 		       std::to_string(std::max(updatesRun, 0)) + "\n";
 	}
 
