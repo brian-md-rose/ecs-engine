@@ -175,3 +175,23 @@ TEST_CASE("A fade time of zero is instant, and a bad level or current value is m
 	CHECK(StepDuck(std::nanf(""), true, {.level = 0.5f, .attackSeconds = 1.0f}, 0.1f) <= 1.0f);
 	CHECK(StepDuck(9.0f, false, {}, 1.0f) == 1.0f);
 }
+
+TEST_CASE("Play counters tell played, stolen and dropped apart", "[audio][mixing]")
+{
+	using engine::audio::PlayCounters;
+	const std::array<VoiceState, 2> free{{{.busy = true, .priority = 0, .serial = 1}, {.busy = false, .serial = 0}}};
+	const std::array<VoiceState, 2> full{{{.busy = true, .priority = 0, .serial = 1},
+	                                      {.busy = true, .priority = 0, .serial = 2}}};
+	const std::array<VoiceState, 2> important{{{.busy = true, .priority = 9, .serial = 1},
+	                                           {.busy = true, .priority = 9, .serial = 2}}};
+	PlayCounters counters;
+	counters.Record(free, ChooseVoice(free, 0));
+	CHECK(counters.played == 1);
+	CHECK(counters.stolen == 0);
+	counters.Record(full, ChooseVoice(full, 0));
+	CHECK(counters.played == 2);
+	CHECK(counters.stolen == 1);
+	counters.Record(important, ChooseVoice(important, 0));
+	CHECK(counters.played == 2);
+	CHECK(counters.dropped == 1);
+}
