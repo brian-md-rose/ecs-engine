@@ -156,3 +156,9 @@ TEST_CASE("A path that only grazes a corner is not a hit", "[collision]")
 	REQUIRE(hit.hit);
 	CHECK(hit.time == 0.0F);
 }
+
+TEST_CASE("A path that meets a corner at one instant is not a hit", "[collision]")
+{
+	// At time 0.5 the two corners meet at (15, 5), then the box moves on past: entry and exit are equal.
+	CHECK_FALSE(Sweep({0, 0, 10, 10}, 10, -10, {15, 5, 10, 10}).hit);
+}
