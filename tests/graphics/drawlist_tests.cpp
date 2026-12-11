@@ -1,4 +1,5 @@
 #include <array>
+#include <span>
 #include <catch2/catch_test_macros.hpp>
 
 #include <algorithm>
@@ -256,4 +257,78 @@ TEST_CASE("A depth sorts sprites and text with the rest of the layer", "[graphic
 	CHECK(batch.Vertices()[0].color.r == 5);
 	CHECK(batch.Vertices()[4].color.r == 7);
 	CHECK(batch.Vertices()[8].color.r == 3);
+}
+
+TEST_CASE("Triangles, quads and polygons are filled shapes with free corners", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddTriangle({10.0f, 10.0f}, {30.0f, 10.0f}, {20.0f, 30.0f}, {1, 2, 3, 200}, 2);
+	list.AddQuad({0.0f, 0.0f}, {8.0f, 2.0f}, {10.0f, 9.0f}, {1.0f, 8.0f}, {4, 5, 6});
+	const std::array<Position, 5> pentagon{Position{20.0f, 0.0f}, {30.0f, 8.0f}, {26.0f, 20.0f}, {14.0f, 20.0f},
+	                                       {10.0f, 8.0f}};
+	list.AddPolygon(pentagon, {7, 8, 9}, 1);
+	list.AddPolygon(std::span<const Position>(pentagon).first(2), {1, 1, 1}); // too few corners: nothing
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 3);
+
+	// Drawn in layer order: the quad (0), the pentagon (1), the triangle (2).
+	REQUIRE(batch.Vertices().size() == 4 + 5 + 3);
+	CHECK(batch.Vertices()[0].color.r == 4);
+	CHECK(batch.Vertices()[1].position.x == 8.0f);
+	CHECK(batch.Vertices()[3].position.y == 8.0f);
+	CHECK(batch.Vertices()[4].color.r == 7);
+	CHECK(batch.Vertices()[9].color.r == 1);
+	CHECK(batch.Vertices()[9].color.a == 200);
+	CHECK(batch.Vertices()[11].position.y == 30.0f);
+
+	// A quad is 2 triangles, a pentagon 3, a triangle 1: three indices each.
+	CHECK(batch.Indices().size() == (2 + 3 + 1) * 3);
+	CHECK(batch.Indices()[0] == 0);
+	CHECK(batch.Indices()[1] == 1);
+	CHECK(batch.Indices()[2] == 2);
+	CHECK(batch.Indices()[3] == 0);
+	CHECK(batch.Indices()[4] == 2);
+	CHECK(batch.Indices()[5] == 3);
+	CHECK(batch.Indices()[6] == 4);
+	CHECK(batch.Indices()[7] == 5);
+	CHECK(batch.Indices()[8] == 6);
+}
+
+TEST_CASE("A polygon off screen is skipped, and one in a clip is clipped", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddTriangle({-50.0f, -50.0f}, {-40.0f, -50.0f}, {-45.0f, -40.0f}, {1, 1, 1});
+	list.PushClip({.x = 0, .y = 0, .width = 8, .height = 8});
+	list.AddTriangle({1.0f, 1.0f}, {5.0f, 1.0f}, {3.0f, 5.0f}, {2, 2, 2});
+	list.PopClip();
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 1);
+	REQUIRE(batch.Runs().size() == 1);
+	CHECK(batch.Runs()[0].clipped);
+	CHECK(batch.Runs()[0].clip.width == 8);
+}
+
+TEST_CASE("A polygon sorts by depth and is kept when it only partly overlaps the view", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddTriangle({0.0f, 0.0f}, {4.0f, 0.0f}, {2.0f, 4.0f}, {9, 0, 0}, 0, 7.0f);
+	list.AddTriangle({0.0f, 0.0f}, {4.0f, 0.0f}, {2.0f, 4.0f}, {3, 0, 0}, 0, 1.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {1, 0, 0}); // no depth: first
+	list.AddTriangle({-3.0f, -3.0f}, {2.0f, -3.0f}, {-3.0f, 2.0f}, {5, 0, 0}, 0, 4.0f); // hangs off the corner
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 4);
+	const std::array<int, 4> expected{1, 3, 5, 9};
+	std::array<int, 4> seen{};
+	// The rect has 4 vertices; each triangle 3, in drawing order.
+	seen[0] = batch.Vertices()[0].color.r;
+	seen[1] = batch.Vertices()[4].color.r;
+	seen[2] = batch.Vertices()[7].color.r;
+	seen[3] = batch.Vertices()[10].color.r;
+	CHECK(seen == expected);
 }

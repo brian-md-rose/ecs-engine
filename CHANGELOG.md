@@ -16,6 +16,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 
+- **Filled triangles, quads and polygons in `DrawList`**: `AddTriangle`, `AddQuad` and `AddPolygon` fill shapes with free corners (in logical screen pixels), with a colour, layer and depth like the other adds. Quads and polygons must be convex. They are drawn as untextured triangle fans, so a shape that took a row of rectangles is now one item.
+
 - **A depth key for `DrawList` items**: `AddRect`, `AddSprite` and `Text::depth` (for `AddText`) take a float `depth`, a sort key within the layer. Items with a depth draw after those without one, smallest first, and equal depths keep the order added; `graphics::kNoDepth` (the default) means unsorted, so nothing existing changes.
 
 - **`--screenshot-after-updates N`** (`graphics::ScreenshotArgs::afterUpdates`, `Application::SetScreenshotAfterUpdates`): saves the first frame drawn once N game updates have run, then exits, so a scripted screenshot lands at the same point of the game on any machine. `--screenshot-after` still counts frames drawn.

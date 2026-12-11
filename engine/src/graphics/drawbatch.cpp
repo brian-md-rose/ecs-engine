@@ -131,6 +131,7 @@ namespace engine::graphics
 	void DrawBatch::Build(ecs::Registry& registry, const BatchSettings& settings)
 	{
 		entries.clear();
+		polygonPoints.clear();
 		runs.clear();
 		vertices.clear();
 		indices.clear();
@@ -410,6 +411,34 @@ namespace engine::graphics
 					                   .size = {width, height},
 					                   .flipX = item.flipX});
 				}
+				else if (item.kind == DrawList::Kind::Polygon)
+				{
+					// Culled by the box round its corners.
+					const std::span<const Position> corners = settings.screen->Points(item);
+					float left = corners.front().x;
+					float right = left;
+					float top = corners.front().y;
+					float bottom = top;
+					for (const Position corner : corners)
+					{
+						left = std::min(left, corner.x);
+						right = std::max(right, corner.x);
+						top = std::min(top, corner.y);
+						bottom = std::max(bottom, corner.y);
+					}
+					if (!shows({left, top}, right - left, bottom - top)) continue;
+					const std::size_t first = polygonPoints.size();
+					polygonPoints.insert(polygonPoints.end(), corners.begin(), corners.end());
+					entries.push_back({.screen = {left, top},
+					                   .layer = item.layer,
+					                   .sortY = item.depth,
+					                   .color = item.color,
+					                   .clipped = item.clipped,
+					                   .clip = item.clip,
+					                   .polygon = true,
+					                   .pointFirst = first,
+					                   .pointCount = corners.size()});
+				}
 				else
 				{
 					Text& text = listText; // reused, so its string keeps its capacity from frame to frame
@@ -453,6 +482,10 @@ namespace engine::graphics
 			{
 				AddQuad(entry, settings);
 			}
+			else if (entry.polygon)
+			{
+				AddPolygon(entry, solidUv);
+			}
 			else if (entry.shape.kind == ShapeKind::Circle)
 			{
 				AddCircle(entry, solidUv);
@@ -484,6 +517,22 @@ namespace engine::graphics
 		for (const int corner : {0, 1, 2, 0, 2, 3})
 		{
 			indices.push_back(first + corner);
+		}
+	}
+
+	void DrawBatch::AddPolygon(const Entry& entry, Position uv)
+	{
+		// A fan from the first corner, one triangle for each corner after the second.
+		const int first = static_cast<int>(vertices.size());
+		for (std::size_t i = 0; i < entry.pointCount; ++i)
+		{
+			vertices.push_back({polygonPoints[entry.pointFirst + i], entry.color, uv});
+		}
+		for (int i = 1; i + 1 < static_cast<int>(entry.pointCount); ++i)
+		{
+			indices.push_back(first);
+			indices.push_back(first + i);
+			indices.push_back(first + i + 1);
 		}
 	}
 
