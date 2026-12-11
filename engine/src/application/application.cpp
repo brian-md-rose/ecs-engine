@@ -285,7 +285,6 @@ namespace engine::application
 		}
 		using WallClock = std::chrono::steady_clock;
 		const auto seconds = [](WallClock::duration d) { return std::chrono::duration<double>(d).count(); };
-		WallClock::time_point lastFrameStart = WallClock::now();
 		double lastUpdateSeconds = 0.0;
 		double lastRenderSeconds = 0.0;
 		double lastFrameSeconds = 0.0;
@@ -293,8 +292,6 @@ namespace engine::application
 		while (PumpEvents() && !game.WantsToQuit() && !automationDone && !benchDone)
 		{
 			const WallClock::time_point frameStart = WallClock::now();
-			lastFrameSeconds = seconds(frameStart - lastFrameStart);
-			lastFrameStart = frameStart;
 			const TimeLink time = game.Time();
 			if (time.request != nullptr) core::ApplyTimeRequest(timestep, *time.request);
 			const double now = clock.Now();
@@ -347,16 +344,6 @@ namespace engine::application
 				}
 			}
 			renderer.Present();
-			frameTimings.AddFrame(lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
-			if (time.info != nullptr)
-			{
-				// All three from the frame just finished, for the next frame to read.
-				time.info->lastUpdateSeconds = lastUpdateSeconds;
-				time.info->lastRenderSeconds = lastRenderSeconds;
-				time.info->lastFrameSeconds = lastFrameSeconds;
-			}
-			if (csv) csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
-			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
 
 			UpdateDisplay(game);
 			if (!display.vsync)
@@ -365,6 +352,23 @@ namespace engine::application
 				const double delay = graphics::FrameDelaySeconds(now, clock.Now(), display.frameCap);
 				if (delay > 0.0) SDL_DelayNS(static_cast<Uint64>(delay * 1e9));
 			}
+
+			// The frame is over: its whole length, with the swap and any wait, goes with its update and draw times.
+			lastFrameSeconds = seconds(WallClock::now() - frameStart);
+			frameTimings.AddFrame(lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
+			if (time.info != nullptr)
+			{
+				// All three from the frame just finished, for the next frame to read.
+				time.info->lastUpdateSeconds = lastUpdateSeconds;
+				time.info->lastRenderSeconds = lastRenderSeconds;
+				time.info->lastFrameSeconds = lastFrameSeconds;
+			}
+			if (csv)
+			{
+				csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
+				                         updates);
+			}
+			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
 		}
 
 		if ((screenshotAfter > 0 || screenshotAfterUpdates > 0) && !automationDone)

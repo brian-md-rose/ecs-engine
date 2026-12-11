@@ -37,8 +37,9 @@ namespace engine::core
 
 	public:
 		// Counts one frame. All times are in seconds: `update` is the time in game updates (all of the frame's fixed
-		// updates together), `render` the time drawing, `frame` the time since the previous frame began (the number a
-		// player feels), and `updatesRun` the fixed updates this frame ran. Negative and NaN times count as 0.
+		// updates together), `render` the time drawing, `frame` the whole frame from start to end, swap and wait included
+		// (the number a player feels), and `updatesRun` the fixed updates this frame ran. Negative and NaN times count
+		// as 0.
 		void AddFrame(double update, double render, double frame, int updatesRun) noexcept;
 
 		[[nodiscard]] FrameTimingSummary Summary() const noexcept;

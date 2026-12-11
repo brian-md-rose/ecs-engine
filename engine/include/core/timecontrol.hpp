@@ -27,8 +27,8 @@ namespace engine::core
 		std::uint64_t framesTotal = 0;    // frames drawn since Run began
 		std::uint64_t stallCapHits = 0;   // frames where the max-updates cap dropped time (FixedTimestep::MaxUpdates)
 		// The last finished frame, in seconds, all from the same frame: game updates (all of its fixed updates), drawing
-		// (the game's Render and the editor, not the swap in Present), and the time between the start of the frame before
-		// and the start of this one, which includes the swap and any VSync wait. Zero until one frame has finished.
+		// (the game's Render and the editor, not the swap in Present), and its whole length from start to end, which
+		// includes the swap and any VSync or frame-cap wait. Zero until one frame has finished.
 		double lastUpdateSeconds = 0.0;
 		double lastRenderSeconds = 0.0;
 		double lastFrameSeconds = 0.0;
