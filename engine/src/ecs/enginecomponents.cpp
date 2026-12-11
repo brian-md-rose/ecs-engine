@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 
+#include "collision/colliders.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/locked.hpp"
 #include "ecs/name.hpp"
@@ -297,6 +298,15 @@ namespace engine::ecs
 		    .Field("height", &ui::NinePatch::height)
 		    .Field("tint", &ui::NinePatch::tint)
 		    .Field("layer", &ui::NinePatch::layer);
+		types.Register<collision::Collider>("Collider")
+		    .EnumField("kind", &collision::Collider::kind,
+		               {{"Box", collision::ColliderKind::Box}, {"Circle", collision::ColliderKind::Circle}})
+		    .Field("offsetX", &collision::Collider::offsetX)
+		    .Field("offsetY", &collision::Collider::offsetY)
+		    .Field("width", &collision::Collider::width)
+		    .Field("height", &collision::Collider::height)
+		    .Field("radius", &collision::Collider::radius)
+		    .Field("layer", &collision::Collider::layer);
 		types.Register<ui::Hitbox>("Hitbox")
 		    .Field("width", &ui::Hitbox::width)
 		    .Field("height", &ui::Hitbox::height)

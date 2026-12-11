@@ -42,6 +42,14 @@ Items are visited in list order, with the A side outermost, so the pairs come ou
 
 **Which to use:** the grid pays for its rebuild only when both sides are large. Project Atlas measured a swarm (many against many) at 0.24 ms with the grid against 1.05 ms directly, and the player against 10k bullets at 0.09 ms directly against 0.41 ms with a grid. Put the small group in `maskA`.
 
+## The Collider component
+
+`Collider` (`collision/colliders.hpp`, registered as "Collider", so scenes, prefabs and the editor Inspector can hold it) puts a shape on an entity with a `Transform`: `kind` (Box or Circle), `offsetX`/`offsetY` from the Transform position, `width`/`height` for a box, `radius` for a circle (centred on the offset), and `layer` (0 to 31, clamped). **The Transform's rotation and scale are not applied**: a collider is the size you give it, so a stretched or turned sprite keeps the same hit shape.
+
+`ColliderSet` is a per-update snapshot. After movement: `set.Collect(registry)`, then `set.ForEachOverlap(maskA, maskB, stats, hit)` and `set.ForEachOverlapWith(shape, mask, stats, hit)`, which call back with entities. For the grid, `Configure` and `Clear` a `UniformGrid`, then `set.FillGrid(grid)`; `set.EntityOf(item)` maps the grid's items back to entities. `Collect` reuses its storage, so it allocates nothing after warm-up.
+
+Items come in the registry's iteration order, which shifts as entities are created and destroyed. When the order of reported pairs must not depend on that (replays, state hashes), call `set.SortByEntity()` after `Collect`.
+
 ## Not here yet
 
-A `Collider` component and registry queries, tile shapes and the kinematic mover (the rest of Release A).
+Tile shapes and the kinematic mover (the rest of Release A).

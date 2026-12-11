@@ -44,7 +44,7 @@ namespace engine::ecs
 		static bool Load(graphics::PixelRect& value, const core::JsonValue& in, const IEntityIds&, std::string& error);
 	};
 
-	// Registers Name, PrefabInstance, Parent, Transform, LocalTransform, Shape, Sprite, YSort, ClipRect, ScreenSpace, Text, the tile map and grid components and
+	// Registers Name, PrefabInstance, Parent, Transform, LocalTransform, Collider, Shape, Sprite, YSort, ClipRect, ScreenSpace, Text, the tile map and grid components and
 	// the UI components (NinePatch, Hitbox, Interactable, FocusOrder, ScrollView), and Interpolation as a Runtime
 	// component. Call it once, before a game's own registrations.
 	void RegisterEngineComponents(TypeRegistry& types);
