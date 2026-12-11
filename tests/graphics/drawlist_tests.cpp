@@ -311,3 +311,24 @@ TEST_CASE("A polygon off screen is skipped, and one in a clip is clipped", "[gra
 	CHECK(batch.Runs()[0].clipped);
 	CHECK(batch.Runs()[0].clip.width == 8);
 }
+
+TEST_CASE("A polygon sorts by depth and is kept when it only partly overlaps the view", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddTriangle({0.0f, 0.0f}, {4.0f, 0.0f}, {2.0f, 4.0f}, {9, 0, 0}, 0, 7.0f);
+	list.AddTriangle({0.0f, 0.0f}, {4.0f, 0.0f}, {2.0f, 4.0f}, {3, 0, 0}, 0, 1.0f);
+	list.AddRect({0.0f, 0.0f}, 4, 4, {1, 0, 0}); // no depth: first
+	list.AddTriangle({-3.0f, -3.0f}, {2.0f, -3.0f}, {-3.0f, 2.0f}, {5, 0, 0}, 0, 4.0f); // hangs off the corner
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 4);
+	const std::array<int, 4> expected{1, 3, 5, 9};
+	std::array<int, 4> seen{};
+	// The rect has 4 vertices; each triangle 3, in drawing order.
+	seen[0] = batch.Vertices()[0].color.r;
+	seen[1] = batch.Vertices()[4].color.r;
+	seen[2] = batch.Vertices()[7].color.r;
+	seen[3] = batch.Vertices()[10].color.r;
+	CHECK(seen == expected);
+}

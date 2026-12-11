@@ -96,7 +96,7 @@ namespace engine::graphics
 		};
 
 		std::vector<Entry> entries;
-		std::vector<Position> polygonPoints; // the corners of the draw list's polygons, camera applied
+		std::vector<Position> polygonPoints; // the corners of the draw list's polygons, as given (the list is in screen pixels)
 		std::vector<GlyphQuad> glyphs; // reused by text layout
 		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
 		Text listText;                 // reused for the draw list's text

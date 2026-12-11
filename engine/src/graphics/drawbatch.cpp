@@ -414,11 +414,12 @@ namespace engine::graphics
 				else if (item.kind == DrawList::Kind::Polygon)
 				{
 					// Culled by the box round its corners.
-					float left = item.points.front().x;
+					const std::span<const Position> corners = settings.screen->Points(item);
+					float left = corners.front().x;
 					float right = left;
-					float top = item.points.front().y;
+					float top = corners.front().y;
 					float bottom = top;
-					for (const Position corner : item.points)
+					for (const Position corner : corners)
 					{
 						left = std::min(left, corner.x);
 						right = std::max(right, corner.x);
@@ -427,7 +428,7 @@ namespace engine::graphics
 					}
 					if (!shows({left, top}, right - left, bottom - top)) continue;
 					const std::size_t first = polygonPoints.size();
-					polygonPoints.insert(polygonPoints.end(), item.points.begin(), item.points.end());
+					polygonPoints.insert(polygonPoints.end(), corners.begin(), corners.end());
 					entries.push_back({.screen = {left, top},
 					                   .layer = item.layer,
 					                   .sortY = item.depth,
@@ -436,7 +437,7 @@ namespace engine::graphics
 					                   .clip = item.clip,
 					                   .polygon = true,
 					                   .pointFirst = first,
-					                   .pointCount = item.points.size()});
+					                   .pointCount = corners.size()});
 				}
 				else
 				{

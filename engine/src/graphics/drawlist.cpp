@@ -70,7 +70,9 @@ namespace engine::graphics
 	{
 		if (points.size() < 3) return;
 		Item item{.kind = Kind::Polygon, .color = color, .layer = layer, .depth = depth};
-		item.points.assign(points.begin(), points.end());
+		item.pointFirst = pointPool.size();
+		item.pointCount = points.size();
+		pointPool.insert(pointPool.end(), points.begin(), points.end());
 		Place(item);
 		items.push_back(std::move(item));
 	}

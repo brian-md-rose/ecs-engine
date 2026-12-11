@@ -60,7 +60,8 @@ namespace engine::graphics
 			Color outlineColor{0, 0, 0}; // Text
 			int outlineWidth = 0;       // Text
 			float depth = kNoDepth;     // the sort key within the layer
-			std::vector<Position> points{}; // Polygon: the corners in order, in logical screen pixels
+			std::size_t pointFirst = 0; // Polygon: its corners are Points(item), in order, in logical screen pixels
+			std::size_t pointCount = 0;
 			bool clipped = false;
 			PixelRect clip{};
 		};
@@ -68,6 +69,7 @@ namespace engine::graphics
 	private:
 		std::vector<Item> items;
 		std::vector<PixelRect> clips; // the stack; the last is the one in force (already narrowed by those below)
+		std::vector<Position> pointPool; // every polygon's corners, one after another
 
 		void Place(Item& item) const;
 
@@ -77,11 +79,18 @@ namespace engine::graphics
 		{
 			items.clear();
 			clips.clear();
+			pointPool.clear();
 		}
 
 		[[nodiscard]] bool Empty() const noexcept { return items.empty(); }
 		[[nodiscard]] std::size_t Size() const noexcept { return items.size(); }
 		[[nodiscard]] const std::vector<Item>& Items() const noexcept { return items; }
+
+		// The corners of a Polygon item, which live in one pool so that adding one allocates nothing once warm.
+		[[nodiscard]] std::span<const Position> Points(const Item& item) const noexcept
+		{
+			return std::span<const Position>(pointPool).subspan(item.pointFirst, item.pointCount);
+		}
 
 		// A filled box, `at` its top-left.
 		//
