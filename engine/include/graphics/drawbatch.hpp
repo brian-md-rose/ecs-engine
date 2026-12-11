@@ -112,8 +112,13 @@ namespace engine::graphics
 		void AddPolygon(const Entry& entry, Position uv);
 
 	public:
-		// Rim points per circle: enough to look round at 3-4x scale without many vertices.
+		// The most rim points a circle gets: enough to look round when big.
 		static constexpr int kCircleSegments = 24;
+
+		// Rim points for a circle with this radius on the screen, in logical pixels: a small circle looks round with
+		// far fewer than a big one (8 under 3 pixels, 10 under 5, 12 under 8, 16 under 12, 20 under 18, then kCircleSegments). Each
+		// segment costs a vertex and a triangle, and circles were the dearest thing to draw at 10k on screen.
+		[[nodiscard]] static int CircleSegmentsFor(float screenRadius) noexcept;
 
 		// Rebuilds the batch from the registry. Only reads components; non-const because
 		// Registry::Each is. The buffers are reused, so this doesn't allocate once warm.

@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Cheaper small circles**: a circle now gets 8 to 24 rim points by its on-screen radius (`DrawBatch::CircleSegmentsFor`) instead of always 24, so thousands of small circles (bullets) cost closer to sprites. Big circles are unchanged.
 - **Raw sticks** (`Gamepad::RawLeft()` / `RawRight()`, `Input::PadRawRightStick()`): the stick positions before the deadzone, for games that want their own dead zone or response curve.
 - **Mixer counters** (`AudioDevice::Counters()`, `PlayCounters`): how many sounds were played, how many of those cut off a playing sound (stolen) and how many were dropped because every voice was busy with something more important, since the last `ResetCounters()`.
 - **`Lifetime` and `KillOutside`** (`ecs/lifetime.hpp`): an entity that destroys itself after N fixed updates, or once its Transform is outside a `KillArea` (usually `KillArea::Of(camera)`) by more than a margin. `LifetimeSystem` and `KillOutsideSystem` for the scheduler; deaths go through the command buffer, so a thing that qualifies twice is destroyed once. Registered for scenes and prefabs.
