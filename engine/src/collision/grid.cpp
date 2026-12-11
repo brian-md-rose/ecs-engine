@@ -94,7 +94,7 @@ namespace engine::collision
 			for (int cx = range.x0; cx <= range.x1; ++cx)
 			{
 				const auto cell = CellIndex(cx, cy);
-				for (std::uint32_t at = cellStart[cell]; at < cellStart[cell + 1]; ++at)
+				for (std::size_t at = cellStart[cell]; at < cellStart[cell + 1]; ++at)
 				{
 					const std::uint32_t index = cellItems[at];
 					const Item& other = items[index];

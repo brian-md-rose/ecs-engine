@@ -38,6 +38,8 @@ Items are visited in list order, with the A side outermost, so the pairs come ou
 
 `UniformGrid` (`collision/grid.hpp`) is for many against many. Each update: `Configure` once for the play area and a cell size (a few times a typical collider), then `Clear()`, `Insert()` every item, `Build()`, and query with `ForEachOverlap(maskA, maskB, stats, hit)` or `ForEachOverlapWith(shape, mask, stats, hit)`. It has the same contract as the direct queries, **including the order of reports**, so a game can switch between them without its results changing (the tests check the grid against the direct version on a few hundred mixed shapes). Items outside the area are clamped to the edge cells and still found; odd coordinates (NaN, infinity) cannot break it. After warm-up nothing allocates. A hit callback must not query the same grid.
 
+**Size the area to the play field.** `Build` clears every cell each update, so a cell size that gives millions of cells costs time and memory even with few items (a side is capped at 2048 cells). A shape that covers many cells is listed in each of them, so very large shapes cost more to build.
+
 **Which to use:** the grid pays for its rebuild only when both sides are large. Project Atlas measured a swarm (many against many) at 0.24 ms with the grid against 1.05 ms directly, and the player against 10k bullets at 0.09 ms directly against 0.41 ms with a grid. Put the small group in `maskA`.
 
 ## Not here yet

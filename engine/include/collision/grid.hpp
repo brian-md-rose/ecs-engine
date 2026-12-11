@@ -31,9 +31,9 @@ namespace engine::collision
 		int rows = 1;
 
 		std::vector<Item> items;
-		std::vector<std::uint32_t> cellStart; // columns * rows + 1 offsets into cellItems (a counting sort)
+		std::vector<std::size_t> cellStart; // columns * rows + 1 offsets into cellItems (a counting sort; size_t so items x cells covered cannot wrap)
 		std::vector<std::uint32_t> cellItems; // item indices grouped by cell, each cell in list order
-		std::vector<std::uint32_t> cursor;    // scratch for Build
+		std::vector<std::size_t> cursor;    // scratch for Build
 		std::vector<std::uint32_t> lastSeen;  // per item: the query stamp that last looked at it (no double reports)
 		std::vector<std::uint32_t> found;     // scratch: the matches of one query, sorted into list order
 		std::uint32_t stamp = 0;
