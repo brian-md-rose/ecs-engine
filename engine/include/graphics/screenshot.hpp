@@ -64,11 +64,13 @@ namespace engine::graphics
 	[[nodiscard]] Image CropImage(const Image& image, PixelRect rect);
 
 	// The command-line options that take a screenshot without anyone pressing a key, for scripts and for a Claude
-	// session that cannot drive the window: --screenshot-after N (save the Nth frame, then exit) and --screenshot-dir
-	// PATH (save there instead of the usual folder). Either may also be written --name=value.
+	// session that cannot drive the window: --screenshot-after N (save the Nth frame, then exit), --screenshot-after-updates N
+	// (save the first frame drawn once N game updates have run, then exit), and --screenshot-dir PATH (save there
+	// instead of the usual folder). Any may also be written --name=value.
 	struct ScreenshotArgs
 	{
 		int afterFrames = 0;             // 0: no automatic screenshot
+		int afterUpdates = 0;            // 0: off. Updates run at a fixed rate, so this lands at the same point of the game on any machine
 		std::filesystem::path directory; // empty: the usual folder
 		std::string error;               // what was wrong with an option, empty if nothing
 	};

@@ -16,6 +16,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 
+- **`--screenshot-after-updates N`** (`graphics::ScreenshotArgs::afterUpdates`, `Application::SetScreenshotAfterUpdates`): saves the first frame drawn once N game updates have run, then exits, so a scripted screenshot lands at the same point of the game on any machine. `--screenshot-after` still counts frames drawn.
+
 - **Alpha in `graphics::Color`**: a fourth channel `a` (255 by default, so existing colours are unchanged). Rectangles, shapes, text, shadows and sprite tints draw see-through when it is below 255, and a tint's alpha multiplies the sprite's. In scene files a colour is `[r, g, b]` or `[r, g, b, a]`; an opaque colour still saves as three numbers.
 
 - `graphics::Text` has `shadowColor`, `shadowX`, `shadowY` and `outlineColor`, `outlineWidth`: a drop shadow and an outline in one entity or `DrawList::AddText` call, instead of drawing the line twice. Off by default; all five are scene fields.

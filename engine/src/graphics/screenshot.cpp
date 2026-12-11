@@ -120,6 +120,7 @@ namespace engine::graphics
 	namespace
 	{
 		constexpr std::string_view kAfterFlag = "--screenshot-after";
+		constexpr std::string_view kUpdatesFlag = "--screenshot-after-updates";
 		constexpr std::string_view kDirFlag = "--screenshot-dir";
 
 		[[nodiscard]] bool StartsWithFlag(std::string_view arg, std::string_view flag) noexcept
@@ -130,7 +131,7 @@ namespace engine::graphics
 
 	int ScreenshotArgWidth(std::string_view arg) noexcept
 	{
-		for (const std::string_view flag : {kAfterFlag, kDirFlag})
+		for (const std::string_view flag : {kAfterFlag, kUpdatesFlag, kDirFlag})
 		{
 			if (arg == flag) return 2;
 			if (StartsWithFlag(arg, flag) && arg.size() > flag.size() && arg[flag.size()] == '=') return 1;
@@ -147,7 +148,8 @@ namespace engine::graphics
 			const int width = ScreenshotArgWidth(arg);
 			if (width == 0) continue;
 
-			const bool isAfter = StartsWithFlag(arg, kAfterFlag);
+			const bool isUpdates = StartsWithFlag(arg, kUpdatesFlag);
+			const bool isAfter = !isUpdates && StartsWithFlag(arg, kAfterFlag);
 			std::string_view value;
 			if (width == 1)
 			{
@@ -163,7 +165,19 @@ namespace engine::graphics
 				continue;
 			}
 
-			if (isAfter)
+			if (isUpdates)
+			{
+				int updates = 0;
+				const auto [end, code] = std::from_chars(value.data(), value.data() + value.size(), updates);
+				if (code != std::errc() || end != value.data() + value.size() || updates <= 0)
+				{
+					args.error = std::string(kUpdatesFlag) + " needs a whole number of updates above 0, not '" +
+					             std::string(value) + "'";
+					continue;
+				}
+				args.afterUpdates = updates;
+			}
+			else if (isAfter)
 			{
 				int frames = 0;
 				const auto [end, code] = std::from_chars(value.data(), value.data() + value.size(), frames);

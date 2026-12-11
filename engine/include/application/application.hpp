@@ -125,6 +125,8 @@ namespace engine::application
 		std::optional<input::Key> screenshotKey = input::Key::F9; // the key that takes one, if any
 		bool screenshotAsked = false;                             // the key was pressed since the last frame
 		int screenshotAfter = 0; // save the screenshot at this frame, then quit (0: off)
+		int screenshotAfterUpdates = 0; // save the first frame drawn after this many updates, then quit (0: off)
+		long long updatesRun = 0;
 		int framesDrawn = 0;
 
 		// Drains pending SDL events, feeding keyboard, text and mouse events to input. Returns false once the
@@ -168,6 +170,11 @@ namespace engine::application
 		// For scripts: takes a screenshot of frame number frames (counting from 1) and then closes the application. Run
 		// returns 1 instead of 0 if the file could not be saved. 0 or less turns it off.
 		void SetScreenshotAfter(int frames) noexcept { screenshotAfter = frames; }
+
+		// For scripts: as SetScreenshotAfter, but takes the first frame drawn once this many game updates have run. Updates
+		// run at a fixed rate whatever the frame rate, so the picture shows the same point of the game on any machine. If
+		// both are set, whichever comes first.
+		void SetScreenshotAfterUpdates(int updates) noexcept { screenshotAfterUpdates = updates; }
 
 		// Applies the command-line options of graphics::ParseScreenshotArgs: a directory replaces the screenshot
 		// folder, and a frame count is SetScreenshotAfter. A bad option is logged and ignored.

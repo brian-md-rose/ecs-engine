@@ -269,6 +269,7 @@ namespace engine::application
 		UpdateDisplay(game); // so the game sees the display's settings and sizes from its first update
 
 		framesDrawn = 0;
+		updatesRun = 0;
 		bool automationDone = false; // the --screenshot-after picture has been taken
 		int exitCode = 0;
 		while (PumpEvents() && !game.WantsToQuit() && !automationDone)
@@ -281,6 +282,7 @@ namespace engine::application
 			{
 				game.Update(timestep.Step(), input, &audio);
 				input.EndUpdate();
+				++updatesRun;
 			}
 			audio.Update();
 
@@ -297,7 +299,8 @@ namespace engine::application
 			game.Render(renderer, timestep.Alpha());
 			if (editor != nullptr) editor->Draw();
 			++framesDrawn;
-			const bool automatic = screenshotAfter > 0 && framesDrawn == screenshotAfter;
+			const bool automatic = (screenshotAfter > 0 && framesDrawn == screenshotAfter) ||
+			                       (screenshotAfterUpdates > 0 && updatesRun >= screenshotAfterUpdates);
 			if (const ScreenshotLink screenshot = game.Screenshot();
 			    automatic || screenshotAsked || (screenshot.request != nullptr && screenshot.request->pending))
 			{
@@ -319,10 +322,11 @@ namespace engine::application
 			}
 		}
 
-		if (screenshotAfter > 0 && !automationDone)
+		if ((screenshotAfter > 0 || screenshotAfterUpdates > 0) && !automationDone)
 		{
-			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "closed before frame %d, so no screenshot was taken",
-			             screenshotAfter);
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+			             "closed before the screenshot point (frame %d, update %d), so no screenshot was taken",
+			             screenshotAfter, screenshotAfterUpdates);
 			exitCode = 1;
 		}
 		if (editor != nullptr) editor->Detach();
@@ -335,6 +339,7 @@ namespace engine::application
 		if (!args.error.empty()) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "bad option: %s", args.error.c_str());
 		if (!args.directory.empty()) screenshotFolder = args.directory;
 		if (args.afterFrames > 0) screenshotAfter = args.afterFrames;
+		if (args.afterUpdates > 0) screenshotAfterUpdates = args.afterUpdates;
 	}
 
 	bool Application::SaveScreenshot(const ScreenshotLink& link)
