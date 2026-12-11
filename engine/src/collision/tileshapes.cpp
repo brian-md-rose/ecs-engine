@@ -2,8 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <utility>
 
 #include "ecs/registry.hpp"
+#include "graphics/transform.hpp"
 #include "tilemap/tilemap.hpp"
 
 namespace engine::collision
@@ -140,11 +143,14 @@ namespace engine::collision
 		if (!map || map->tileWidth != map->tileHeight || map->columns <= 0 || map->rows <= 0) return false;
 
 		TileGrid built(map->columns, map->rows, map->tileWidth);
-		registry.Each<tilemap::TileLayer>([&](ecs::Entity, const tilemap::TileLayer& layer)
+		registry.Each<tilemap::TileLayer, graphics::Transform>(
+		    [&](ecs::Entity, const tilemap::TileLayer& layer, const graphics::Transform& transform)
 		{
 			if (!layer.properties) return;
+			// A layer at another origin or tile size would land its shapes in the wrong cells: skip it.
+			if (transform.position.x != map->origin.x || transform.position.y != map->origin.y) return;
 			const tilemap::Tileset* tileset = registry.TryGetComponent<tilemap::Tileset>(layer.tileset);
-			if (tileset == nullptr) return;
+			if (tileset == nullptr || tileset->tileWidth != map->tileWidth || tileset->tileHeight != map->tileHeight) return;
 			for (int row = 0; row < std::min(layer.height, map->rows); ++row)
 			{
 				for (int column = 0; column < std::min(layer.width, map->columns); ++column)
@@ -159,6 +165,7 @@ namespace engine::collision
 				}
 			}
 		});
+		built.SetOrigin(map->origin.x, map->origin.y);
 		grid = std::move(built);
 		return true;
 	}

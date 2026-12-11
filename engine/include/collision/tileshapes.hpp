@@ -79,6 +79,8 @@ namespace engine::collision
 		int columns = 0;
 		int rows = 0;
 		std::vector<TileShape> cells;
+		float originX = 0.0F;
+		float originY = 0.0F;
 
 	public:
 		TileGrid() = default;
@@ -87,6 +89,10 @@ namespace engine::collision
 		TileGrid(int columnCount, int rowCount, int size);
 
 		[[nodiscard]] int TileSize() const noexcept { return tileSize; }
+		// World position of the map's top-left corner (BuildTileGrid sets it); grid pixels are world minus this.
+		[[nodiscard]] float OriginX() const noexcept { return originX; }
+		[[nodiscard]] float OriginY() const noexcept { return originY; }
+		void SetOrigin(float x, float y) noexcept { originX = x; originY = y; }
 		[[nodiscard]] int Columns() const noexcept { return columns; }
 		[[nodiscard]] int Rows() const noexcept { return rows; }
 		[[nodiscard]] int PixelWidth() const noexcept { return columns * tileSize; }
@@ -105,7 +111,7 @@ namespace engine::collision
 	};
 
 	// Fills `grid` from the map: the first tile layer with properties on gives the size and origin (see
-	// tilemap::FindMapGrid), and each cell takes the strongest shape among the layers with properties on (Solid, then
+	// tilemap::FindMapGrid; layers at another origin or tile size are skipped), and each cell takes the strongest shape among the layers with properties on (Solid, then
 	// Slope, then TopOnly). A tile's shape is its Tileset::shapes entry when there is one, and a Solid block when it
 	// has only the kSolid flag. Returns false, leaving `grid` untouched, if there is no map or its tiles are not square.
 	bool BuildTileGrid(ecs::Registry& registry, TileGrid& grid);
