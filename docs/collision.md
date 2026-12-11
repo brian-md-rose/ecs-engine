@@ -58,6 +58,14 @@ Items come in the registry's iteration order, which shifts as entities are creat
 
 **Where shapes come from:** `Tileset::shapes` holds one packed number per tile (`PackShape`: kind in bits 0 to 7, slope left height in 8 to 15, right in 16 to 23; 0 is no shape), saved in scenes next to `flags`. `BuildTileGrid(registry, grid)` reads the map (the layers with `properties` on) into a `TileGrid`; a tile with no shape but the `kSolid` flag is a full block, so existing maps work unchanged, and a cell takes the strongest shape of its layers. Tiles must be square. Editing shapes in the editor palette is still raw numbers in the Tileset fields; a proper picker is a later step.
 
+## Moving through tiles
+
+`collision/mover.hpp` moves a `Body` (a `PixelBox` plus the fraction of a pixel not yet moved on each axis) one whole pixel at a time, so a fast body cannot tunnel through a thin wall. `MoveX` and `MoveY` take a distance in pixels, stop at the first thing in the way and return `Contacts` (which sides were blocked; `down` is also set when the body ends up resting). A `Scene` is the `TileGrid`, a span of `Solid`s (a box, optionally one-way) and an optional solid to ignore. No gravity or friction: a game adds those and passes the step in.
+
+`MoveOptions`: `dropThrough` falls through one-way tiles and solids this update; `stepUp` climbs that many pixels on a horizontal move (1 is enough for 45 degree slopes and 1 pixel steps); `snapDown` follows ground that falls away after a horizontal move from the ground (downhill slopes), so the body does not skip down the slope. `BlockedBelow` tells whether the body is standing on something.
+
+`MoveSolid(solid, dx, dy, bodies, scene, crushed)` moves a platform or door by whole pixels, x then y. Bodies standing exactly on top of it (`RidesOn`) are carried first; bodies in its way are pushed along the move; a body that cannot get out of the way is left overlapping and its index is added to `crushed`. One-way solids carry riders but never push.
+
 ## Not here yet
 
-The kinematic mover and moving solids (the last part of the collision work in Release A).
+Nothing from the Release A collision list; what is left of Release A is benchmarks, counters and the Lifetime component.

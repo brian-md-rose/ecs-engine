@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Kinematic mover** (`collision/mover.hpp`): `MoveX` / `MoveY` move a `Body` through a `TileGrid` and `Solid`s a whole pixel at a time (no tunnelling), with `stepUp` for slopes, `snapDown` for downhill, one-way platforms and `dropThrough`; `MoveSolid` carries riders, pushes bodies and reports crushes. Last part of the collision work.
 - **Tile collision shapes** (`collision/tileshapes.hpp`): blocks, top-only platforms and slopes (heights at each end of a tile), `TileGrid` with `Overlaps` and `TopOnlyUnder` in whole pixels, `Tileset::shapes` (saved in scenes) and `BuildTileGrid` from a map. A tile with only the `kSolid` flag is still a full block. Fourth part of the collision work; the mover follows.
 - **`Collider` component and `ColliderSet`** (`collision/colliders.hpp`): a box or circle on an entity with a Transform (registered for scenes, prefabs and the editor), and a per-update snapshot with entity-based overlap queries, a grid fill and an optional sort by entity id for deterministic pair order. Third part of the collision work; tile shapes and the mover follow.
 - **Collision grid broad phase** (`collision/grid.hpp`): `UniformGrid` for many-against-many overlap queries, rebuilt each update, with the same pairs in the same order as the direct queries so the two can be swapped. Second part of the collision work; the `Collider` component and tile shapes follow.
