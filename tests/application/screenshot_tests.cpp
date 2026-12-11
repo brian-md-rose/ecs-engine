@@ -31,10 +31,26 @@ namespace
 		}
 	};
 
+	// Time that moves 1/20 s every time it is read: about three game updates for each read.
+	class FastClock final : public engine::core::Clock
+	{
+		mutable double now = 0.0;
+
+	public:
+		[[nodiscard]] double Now() const override
+		{
+			now += 1.0 / 20.0;
+			return now;
+		}
+	};
+
 	// Draws a flat colour for a few frames and then quits. Optionally asks for a screenshot on its first update.
 	class FlatGame final : public engine::application::Game
 	{
 		int drawn = 0;
+		int updates = 0;
+		int updatesAtLastRender = 0;
+		int updatesAtRenderBefore = 0;
 		int quitAt;
 		bool ask;
 
@@ -49,6 +65,7 @@ namespace
 
 		void Update(double, const engine::input::Input&, engine::audio::AudioDevice*) override
 		{
+			++updates;
 			if (ask)
 			{
 				request.pending = true;
@@ -58,10 +75,14 @@ namespace
 		void Render(engine::graphics::Renderer& renderer, double) override
 		{
 			renderer.Clear(10, 200, 30);
+			updatesAtRenderBefore = updatesAtLastRender;
+			updatesAtLastRender = updates;
 			++drawn;
 		}
 		[[nodiscard]] bool WantsToQuit() const override { return drawn >= quitAt; }
 		[[nodiscard]] int frames() const noexcept { return drawn; }
+		[[nodiscard]] int updatesAtLastFrame() const noexcept { return updatesAtLastRender; }
+		[[nodiscard]] int updatesBeforeLastFrame() const noexcept { return updatesAtRenderBefore; }
 		[[nodiscard]] ScreenshotLink Screenshot() override { return {.request = &request, .result = &result}; }
 	};
 
@@ -205,6 +226,39 @@ TEST_CASE("The screenshot-after option fails the run when the game closes first"
 	app.SetScreenshotFolder(folder.path);
 	app.SetScreenshotAfter(5);
 	FlatGame game(false, 2); // quits after 2 frames, before the 5th
+	const SteppingClock clock;
+	const int exitCode = app.Run(game, clock);
+	if (game.frames() == 0) SKIP("no offscreen video driver");
+
+	CHECK(exitCode == 1);
+	CHECK(game.result.count == 0);
+}
+
+TEST_CASE("The screenshot-after-updates option saves the first frame after that many updates", "[screenshot][application]")
+{
+	const TempFolder folder("ecs_screenshot_updates");
+	Application app(SmallConfig());
+	app.SetScreenshotFolder(folder.path);
+	app.SetScreenshotAfterUpdates(5);
+	FlatGame game(false, 1000); // would run for a long time if the screenshot did not end it
+	const FastClock clock;      // several updates a frame, so frames and updates differ
+	const int exitCode = app.Run(game, clock);
+	if (exitCode != 0 && game.result.lastError.empty()) SKIP("no offscreen video driver");
+
+	CHECK(exitCode == 0);
+	CHECK(game.result.count == 1);
+	CHECK(game.updatesAtLastFrame() >= 5);
+	CHECK(game.updatesBeforeLastFrame() < 5);
+	CHECK(game.frames() < 5); // counting frames instead would have taken longer
+}
+
+TEST_CASE("The screenshot-after-updates option fails the run when the game closes first", "[screenshot][application]")
+{
+	const TempFolder folder("ecs_screenshot_updates_early");
+	Application app(SmallConfig());
+	app.SetScreenshotFolder(folder.path);
+	app.SetScreenshotAfterUpdates(100000);
+	FlatGame game(false, 2);
 	const SteppingClock clock;
 	const int exitCode = app.Run(game, clock);
 	if (game.frames() == 0) SKIP("no offscreen video driver");
