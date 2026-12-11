@@ -1,0 +1,39 @@
+# Collision shapes and overlap queries
+
+Part of the platformer and bullet-hell plan (`plans/stress-games-plan.md`, item PF-E1). This first part has the shapes, the tests between them, layer masks, a swept box test, and a direct pair query. A grid broad phase, a `Collider` component and tile shapes come in later parts.
+
+Everything is in `engine::collision` (headers `collision/shapes.hpp` and `collision/pairs.hpp`). It is pure maths: no SDL, no ECS. Touching edges never count as overlap.
+
+## Shapes
+
+- `Box{x, y, w, h}`: top-left corner and size, y down, like `Transform::position`.
+- `Circle{x, y, radius}`: centre and radius.
+- `Shape`: either kind, so one list can hold both (`Shape::OfBox`, `Shape::OfCircle`). `BoundsOf` gives the box round a shape.
+- `Overlaps(a, b)` for box and box, circle and circle, and box and circle in either order, and for two `Shape`s.
+
+## Layers
+
+`LayerMask` is 32 bits, one per layer; `Layer(n)` gives the mask for layer `n`. A query names the layers it wants. Player shots hit enemies only and enemy bullets hit the player only by giving them different layers.
+
+## Swept box test
+
+`Sweep(moving, dx, dy, target)` moves a box along a path and returns the first contact: `hit`, `time` (0 to 1 along the move) and the side hit as `normalX`/`normalY` (the normal points out of the target: landing on a floor gives `normalY = -1`). Because it tests the whole path, a fast body cannot tunnel through a thin wall. A box resting on a floor and pushed into it hits at time 0; one sliding along it, or moving away, does not hit. A box already overlapping the target hits at time 0 with a zero normal.
+
+## Pair queries
+
+`Item{shape, layer, id}` is one collider: its shape, its layer bit and the caller's own id (an entity id or a slot).
+
+- `ForEachOverlapWith(items, shape, mask, stats, hit)`: every item on a layer in `mask` that overlaps `shape`.
+- `ForEachOverlap(items, maskA, maskB, stats, hit)`: every overlapping pair with the first on a layer in `maskA` and the second in `maskB`. No allocation.
+
+These test items directly. That is the fastest way when one side is small: Project Atlas measured the player against 10k bullets at 0.09 ms this way, against 0.41 ms with a grid rebuilt each update. For many against many a grid wins (0.24 ms against 1.05 ms), and that comes in the next part with the same contract.
+
+### Order of pairs
+
+Items are visited in list order, with the A side outermost, so the pairs come out in the same order on every run. When the two masks share a layer, a pair inside it is reported once, the earlier item first. Games that add up floating-point results over the pairs should rely on this order (Atlas sorts pairs for the same reason).
+
+`QueryStats` counts the shape tests made and how many overlapped.
+
+## Not here yet
+
+Grid broad phase, a `Collider` component and registry queries, tile shapes and the kinematic mover (the rest of Release A).
