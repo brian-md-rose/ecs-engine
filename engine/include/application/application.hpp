@@ -10,6 +10,7 @@
 #include "application/editorhost.hpp"
 #include "audio/audiodevice.hpp"
 #include "core/clock.hpp"
+#include "core/timecontrol.hpp"
 #include "graphics/display.hpp"
 #include "graphics/renderer.hpp"
 #include "graphics/screenshot.hpp"
@@ -54,6 +55,13 @@ namespace engine::application
 		graphics::ScreenshotResult* result = nullptr;   // written: the last file, the last error and a count
 	};
 
+	// The two resources Application reads and writes for time control. Either can be null.
+	struct TimeLink
+	{
+		core::TimeRequest* request = nullptr; // read, then cleared, before each frame's updates
+		core::TimeInfo* info = nullptr;       // written: the settings in force and the update counts
+	};
+
 	// What the game provides. Application calls these from its main loop.
 	class Game
 	{
@@ -88,6 +96,11 @@ namespace engine::application
 		// Asked each frame: where the game keeps its ScreenshotRequest and ScreenshotResult. A game that never takes
 		// a screenshot from code needn't override it; F9 works without it.
 		[[nodiscard]] virtual ScreenshotLink Screenshot() { return {}; }
+
+		// Asked each frame: where the game keeps its TimeRequest and TimeInfo. Application applies a pending request
+		// (time scale, pause) before the frame's updates and refreshes the info after them. A game that never changes
+		// the speed or pauses the fixed timestep needn't override it.
+		[[nodiscard]] virtual TimeLink Time() { return {}; }
 	};
 
 	// Owns the platform (SDL, window, renderer, audio) and runs the main loop.

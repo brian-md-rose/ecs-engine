@@ -8,6 +8,7 @@
 #include <system_error>
 
 #include "core/fixedtimestep.hpp"
+#include "core/timecontrol.hpp"
 #include "core/sdllog.hpp"
 #include "graphics/imagefile.hpp"
 #include "input/input.hpp"
@@ -274,6 +275,8 @@ namespace engine::application
 		int exitCode = 0;
 		while (PumpEvents() && !game.WantsToQuit() && !automationDone)
 		{
+			const TimeLink time = game.Time();
+			if (time.request != nullptr) core::ApplyTimeRequest(timestep, *time.request);
 			const double now = clock.Now();
 			const int updates = timestep.Advance(now - previous);
 			previous = now;
@@ -283,6 +286,14 @@ namespace engine::application
 				game.Update(timestep.Step(), input, &audio);
 				input.EndUpdate();
 				++updatesRun;
+			}
+			if (time.info != nullptr)
+			{
+				core::FillTimeInfo(timestep, *time.info);
+				time.info->updatesThisFrame = updates;
+				time.info->updatesTotal = static_cast<std::uint64_t>(updatesRun);
+				time.info->framesTotal = static_cast<std::uint64_t>(framesDrawn) + 1;
+				time.info->stallCapHits = timestep.StallCapHits();
 			}
 			audio.Update();
 

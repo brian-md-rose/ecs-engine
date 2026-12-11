@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Time scale and pause from a game** (`core/timecontrol.hpp`, `docs/time-control.md`): `Game::Time()` returns a `TimeLink` to a `TimeRequest` (set `timeScale` and/or `paused`) and a `TimeInfo` (settings in force, updates this frame, totals, stall-cap hits). `ScheduledGame` finds them as world resources. `FixedTimestep::StallCapHits()` counts the frames where the update cap dropped time.
+
 ## [0.17.0] - 2026-12-11
 
 ### Added

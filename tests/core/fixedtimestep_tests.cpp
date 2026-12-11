@@ -180,3 +180,16 @@ TEST_CASE("The update limit leaves normal frames alone", "[fixedtimestep]")
 	timestep.SetMaxUpdates(-4); // nonsense means no limit
 	CHECK(timestep.MaxUpdates() == 0);
 }
+
+TEST_CASE("The update limit counts the frames that dropped time", "[fixedtimestep]")
+{
+	FixedTimestep timestep(kStep, 0.25);
+	timestep.SetMaxUpdates(5);
+	CHECK(timestep.StallCapHits() == 0);
+	CHECK(timestep.Advance(kStep * 3) == 3);
+	CHECK(timestep.StallCapHits() == 0);
+	CHECK(timestep.Advance(0.25) == 5);
+	CHECK(timestep.StallCapHits() == 1);
+	CHECK(timestep.Advance(0.25) == 5);
+	CHECK(timestep.StallCapHits() == 2);
+}
