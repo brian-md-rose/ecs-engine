@@ -27,6 +27,14 @@
 // the way a ClipRect does to an entity and what is under it.
 namespace engine::graphics
 {
+	// How AddSprite draws a picture. Flat and Outline use the colour passed as the tint, not as a multiplier.
+	enum class SpriteLook : std::uint8_t
+	{
+		Normal,  // the picture, multiplied by the tint
+		Flat,    // every visible pixel in the tint colour, keeping the picture's alpha (a silhouette, a hit flash)
+		Outline  // only a one-pixel outline just outside the shape, in the tint colour (the shape itself is not drawn)
+	};
+
 	class DrawList
 	{
 	public:
@@ -60,6 +68,7 @@ namespace engine::graphics
 			Color outlineColor{0, 0, 0}; // Text
 			int outlineWidth = 0;       // Text
 			float depth = kNoDepth;     // the sort key within the layer
+			SpriteLook look = SpriteLook::Normal; // Sprite
 			std::size_t pointFirst = 0; // Polygon: its corners are Points(item), in order, in logical screen pixels
 			std::size_t pointCount = 0;
 			bool clipped = false;
@@ -112,9 +121,12 @@ namespace engine::graphics
 		void AddPolygon(std::span<const Position> points, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
 
 		// A picture cut from the atlas, `at` its top-left; width and height of 0 draw it at its own size. tint
-		// multiplies its colours (white leaves them as drawn).
+		// multiplies its colours (white leaves them as drawn). With look Flat the tint is the one colour the picture is
+		// drawn in (its alpha is kept); with Outline it is the colour of a one-pixel outline, in the picture's own pixels
+		// (so scaled with it), drawn just outside its shape: the picture needs a transparent pixel round it in the
+		// atlas, as PackAtlas leaves.
 		void AddSprite(PixelRect source, Position at, Color tint = {}, std::uint8_t layer = 0, int width = 0,
-		               int height = 0, bool flipX = false, float depth = kNoDepth);
+		               int height = 0, bool flipX = false, float depth = kNoDepth, SpriteLook look = SpriteLook::Normal);
 
 		// Text in the Renderer2D's font, `at` its top-left (see Text: scale, wrapping, alignment, markup).
 		// style.value is ignored; the text is the first argument. style.depth is the sort key.

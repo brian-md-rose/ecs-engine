@@ -332,3 +332,56 @@ TEST_CASE("A polygon sorts by depth and is kept when it only partly overlaps the
 	seen[3] = batch.Vertices()[10].color.r;
 	CHECK(seen == expected);
 }
+
+TEST_CASE("Flat and outline sprites use their own runs, and the outline reaches one pixel further", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	const PixelRect source{.x = 16, .y = 4, .width = 8, .height = 8};
+	list.AddSprite(source, {10.0f, 10.0f});
+	list.AddSprite(source, {30.0f, 10.0f}, {255, 255, 255}, 0, 0, 0, false, kNoDepth, SpriteLook::Flat);
+	list.AddSprite(source, {50.0f, 60.0f}, {1, 2, 3}, 0, 0, 0, false, kNoDepth, SpriteLook::Outline);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 3);
+	REQUIRE(batch.Runs().size() == 3);
+	CHECK(batch.Runs()[0].look == SpriteLook::Normal);
+	CHECK(batch.Runs()[1].look == SpriteLook::Flat);
+	CHECK(batch.Runs()[2].look == SpriteLook::Outline);
+
+	// The flat one is the same box as a normal sprite; the outline's is a pixel bigger on every side, and its
+	// part of the atlas too.
+	CHECK(batch.Vertices()[4].position.x == 30.0f);
+	CHECK(batch.Vertices()[6].position.x == 38.0f);
+	CHECK(batch.Vertices()[8].position.x == 49.0f);
+	CHECK(batch.Vertices()[8].position.y == 59.0f);
+	CHECK(batch.Vertices()[10].position.x == 59.0f);
+	CHECK(batch.Vertices()[10].position.y == 69.0f);
+	CHECK(batch.Vertices()[8].uv.x == 15.0f / 64.0f);
+	CHECK(batch.Vertices()[10].uv.x == 25.0f / 64.0f);
+	CHECK(batch.Vertices()[8].color.r == 1);
+}
+
+TEST_CASE("An outline sprite can be stretched, sits at the atlas edge, or hangs just off screen", "[graphics][drawlist]")
+{
+	Registry registry;
+	DrawList list;
+	// Stretched to twice its size: the outline is one picture pixel, which is two screen pixels.
+	list.AddSprite({.x = 16, .y = 4, .width = 8, .height = 8}, {50.0f, 60.0f}, {1, 2, 3}, 0, 16, 16, false, kNoDepth,
+	               SpriteLook::Outline);
+	// At the atlas's top-left corner there is no pixel to spare, so the outline does not grow that way.
+	list.AddSprite({.x = 0, .y = 0, .width = 8, .height = 8}, {10.0f, 10.0f}, {1, 2, 3}, 0, 0, 0, false, kNoDepth,
+	               SpriteLook::Outline);
+	// Just off the left of the screen, but its outline reaches in.
+	list.AddSprite({.x = 16, .y = 4, .width = 8, .height = 8}, {-8.0f, 20.0f}, {1, 2, 3}, 0, 0, 0, false, kNoDepth,
+	               SpriteLook::Outline);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 3);
+	CHECK(batch.Vertices()[0].position.x == 48.0f);
+	CHECK(batch.Vertices()[2].position.x == 50.0f + 16.0f + 2.0f);
+	CHECK(batch.Vertices()[4].position.x == 10.0f);
+	CHECK(batch.Vertices()[4].position.y == 10.0f);
+	CHECK(batch.Vertices()[6].position.x == 18.0f);
+	CHECK(batch.Vertices()[8].position.x == -9.0f);
+}

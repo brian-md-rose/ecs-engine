@@ -399,17 +399,44 @@ namespace engine::graphics
 					const Position screen = Snap(item.at);
 					const auto width = static_cast<float>(item.width > 0 ? item.width : item.source.width);
 					const auto height = static_cast<float>(item.height > 0 ? item.height : item.source.height);
-					if (width <= 0.0f || height <= 0.0f || !shows(screen, width, height)) continue;
-					entries.push_back({.screen = screen,
+					if (width <= 0.0f || height <= 0.0f) continue;
+					Position drawnAt = screen;
+					Position drawnSize{width, height};
+					PixelRect from = item.source;
+					if (item.look == SpriteLook::Outline && item.source.width > 0 && item.source.height > 0)
+					{
+						// One picture pixel more on every side that has a pixel of atlas to spare: that is where the
+						// outline lies. (A picture's own size is in pixels of the atlas; width and height may stretch it.)
+						const float pixelX = width / static_cast<float>(item.source.width);
+						const float pixelY = height / static_cast<float>(item.source.height);
+						if (from.x >= 1 && from.x + from.width + 1 <= settings.atlasWidth)
+						{
+							--from.x;
+							from.width += 2;
+							drawnAt.x -= pixelX;
+							drawnSize.x += 2.0f * pixelX;
+						}
+						if (from.y >= 1 && from.y + from.height + 1 <= settings.atlasHeight)
+						{
+							--from.y;
+							from.height += 2;
+							drawnAt.y -= pixelY;
+							drawnSize.y += 2.0f * pixelY;
+						}
+					}
+					// Shown if any of what is drawn is in view, the outline included.
+					if (!shows(drawnAt, drawnSize.x, drawnSize.y)) continue;
+					entries.push_back({.screen = drawnAt,
 					                   .layer = item.layer,
 					                   .sortY = item.depth,
 					                   .color = item.color,
 					                   .clipped = item.clipped,
 					                   .clip = item.clip,
 					                   .textured = true,
-					                   .source = item.source,
-					                   .size = {width, height},
-					                   .flipX = item.flipX});
+					                   .source = from,
+					                   .size = drawnSize,
+					                   .flipX = item.flipX,
+					                   .look = item.look});
 				}
 				else if (item.kind == DrawList::Kind::Polygon)
 				{
@@ -497,9 +524,9 @@ namespace engine::graphics
 
 			// Entries drawn one after another inside the same clip share a run, so the renderer sets
 			// the clip once for all of them.
-			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped &&
+			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look &&
 			                     (!entry.clipped || runs.back().clip == entry.clip);
-			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip});
+			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look});
 			runs.back().indexCount += static_cast<int>(indices.size()) - firstIndex;
 		}
 	}

@@ -1,10 +1,14 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdlib>
 
+#include "ecs/registry.hpp"
+#include "graphics/atlas.hpp"
 #include "graphics/display.hpp"
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
+#include "graphics/renderer2d.hpp"
 #include "graphics/window.hpp"
 
 // Live tests of the window and renderer settings, on SDL's offscreen video driver so they need no
@@ -107,4 +111,42 @@ TEST_CASE("Reading the logical picture leaves out the letterbox bars", "[window]
 	// What is in the picture is what is under the 320x180 area, so it matches the window's pixel inside it.
 	CHECK(logical.At(0, 0) == whole.At(0, 10));
 	CHECK(logical.At(79, 44) == whole.At(319, 189));
+}
+
+TEST_CASE("Flat and outline sprites draw from their own copies of the atlas", "[window][drawlist]")
+{
+	using engine::graphics::Image;
+	using engine::graphics::Rgba;
+
+	Window window("test", 320, 180);
+	if (!window.IsValid()) SKIP("no offscreen video driver");
+	Renderer renderer(window, 80, 45, Scaling::Integer);
+	if (!renderer.IsValid()) SKIP("no renderer");
+
+	Image red(4, 4);
+	for (int y = 0; y < 4; ++y)
+		for (int x = 0; x < 4; ++x) red.Set(x, y, Rgba{200, 0, 0, 255});
+	const std::array<const Image*, 1> images{&red};
+	const engine::graphics::Atlas atlas = engine::graphics::PackAtlas(images);
+	const engine::graphics::PixelRect part = atlas.regions[0];
+
+	engine::graphics::Renderer2D renderer2d(engine::graphics::Camera{.logicalWidth = 80, .logicalHeight = 45});
+	renderer2d.SetAtlas(atlas);
+	engine::ecs::Registry registry;
+	renderer.Clear(0, 0, 0);
+	using engine::graphics::SpriteLook;
+	renderer2d.Screen().AddSprite(part, {10.0f, 10.0f});
+	renderer2d.Screen().AddSprite(part, {30.0f, 10.0f}, {0, 0, 255}, 0, 0, 0, false, engine::graphics::kNoDepth,
+	                              SpriteLook::Flat);
+	renderer2d.Screen().AddSprite(part, {50.0f, 10.0f}, {0, 255, 0}, 0, 0, 0, false, engine::graphics::kNoDepth,
+	                              SpriteLook::Outline);
+	renderer2d.Draw(renderer, registry, 1.0f);
+
+	const Image picture = renderer.ReadLogicalPixels();
+	REQUIRE_FALSE(picture.IsEmpty());
+	CHECK(picture.At(11, 11) == Rgba{200, 0, 0, 255}); // as drawn
+	CHECK(picture.At(31, 11) == Rgba{0, 0, 255, 255}); // one flat colour
+	CHECK(picture.At(51, 11) == Rgba{0, 0, 0, 255});   // the outline leaves the middle empty...
+	CHECK(picture.At(49, 11) == Rgba{0, 255, 0, 255}); // ...and lies just outside the shape
+	CHECK(picture.At(54, 11) == Rgba{0, 255, 0, 255});
 }
