@@ -153,7 +153,8 @@ namespace engine::graphics
 	{
 		for (const ColorSpan& span : markup.colors)
 		{
-			if (offset >= span.begin && offset < span.end) return span.color;
+			if (offset >= span.begin && offset < span.end)
+				return Color{span.color.r, span.color.g, span.color.b, fallback.a}; // a tag sets RGB only
 		}
 		return fallback;
 	}

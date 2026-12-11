@@ -167,3 +167,13 @@ TEST_CASE("A huge pause is cut to an hour and still writes back", "[graphics][ma
 	CHECK(markup.pauses[0].seconds == 3600.0f);
 	CHECK(engine::graphics::ToMarkupSource(markup) == "a{p:3600.00}b");
 }
+
+TEST_CASE("A markup colour tag keeps the alpha of the text's own colour", "[graphics][markup]")
+{
+	const auto markup = engine::graphics::ParseMarkup("a{c:FF0000}b{/c}");
+	const engine::graphics::Color fallback{1, 2, 3, 77};
+	CHECK(engine::graphics::ColorAt(markup, 0, fallback).a == 77);
+	const auto tagged = engine::graphics::ColorAt(markup, 1, fallback);
+	CHECK(tagged.r == 255);
+	CHECK(tagged.a == 77);
+}
