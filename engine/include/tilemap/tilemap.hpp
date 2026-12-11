@@ -54,6 +54,9 @@ namespace engine::tilemap
 		int tileHeight = 0;
 		// Flags of tile n at index n - 1 (TileFlag and the game's own bits). Tiles past the end have none.
 		std::vector<std::uint32_t> flags;
+		// Collision shape of tile n at index n - 1, packed (collision::PackShape: kind, then the left and right height of a
+		// slope). 0, and tiles past the end, mean no shape of their own: a tile with only kSolid is then a full block.
+		std::vector<std::uint32_t> shapes{}; // {} so a designated initializer that leaves it out compiles warning-free
 
 		// Tiles per row of source, 0 if the sizes are not set.
 		[[nodiscard]] int Columns() const noexcept;
@@ -62,6 +65,8 @@ namespace engine::tilemap
 		// Where tile id is in the atlas, or an empty rectangle for no tile or one outside the picture.
 		[[nodiscard]] graphics::PixelRect Rect(TileId id) const noexcept;
 		[[nodiscard]] std::uint32_t FlagsOf(TileId id) const noexcept;
+		// The packed collision shape of tile id, 0 for none.
+		[[nodiscard]] std::uint32_t ShapeBitsOf(TileId id) const noexcept;
 	};
 
 	// A width x height grid of tiles, row by row, drawn at its entity's Transform (the top-left corner).

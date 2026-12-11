@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Tile collision shapes** (`collision/tileshapes.hpp`): blocks, top-only platforms and slopes (heights at each end of a tile), `TileGrid` with `Overlaps` and `TopOnlyUnder` in whole pixels, `Tileset::shapes` (saved in scenes) and `BuildTileGrid` from a map. A tile with only the `kSolid` flag is still a full block. Fourth part of the collision work; the mover follows.
 - **`Collider` component and `ColliderSet`** (`collision/colliders.hpp`): a box or circle on an entity with a Transform (registered for scenes, prefabs and the editor), and a per-update snapshot with entity-based overlap queries, a grid fill and an optional sort by entity id for deterministic pair order. Third part of the collision work; tile shapes and the mover follow.
 - **Collision grid broad phase** (`collision/grid.hpp`): `UniformGrid` for many-against-many overlap queries, rebuilt each update, with the same pairs in the same order as the direct queries so the two can be swapped. Second part of the collision work; the `Collider` component and tile shapes follow.
 - **Collision shapes and pair queries** (`collision/shapes.hpp`, `collision/pairs.hpp`, `docs/collision.md`): `Box`, `Circle` and `Shape` with overlap tests between every pair, 32-bit layer masks, `Sweep` (a swept box test that reports time and side, so fast bodies cannot tunnel), and `ForEachOverlap` / `ForEachOverlapWith`, direct pair queries with a fixed report order. First part of the collision work.

@@ -209,7 +209,9 @@ namespace engine::ecs
 		    .Field("tileWidth", &tilemap::Tileset::tileWidth, {.tooltip = "pixels; the size of one map cell"})
 		    .Field("tileHeight", &tilemap::Tileset::tileHeight)
 		    .Field("flags", &tilemap::Tileset::flags,
-		           {.tooltip = "per tile: bit 0 solid, 1 water, 2-5 one-way, 8 and up are the game's own", .bulk = true});
+		           {.tooltip = "per tile: bit 0 solid, 1 water, 2-5 one-way, 8 and up are the game's own", .bulk = true})
+		    .Field("shapes", &tilemap::Tileset::shapes,
+		           {.tooltip = "per tile: collision shape, kind in bits 0-7 (1 block, 2 top-only, 3 slope), slope left height in 8-15, right in 16-23", .bulk = true});
 		types.Register<tilemap::TileLayer>("TileLayer")
 		    .Field("tileset", &tilemap::TileLayer::tileset)
 		    .Field("width", &tilemap::TileLayer::width, {.tooltip = "cells across"})
