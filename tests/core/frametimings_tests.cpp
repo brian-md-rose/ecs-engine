@@ -85,3 +85,35 @@ TEST_CASE("Bad bench options are reported and left off", "[core][frametimings]")
 		CHECK(args.csvPath.empty());
 	}
 }
+
+TEST_CASE("Odd bench option values are errors, and a later good option still applies", "[core][frametimings]")
+{
+	{
+		const char* argv[] = {"game", "--bench-frames="};
+		CHECK_FALSE(ParseBenchArgs(2, argv).error.empty());
+	}
+	{
+		const char* argv[] = {"game", "--frame-csv="};
+		const BenchArgs args = ParseBenchArgs(2, argv);
+		CHECK_FALSE(args.error.empty());
+		CHECK(args.csvPath.empty());
+	}
+	{
+		const char* argv[] = {"game", "--bench-frames", "99999999999999999999"};
+		const BenchArgs args = ParseBenchArgs(3, argv);
+		CHECK_FALSE(args.error.empty());
+		CHECK(args.frames == 0);
+	}
+	{
+		const char* argv[] = {"game", "--bench-frames", "--frame-csv", "x.csv"};
+		const BenchArgs args = ParseBenchArgs(4, argv); // the flag is taken as the value, which is not a number
+		CHECK_FALSE(args.error.empty());
+		CHECK(args.frames == 0);
+	}
+	{
+		const char* argv[] = {"game", "--bench-frames=oops", "--frame-csv=ok.csv"};
+		const BenchArgs args = ParseBenchArgs(3, argv);
+		CHECK_FALSE(args.error.empty());
+		CHECK(args.csvPath == "ok.csv"); // the good option is kept
+	}
+}
