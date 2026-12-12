@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-12
+
 ### Added
 - **Game-loop benchmarks** (`benchmarks/game_benchmarks.cpp`, tags `[collision]`, `[mover]`, `[draw]`, `[spawn]`): one player and many-vs-many collision queries (brute force against the grid), `MoveX`/`MoveY` for 100 and 1000 bodies on a 1000 x 100 tile map, `DrawBatch::Build` for 1k to 20k sprites and small circles, and spawn/destroy through the command buffer. Run in an optimized build (see the ninja-bench preset).
 - **Whole-run frame timings** (`core/frametimings.hpp`): `FrameTimings` keeps the average and worst update time, draw time and frame time of a run; `TimeInfo` gains `lastUpdateSeconds`, `lastRenderSeconds` and `lastFrameSeconds` for the last finished frame; `Application::Timings()`. `--bench-frames N` (`SetBenchFrames`) runs N frames, logs one summary line and exits, and `--frame-csv PATH` (`SetFrameCsv`) writes a CSV row per frame for a soak run. The sample game and editor accept both flags.
@@ -347,7 +349,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...v0.15.0
