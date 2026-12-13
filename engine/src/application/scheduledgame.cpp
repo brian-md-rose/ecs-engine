@@ -31,4 +31,9 @@ namespace engine::application
 		return {.request = world.resources.TryGet<graphics::DisplayRequest>(),
 		        .info = world.resources.TryGet<graphics::DisplayInfo>()};
 	}
+
+	TimeLink ScheduledGame::Time()
+	{
+		return {.request = world.resources.TryGet<core::TimeRequest>(), .info = world.resources.TryGet<core::TimeInfo>()};
+	}
 } // namespace engine::application

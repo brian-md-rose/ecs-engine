@@ -12,7 +12,7 @@
 // types a game's own components are likely to hold: Color, Position and PixelRect.
 namespace engine::ecs
 {
-	// A Color is written as [r, g, b].
+	// A Color is written as [r, g, b], or [r, g, b, a] when it is not fully opaque; both load.
 	template <> struct FieldCodec<graphics::Color>
 	{
 		static constexpr FieldKind kind = FieldKind::Custom;
@@ -44,7 +44,7 @@ namespace engine::ecs
 		static bool Load(graphics::PixelRect& value, const core::JsonValue& in, const IEntityIds&, std::string& error);
 	};
 
-	// Registers Name, PrefabInstance, Parent, Transform, LocalTransform, Shape, Sprite, YSort, ClipRect, ScreenSpace, Text, the tile map and grid components and
+	// Registers Name, PrefabInstance, Parent, Transform, LocalTransform, Collider, Shape, Sprite, YSort, ClipRect, ScreenSpace, Text, the tile map and grid components and
 	// the UI components (NinePatch, Hitbox, Interactable, FocusOrder, ScrollView), and Interpolation as a Runtime
 	// component. Call it once, before a game's own registrations.
 	void RegisterEngineComponents(TypeRegistry& types);

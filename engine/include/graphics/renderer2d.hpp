@@ -39,6 +39,8 @@ namespace engine::graphics
 		bool hasFont = false;
 		TextureId texture = kNoTexture;
 		bool uploadPending = false;
+		TextureId silhouetteTexture = kNoTexture; // made the first time a Flat sprite is drawn
+		TextureId outlineTexture = kNoTexture;    // likewise for Outline
 		Color tint{255, 255, 255};
 		int untintedFromLayer = 256;
 		std::chrono::steady_clock::duration lastDrawTime{};

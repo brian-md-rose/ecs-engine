@@ -109,6 +109,7 @@ namespace engine::audio
 			             .serial = voices[i].serial};
 		}
 		const std::size_t index = ChooseVoice(states, options.priority);
+		counters.Record(states, index);
 		if (index >= kVoices) return;
 		Voice& voice = voices[index];
 		if (IsBusy(voice)) SDL_ClearAudioStream(voice.stream);

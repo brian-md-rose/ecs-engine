@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 namespace engine::core
 {
 	// Turns variable frame times into a whole number of fixed-size updates.
@@ -15,6 +17,7 @@ namespace engine::core
 		double accumulator = 0.0;
 		double timeScale = 1.0;
 		bool paused = false;
+		std::uint64_t capHits = 0;
 
 	public:
 		// stepSeconds: length of one update (default 60 Hz).
@@ -49,5 +52,8 @@ namespace engine::core
 		// passes during the pause is dropped, not replayed on resume.
 		void SetPaused(bool value) noexcept { paused = value; }
 		[[nodiscard]] bool Paused() const noexcept { return paused; }
+
+		// How many Advance() calls gave up a backlog because of SetMaxUpdates, since construction.
+		[[nodiscard]] std::uint64_t StallCapHits() const noexcept { return capHits; }
 	};
 } // namespace engine::core

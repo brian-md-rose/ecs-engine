@@ -10,6 +10,8 @@
 #include "application/editorhost.hpp"
 #include "audio/audiodevice.hpp"
 #include "core/clock.hpp"
+#include "core/frametimings.hpp"
+#include "core/timecontrol.hpp"
 #include "graphics/display.hpp"
 #include "graphics/renderer.hpp"
 #include "graphics/screenshot.hpp"
@@ -54,6 +56,13 @@ namespace engine::application
 		graphics::ScreenshotResult* result = nullptr;   // written: the last file, the last error and a count
 	};
 
+	// The two resources Application reads and writes for time control. Either can be null.
+	struct TimeLink
+	{
+		core::TimeRequest* request = nullptr; // read, then cleared, before each frame's updates
+		core::TimeInfo* info = nullptr;       // written: the settings in force and the update counts
+	};
+
 	// What the game provides. Application calls these from its main loop.
 	class Game
 	{
@@ -88,6 +97,11 @@ namespace engine::application
 		// Asked each frame: where the game keeps its ScreenshotRequest and ScreenshotResult. A game that never takes
 		// a screenshot from code needn't override it; F9 works without it.
 		[[nodiscard]] virtual ScreenshotLink Screenshot() { return {}; }
+
+		// Asked each frame: where the game keeps its TimeRequest and TimeInfo. Application applies a pending request
+		// (time scale, pause) before the frame's updates and refreshes the info after them. A game that never changes
+		// the speed or pauses the fixed timestep needn't override it.
+		[[nodiscard]] virtual TimeLink Time() { return {}; }
 	};
 
 	// Owns the platform (SDL, window, renderer, audio) and runs the main loop.
@@ -125,6 +139,11 @@ namespace engine::application
 		std::optional<input::Key> screenshotKey = input::Key::F9; // the key that takes one, if any
 		bool screenshotAsked = false;                             // the key was pressed since the last frame
 		int screenshotAfter = 0; // save the screenshot at this frame, then quit (0: off)
+		int screenshotAfterUpdates = 0; // save the first frame drawn after this many updates, then quit (0: off)
+		int benchFrames = 0;                      // run this many frames, print the timing summary, then quit (0: off)
+		std::filesystem::path frameCsvPath;       // write one CSV row of timings per frame here (empty: off)
+		core::FrameTimings frameTimings;          // the whole run
+		long long updatesRun = 0;
 		int framesDrawn = 0;
 
 		// Drains pending SDL events, feeding keyboard, text and mouse events to input. Returns false once the
@@ -168,6 +187,21 @@ namespace engine::application
 		// For scripts: takes a screenshot of frame number frames (counting from 1) and then closes the application. Run
 		// returns 1 instead of 0 if the file could not be saved. 0 or less turns it off.
 		void SetScreenshotAfter(int frames) noexcept { screenshotAfter = frames; }
+
+		// For scripts: as SetScreenshotAfter, but takes the first frame drawn once this many game updates have run. Updates
+		// run at a fixed rate whatever the frame rate, so the picture shows the same point of the game on any machine. If
+		// both are set, whichever comes first.
+		void SetScreenshotAfterUpdates(int updates) noexcept { screenshotAfterUpdates = updates; }
+
+		// For scripts and soak tests: after this many frames, logs one timing summary line (see core::FormatSummary) and
+		// closes the application. 0 or less turns it off.
+		void SetBenchFrames(int frames) noexcept { benchFrames = frames; }
+		// Writes the timings of every frame to this CSV file (see core::FrameCsvHeader), for plotting a long run.
+		void SetFrameCsv(std::filesystem::path path) { frameCsvPath = std::move(path); }
+		// Applies core::ParseBenchArgs: --bench-frames and --frame-csv. A bad option is logged and ignored.
+		void SetBenchArgs(const core::BenchArgs& args);
+		// Frame timings of the run so far: average and worst update, draw and whole-frame time.
+		[[nodiscard]] const core::FrameTimings& Timings() const noexcept { return frameTimings; }
 
 		// Applies the command-line options of graphics::ParseScreenshotArgs: a directory replaces the screenshot
 		// folder, and a frame count is SetScreenshotAfter. A bad option is logged and ignored.

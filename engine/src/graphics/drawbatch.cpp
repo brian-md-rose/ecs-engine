@@ -119,7 +119,7 @@ namespace engine::graphics
 
 		[[nodiscard]] Color Multiply(Color a, Color b)
 		{
-			return {Multiply(a.r, b.r), Multiply(a.g, b.g), Multiply(a.b, b.b)};
+			return {Multiply(a.r, b.r), Multiply(a.g, b.g), Multiply(a.b, b.b), Multiply(a.a, b.a)};
 		}
 	} // namespace
 
@@ -131,6 +131,7 @@ namespace engine::graphics
 	void DrawBatch::Build(ecs::Registry& registry, const BatchSettings& settings)
 	{
 		entries.clear();
+		polygonPoints.clear();
 		runs.clear();
 		vertices.clear();
 		indices.clear();
@@ -203,22 +204,41 @@ namespace engine::graphics
 				LayoutText(font, text.value, Snap(placement.screen), scale, text.wrapWidth * placement.zoom,
 				           text.align, glyphs);
 			}
-			for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+			// One pass over the glyphs, shifted by (dx, dy) and, if given, all in one colour. Passes go in the
+			// order outline, shadow, text, so each lies under the next (entries of a layer keep their order).
+			const auto pass = [&](int dx, int dy, const Color* flat)
 			{
-				const GlyphQuad& glyph = glyphs[glyphIndex];
-				const Color glyphColor = text.markup ? coloredGlyphs[glyphIndex].color : text.color;
-				const auto width = static_cast<float>(glyph.source.width * scale);
-				const auto height = static_cast<float>(glyph.source.height * scale);
-				if (!visible(placement, glyph.screen, width, height)) continue;
-				entries.push_back({.screen = glyph.screen,
-				                   .layer = text.layer,
-				                   .color = glyphColor,
-				                   .clipped = placement.clipped,
-				                   .clip = placement.clip,
-				                   .textured = true,
-				                   .source = glyph.source,
-				                   .size = {width, height}});
+				const auto shift = Position{static_cast<float>(dx * placement.zoom),
+				                            static_cast<float>(dy * placement.zoom)};
+				for (std::size_t glyphIndex = 0; glyphIndex < glyphs.size(); ++glyphIndex)
+				{
+					const GlyphQuad& glyph = glyphs[glyphIndex];
+					const Color glyphColor =
+					    flat != nullptr ? *flat : (text.markup ? coloredGlyphs[glyphIndex].color : text.color);
+					const auto width = static_cast<float>(glyph.source.width * scale);
+					const auto height = static_cast<float>(glyph.source.height * scale);
+					const Position at{glyph.screen.x + shift.x, glyph.screen.y + shift.y};
+					if (!visible(placement, at, width, height)) continue;
+					entries.push_back({.screen = at,
+					                   .layer = text.layer,
+					                   .sortY = text.depth,
+					                   .color = glyphColor,
+					                   .clipped = placement.clipped,
+					                   .clip = placement.clip,
+					                   .textured = true,
+					                   .source = glyph.source,
+					                   .size = {width, height}});
+				}
+			};
+			if (text.outlineWidth > 0)
+			{
+				const int w = text.outlineWidth;
+				for (const int dy : {-w, 0, w})
+					for (const int dx : {-w, 0, w})
+						if (dx != 0 || dy != 0) pass(dx, dy, &text.outlineColor);
 			}
+			if (text.shadowX != 0 || text.shadowY != 0) pass(text.shadowX, text.shadowY, &text.shadowColor);
+			pass(0, 0, nullptr);
 		};
 
 		const auto collectShape =
@@ -363,6 +383,7 @@ namespace engine::graphics
 					if (width <= 0.0f || height <= 0.0f || !shows(item.at, width, height)) continue;
 					entries.push_back({.screen = item.at,
 					                   .layer = item.layer,
+					                   .sortY = item.depth,
 					                   .color = item.color,
 					                   .clipped = item.clipped,
 					                   .clip = item.clip,
@@ -378,16 +399,72 @@ namespace engine::graphics
 					const Position screen = Snap(item.at);
 					const auto width = static_cast<float>(item.width > 0 ? item.width : item.source.width);
 					const auto height = static_cast<float>(item.height > 0 ? item.height : item.source.height);
-					if (width <= 0.0f || height <= 0.0f || !shows(screen, width, height)) continue;
-					entries.push_back({.screen = screen,
+					if (width <= 0.0f || height <= 0.0f) continue;
+					Position drawnAt = screen;
+					Position drawnSize{width, height};
+					PixelRect from = item.source;
+					if (item.look == SpriteLook::Outline && item.source.width > 0 && item.source.height > 0)
+					{
+						// One picture pixel more on every side that has a pixel of atlas to spare: that is where the
+						// outline lies. (A picture's own size is in pixels of the atlas; width and height may stretch it.)
+						const float pixelX = width / static_cast<float>(item.source.width);
+						const float pixelY = height / static_cast<float>(item.source.height);
+						if (from.x >= 1 && from.x + from.width + 1 <= settings.atlasWidth)
+						{
+							--from.x;
+							from.width += 2;
+							drawnAt.x -= pixelX;
+							drawnSize.x += 2.0f * pixelX;
+						}
+						if (from.y >= 1 && from.y + from.height + 1 <= settings.atlasHeight)
+						{
+							--from.y;
+							from.height += 2;
+							drawnAt.y -= pixelY;
+							drawnSize.y += 2.0f * pixelY;
+						}
+					}
+					// Shown if any of what is drawn is in view, the outline included.
+					if (!shows(drawnAt, drawnSize.x, drawnSize.y)) continue;
+					entries.push_back({.screen = drawnAt,
 					                   .layer = item.layer,
+					                   .sortY = item.depth,
 					                   .color = item.color,
 					                   .clipped = item.clipped,
 					                   .clip = item.clip,
 					                   .textured = true,
-					                   .source = item.source,
-					                   .size = {width, height},
-					                   .flipX = item.flipX});
+					                   .source = from,
+					                   .size = drawnSize,
+					                   .flipX = item.flipX,
+					                   .look = item.look});
+				}
+				else if (item.kind == DrawList::Kind::Polygon)
+				{
+					// Culled by the box round its corners.
+					const std::span<const Position> corners = settings.screen->Points(item);
+					float left = corners.front().x;
+					float right = left;
+					float top = corners.front().y;
+					float bottom = top;
+					for (const Position corner : corners)
+					{
+						left = std::min(left, corner.x);
+						right = std::max(right, corner.x);
+						top = std::min(top, corner.y);
+						bottom = std::max(bottom, corner.y);
+					}
+					if (!shows({left, top}, right - left, bottom - top)) continue;
+					const std::size_t first = polygonPoints.size();
+					polygonPoints.insert(polygonPoints.end(), corners.begin(), corners.end());
+					entries.push_back({.screen = {left, top},
+					                   .layer = item.layer,
+					                   .sortY = item.depth,
+					                   .color = item.color,
+					                   .clipped = item.clipped,
+					                   .clip = item.clip,
+					                   .polygon = true,
+					                   .pointFirst = first,
+					                   .pointCount = corners.size()});
 				}
 				else
 				{
@@ -400,6 +477,12 @@ namespace engine::graphics
 					text.align = item.align;
 					text.markup = item.markup;
 					text.visibleBytes = item.visibleBytes;
+					text.shadowColor = item.shadowColor;
+					text.shadowX = item.shadowX;
+					text.shadowY = item.shadowY;
+					text.outlineColor = item.outlineColor;
+					text.outlineWidth = item.outlineWidth;
+					text.depth = item.depth;
 					emitText(Placement{.screen = item.at, .zoom = 1, .clipped = item.clipped, .clip = item.clip}, text);
 				}
 			}
@@ -426,6 +509,10 @@ namespace engine::graphics
 			{
 				AddQuad(entry, settings);
 			}
+			else if (entry.polygon)
+			{
+				AddPolygon(entry, solidUv);
+			}
 			else if (entry.shape.kind == ShapeKind::Circle)
 			{
 				AddCircle(entry, solidUv);
@@ -437,9 +524,9 @@ namespace engine::graphics
 
 			// Entries drawn one after another inside the same clip share a run, so the renderer sets
 			// the clip once for all of them.
-			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped &&
+			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look &&
 			                     (!entry.clipped || runs.back().clip == entry.clip);
-			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip});
+			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look});
 			runs.back().indexCount += static_cast<int>(indices.size()) - firstIndex;
 		}
 	}
@@ -460,30 +547,57 @@ namespace engine::graphics
 		}
 	}
 
+	void DrawBatch::AddPolygon(const Entry& entry, Position uv)
+	{
+		// A fan from the first corner, one triangle for each corner after the second.
+		const int first = static_cast<int>(vertices.size());
+		for (std::size_t i = 0; i < entry.pointCount; ++i)
+		{
+			vertices.push_back({polygonPoints[entry.pointFirst + i], entry.color, uv});
+		}
+		for (int i = 1; i + 1 < static_cast<int>(entry.pointCount); ++i)
+		{
+			indices.push_back(first);
+			indices.push_back(first + i);
+			indices.push_back(first + i + 1);
+		}
+	}
+
+	int DrawBatch::CircleSegmentsFor(float screenRadius) noexcept
+	{
+		if (!(screenRadius >= 3.0f)) return 8; // also NaN
+		if (screenRadius < 5.0f) return 10;
+		if (screenRadius < 8.0f) return 12;
+		if (screenRadius < 12.0f) return 16;
+		if (screenRadius < 18.0f) return 20;
+		return kCircleSegments;
+	}
+
 	void DrawBatch::AddCircle(const Entry& entry, Position uv)
 	{
-		// A fan around the centre: one centre vertex, kCircleSegments rim vertices, and one
+		// A fan around the centre: one centre vertex, one rim vertex per segment (fewer for a small circle), and one
 		// triangle per segment. A rotation or scale turns and stretches the fan about the centre.
 		const int centre = static_cast<int>(vertices.size());
 		const float radius = entry.shape.radius;
 		const Turn turn = TurnOf(entry.rotation);
+		const int segments = CircleSegmentsFor(radius * std::max(std::abs(entry.scale.x), std::abs(entry.scale.y)));
 		const Position middle{entry.screen.x + radius, entry.screen.y + radius};
 
 		vertices.push_back({middle, entry.color, uv});
-		for (int i = 0; i < kCircleSegments; ++i)
+		for (int i = 0; i < segments; ++i)
 		{
 			const float angle =
-			    2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(kCircleSegments);
+			    2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(segments);
 			vertices.push_back(
 			    {FromCentre(middle, turn, entry.scale, radius * std::cos(angle), radius * std::sin(angle)), entry.color,
 			     uv});
 		}
 
-		for (int i = 0; i < kCircleSegments; ++i)
+		for (int i = 0; i < segments; ++i)
 		{
 			indices.push_back(centre);
 			indices.push_back(centre + 1 + i);
-			indices.push_back(centre + 1 + (i + 1) % kCircleSegments);
+			indices.push_back(centre + 1 + (i + 1) % segments);
 		}
 	}
 

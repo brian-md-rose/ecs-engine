@@ -69,4 +69,15 @@ namespace engine::audio
 		const CrossfadeGains g = Crossfade(static_cast<float>(elapsed) / static_cast<float>(total));
 		return to >= from ? from + (to - from) * g.in : to + (from - to) * g.out;
 	}
+
+	void PlayCounters::Record(std::span<const VoiceState> voices, std::size_t voice) noexcept
+	{
+		if (voice >= voices.size())
+		{
+			++dropped;
+			return;
+		}
+		++played;
+		if (voices[voice].busy) ++stolen;
+	}
 } // namespace engine::audio

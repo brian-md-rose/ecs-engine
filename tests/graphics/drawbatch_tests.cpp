@@ -1,6 +1,7 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 
@@ -28,8 +29,15 @@ namespace
 	using engine::graphics::Transform;
 
 	constexpr Camera kCamera{.logicalWidth = 224, .logicalHeight = 288};
-	constexpr std::size_t kCircleVertices = static_cast<std::size_t>(DrawBatch::kCircleSegments) + 1;
-	constexpr std::size_t kCircleIndices = static_cast<std::size_t>(DrawBatch::kCircleSegments) * 3;
+	// A circle of this on-screen radius: one centre vertex and one rim vertex and one triangle per segment.
+	std::size_t CircleVertices(float radius)
+	{
+		return static_cast<std::size_t>(DrawBatch::CircleSegmentsFor(radius)) + 1;
+	}
+	std::size_t CircleIndices(float radius)
+	{
+		return static_cast<std::size_t>(DrawBatch::CircleSegmentsFor(radius)) * 3;
+	}
 
 	Entity AddRectangle(Registry& registry, Position position, std::uint8_t layer, Color color = {})
 	{
@@ -88,8 +96,8 @@ TEST_CASE("A circle becomes a fan around its centre", "[graphics][batch]")
 	DrawBatch batch;
 	batch.Build(registry, kCamera);
 
-	REQUIRE(batch.Vertices().size() == kCircleVertices);
-	REQUIRE(batch.Indices().size() == kCircleIndices);
+	REQUIRE(batch.Vertices().size() == CircleVertices(5.0f));
+	REQUIRE(batch.Indices().size() == CircleIndices(5.0f));
 
 	// The transform is the bounding box's top-left, so the centre is one radius in.
 	const auto vertices = batch.Vertices();
@@ -149,8 +157,8 @@ TEST_CASE("Mixed shapes index their own vertices", "[graphics][batch]")
 	DrawBatch batch;
 	batch.Build(registry, kCamera);
 
-	REQUIRE(batch.Vertices().size() == 4 + kCircleVertices);
-	REQUIRE(batch.Indices().size() == 6 + kCircleIndices);
+	REQUIRE(batch.Vertices().size() == 4 + CircleVertices(3.0f));
+	REQUIRE(batch.Indices().size() == 6 + CircleIndices(3.0f));
 	// The circle's triangles all start at its centre, the first vertex after the rectangle.
 	CHECK(batch.Indices()[6] == 4);
 	for (const int index : batch.Indices())
@@ -735,7 +743,7 @@ TEST_CASE("A circle is stretched into an ellipse by its scale", "[graphics][batc
 
 	DrawBatch batch;
 	batch.Build(registry, kCamera);
-	REQUIRE(batch.Vertices().size() == kCircleVertices);
+	REQUIRE(batch.Vertices().size() == CircleVertices(8.0f)); // stretched by 2, so judged as 8 pixels
 	CHECK(batch.Vertices()[0].position.x == Approx(104.0f)); // the centre stays put
 	CHECK(batch.Vertices()[0].position.y == Approx(104.0f));
 	CHECK(batch.Vertices()[1].position.x == Approx(112.0f)); // rim at angle 0: 104 + 4 * 2
@@ -805,4 +813,41 @@ TEST_CASE("A Hidden entity and its children are not drawn", "[graphics][batch]")
 	registry.Remove<engine::graphics::Hidden>(parent);
 	batch.Build(registry, kCamera);
 	CHECK(batch.Vertices().size() == 12);
+}
+
+TEST_CASE("Small circles get fewer rim points than big ones", "[graphics][batch]")
+{
+	CHECK(DrawBatch::CircleSegmentsFor(1.0f) == 8);
+	CHECK(DrawBatch::CircleSegmentsFor(4.0f) == 10);
+	CHECK(DrawBatch::CircleSegmentsFor(6.0f) == 12);
+	CHECK(DrawBatch::CircleSegmentsFor(10.0f) == 16);
+	CHECK(DrawBatch::CircleSegmentsFor(15.0f) == 20);
+	CHECK(DrawBatch::CircleSegmentsFor(100.0f) == DrawBatch::kCircleSegments);
+	CHECK(DrawBatch::CircleSegmentsFor(0.0f) == 8);
+	CHECK(DrawBatch::CircleSegmentsFor(-5.0f) == 8);
+	CHECK(DrawBatch::CircleSegmentsFor(std::nanf("")) == 8);
+	// Never more than the maximum, and never fewer as the circle grows.
+	int last = 0;
+	for (float radius = 0.0f; radius < 60.0f; radius += 0.5f)
+	{
+		const int segments = DrawBatch::CircleSegmentsFor(radius);
+		CHECK(segments >= last);
+		CHECK(segments <= DrawBatch::kCircleSegments);
+		last = segments;
+	}
+}
+
+TEST_CASE("Zoom makes a circle's on-screen radius bigger, so it gets more rim points", "[graphics][batch]")
+{
+	Registry registry;
+	const Entity entity = registry.Create();
+	registry.Add<Transform>(entity, Position{10.0f, 10.0f});
+	registry.Add<Shape>(entity, Shape{.kind = ShapeKind::Circle, .radius = 3.0f});
+	DrawBatch batch;
+	Camera camera = kCamera;
+	batch.Build(registry, camera);
+	const std::size_t small = batch.Vertices().size();
+	camera.zoom = 4;
+	batch.Build(registry, camera);
+	CHECK(batch.Vertices().size() > small);
 }

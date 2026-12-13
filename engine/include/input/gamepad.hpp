@@ -130,6 +130,10 @@ namespace engine::input
 
 		[[nodiscard]] Stick Left() const noexcept { return left; }
 		[[nodiscard]] Stick Right() const noexcept { return right; }
+		// The sticks as the pad reports them, before the deadzone: for a game that wants its own dead zone or response
+		// curve (twin-stick aiming). A resting stick may read a little off 0.
+		[[nodiscard]] Stick RawLeft() const noexcept { return rawLeft; }
+		[[nodiscard]] Stick RawRight() const noexcept { return rawRight; }
 		[[nodiscard]] float LeftTrigger() const noexcept { return leftTrigger; }
 		[[nodiscard]] float RightTrigger() const noexcept { return rightTrigger; }
 

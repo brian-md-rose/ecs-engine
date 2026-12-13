@@ -32,5 +32,8 @@ namespace engine::application
 
 		// The world's DisplayRequest and DisplayInfo resources, if it has them (nullptr for each it lacks).
 		[[nodiscard]] DisplayLink Display() override;
+
+		// The world's core::TimeRequest and core::TimeInfo resources, if it has them (nullptr for each it lacks).
+		[[nodiscard]] TimeLink Time() override;
 	};
 } // namespace engine::application

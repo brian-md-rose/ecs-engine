@@ -3,7 +3,9 @@
 #include <array>
 #include <cstdint>
 
+#include "collision/colliders.hpp"
 #include "ecs/hierarchy.hpp"
+#include "ecs/lifetime.hpp"
 #include "ecs/locked.hpp"
 #include "ecs/name.hpp"
 #include "ecs/prefabinstance.hpp"
@@ -62,6 +64,7 @@ namespace engine::ecs
 		array.Append(value.r);
 		array.Append(value.g);
 		array.Append(value.b);
+		if (value.a != 255) array.Append(value.a);
 		out = std::move(array);
 		return true;
 	}
@@ -70,14 +73,14 @@ namespace engine::ecs
 	                                       std::string& error)
 	{
 		const core::JsonArray* array = in.AsArray();
-		if (array == nullptr || array->size() != 3)
+		if (array == nullptr || (array->size() != 3 && array->size() != 4))
 		{
-			error = "expected an array of 3 numbers [r, g, b]";
+			error = "expected an array of 3 or 4 numbers [r, g, b] or [r, g, b, a]";
 			return false;
 		}
 		graphics::Color loaded;
-		std::array<std::uint8_t*, 3> channels = {&loaded.r, &loaded.g, &loaded.b};
-		for (std::size_t i = 0; i < channels.size(); ++i)
+		std::array<std::uint8_t*, 4> channels = {&loaded.r, &loaded.g, &loaded.b, &loaded.a};
+		for (std::size_t i = 0; i < array->size(); ++i)
 		{
 			std::string channelError;
 			if (!FieldCodec<std::uint8_t>::Load(*channels[i], (*array)[i], ids, channelError))
@@ -207,7 +210,9 @@ namespace engine::ecs
 		    .Field("tileWidth", &tilemap::Tileset::tileWidth, {.tooltip = "pixels; the size of one map cell"})
 		    .Field("tileHeight", &tilemap::Tileset::tileHeight)
 		    .Field("flags", &tilemap::Tileset::flags,
-		           {.tooltip = "per tile: bit 0 solid, 1 water, 2-5 one-way, 8 and up are the game's own", .bulk = true});
+		           {.tooltip = "per tile: bit 0 solid, 1 water, 2-5 one-way, 8 and up are the game's own", .bulk = true})
+		    .Field("shapes", &tilemap::Tileset::shapes,
+		           {.tooltip = "per tile: collision shape, kind in bits 0-7 (1 block, 2 top-only, 3 slope), slope left height in 8-15, right in 16-23", .bulk = true});
 		types.Register<tilemap::TileLayer>("TileLayer")
 		    .Field("tileset", &tilemap::TileLayer::tileset)
 		    .Field("width", &tilemap::TileLayer::width, {.tooltip = "cells across"})
@@ -280,7 +285,12 @@ namespace engine::ecs
 		    .EnumField("align", &Text::align,
 		               {{"Left", Align::Left}, {"Centre", Align::Centre}, {"Right", Align::Right}})
 		    .Field("markup", &Text::markup)
-		    .Field("visibleBytes", &Text::visibleBytes);
+		    .Field("visibleBytes", &Text::visibleBytes)
+		    .Field("shadowColor", &Text::shadowColor)
+		    .Field("shadowX", &Text::shadowX)
+		    .Field("shadowY", &Text::shadowY)
+		    .Field("outlineColor", &Text::outlineColor)
+		    .Field("outlineWidth", &Text::outlineWidth);
 		types.Register<ui::NinePatch>("NinePatch")
 		    .Field("source", &ui::NinePatch::source)
 		    .Field("left", &ui::NinePatch::left)
@@ -291,6 +301,19 @@ namespace engine::ecs
 		    .Field("height", &ui::NinePatch::height)
 		    .Field("tint", &ui::NinePatch::tint)
 		    .Field("layer", &ui::NinePatch::layer);
+		types.Register<Lifetime>("Lifetime")
+		    .Field("updates", &Lifetime::updates, {.tooltip = "fixed updates left; destroyed when it reaches 0"});
+		types.Register<KillOutside>("KillOutside")
+		    .Field("margin", &KillOutside::margin, {.tooltip = "world units outside the kill area before it is destroyed"});
+		types.Register<collision::Collider>("Collider")
+		    .EnumField("kind", &collision::Collider::kind,
+		               {{"Box", collision::ColliderKind::Box}, {"Circle", collision::ColliderKind::Circle}})
+		    .Field("offsetX", &collision::Collider::offsetX)
+		    .Field("offsetY", &collision::Collider::offsetY)
+		    .Field("width", &collision::Collider::width)
+		    .Field("height", &collision::Collider::height)
+		    .Field("radius", &collision::Collider::radius)
+		    .Field("layer", &collision::Collider::layer);
 		types.Register<ui::Hitbox>("Hitbox")
 		    .Field("width", &ui::Hitbox::width)
 		    .Field("height", &ui::Hitbox::height)

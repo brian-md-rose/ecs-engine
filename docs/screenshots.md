@@ -45,6 +45,10 @@ game.exe --screenshot-after 120 --screenshot-dir C:\temp\shots
 
 - `--screenshot-after N` saves frame N (counting from 1) and then closes the program. The exit code is 1 if the file could
   not be saved, 0 otherwise. In the editor it is the whole editor window.
+- `--screenshot-after-updates N` saves the first frame drawn once N game updates have run, then closes. Game logic runs
+  at a fixed rate (60 per second unless the game changes it) however fast frames are drawn, so this lands at the same
+  point of the game on any machine; N updates is N/60 s of game time. Use it for scripted checks (`--screenshot-after-updates 60`
+  is one second into a walk). If both options are given, whichever comes first.
 - `--screenshot-dir PATH` saves there instead of the usual folder (made if missing). It works in Release builds too.
 - Both also accept `--name=value`. A bad value is logged and ignored.
 

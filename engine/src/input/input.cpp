@@ -67,23 +67,44 @@ namespace engine::input
 		});
 	}
 
+	namespace
+	{
+		Stick SumRight(const std::array<Gamepad, kMaxPads>& pads, bool raw)
+		{
+			float x = 0.0f;
+			float y = 0.0f;
+			for (const Gamepad& pad : pads)
+			{
+				if (!pad.connected) continue;
+				const Stick stick = raw ? pad.RawRight() : pad.Right();
+				x += stick.x;
+				y += stick.y;
+			}
+			return {.x = x, .y = y};
+		}
+
+		Stick Clamped(Stick sum)
+		{
+			float x = sum.x;
+			float y = sum.y;
+			const float length = std::hypot(x, y);
+			if (length > 1.0f)
+			{
+				x /= length;
+				y /= length;
+			}
+			return {.x = x, .y = y};
+		}
+	} // namespace
+
 	Stick Input::PadRightStick() const
 	{
-		float x = 0.0f;
-		float y = 0.0f;
-		for (const Gamepad& pad : pads)
-		{
-			if (!pad.connected) continue;
-			x += pad.Right().x;
-			y += pad.Right().y;
-		}
-		const float length = std::hypot(x, y);
-		if (length > 1.0f)
-		{
-			x /= length;
-			y /= length;
-		}
-		return {.x = x, .y = y};
+		return Clamped(SumRight(pads, false));
+	}
+
+	Stick Input::PadRawRightStick() const
+	{
+		return Clamped(SumRight(pads, true));
 	}
 
 	PadFamily Input::PadFamilyInUse() const

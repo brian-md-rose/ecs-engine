@@ -1,6 +1,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,14 @@
 // the way a ClipRect does to an entity and what is under it.
 namespace engine::graphics
 {
+	// How AddSprite draws a picture. Flat and Outline use the colour passed as the tint, not as a multiplier.
+	enum class SpriteLook : std::uint8_t
+	{
+		Normal,  // the picture, multiplied by the tint
+		Flat,    // every visible pixel in the tint colour, keeping the picture's alpha (a silhouette, a hit flash)
+		Outline  // only a one-pixel outline just outside the shape, in the tint colour (the shape itself is not drawn)
+	};
+
 	class DrawList
 	{
 	public:
@@ -33,7 +42,8 @@ namespace engine::graphics
 		{
 			Rect,
 			Sprite,
-			Text
+			Text,
+			Polygon
 		};
 
 		struct Item
@@ -52,6 +62,15 @@ namespace engine::graphics
 			Align align = Align::Left; // Text
 			bool markup = false;   // Text
 			int visibleBytes = -1; // Text, with markup
+			Color shadowColor{0, 0, 0}; // Text: see graphics::Text
+			int shadowX = 0;            // Text
+			int shadowY = 0;            // Text
+			Color outlineColor{0, 0, 0}; // Text
+			int outlineWidth = 0;       // Text
+			float depth = kNoDepth;     // the sort key within the layer
+			SpriteLook look = SpriteLook::Normal; // Sprite
+			std::size_t pointFirst = 0; // Polygon: its corners are Points(item), in order, in logical screen pixels
+			std::size_t pointCount = 0;
 			bool clipped = false;
 			PixelRect clip{};
 		};
@@ -59,6 +78,7 @@ namespace engine::graphics
 	private:
 		std::vector<Item> items;
 		std::vector<PixelRect> clips; // the stack; the last is the one in force (already narrowed by those below)
+		std::vector<Position> pointPool; // every polygon's corners, one after another
 
 		void Place(Item& item) const;
 
@@ -68,22 +88,48 @@ namespace engine::graphics
 		{
 			items.clear();
 			clips.clear();
+			pointPool.clear();
 		}
 
 		[[nodiscard]] bool Empty() const noexcept { return items.empty(); }
 		[[nodiscard]] std::size_t Size() const noexcept { return items.size(); }
 		[[nodiscard]] const std::vector<Item>& Items() const noexcept { return items; }
 
+		// The corners of a Polygon item, which live in one pool so that adding one allocates nothing once warm.
+		[[nodiscard]] std::span<const Position> Points(const Item& item) const noexcept
+		{
+			return std::span<const Position>(pointPool).subspan(item.pointFirst, item.pointCount);
+		}
+
 		// A filled box, `at` its top-left.
-		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0);
+		//
+		// Every Add takes an optional depth, a sort key within its layer: items with a depth draw after those without
+		// one, smallest first, so a scene of overlapping things can sort by (say) the y of their feet instead of
+		// sorting a list itself. Equal depths keep the order added. kNoDepth, the default, is not sorted.
+		void AddRect(Position at, int width, int height, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
+
+		// A filled triangle with free corners, in logical screen pixels.
+		void AddTriangle(Position a, Position b, Position c, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
+
+		// A filled quad with free corners, in order round its edge (clockwise or not). It must be convex.
+		void AddQuad(Position a, Position b, Position c, Position d, Color color, std::uint8_t layer = 0,
+		             float depth = kNoDepth);
+
+		// A filled convex polygon, its corners in order round the edge. Fewer than 3 corners draw nothing. A concave
+		// polygon fills wrongly (it is drawn as a fan from the first corner), so split it into convex parts. The edges
+		// are not smoothed, as for every other shape. Corners are used as given, not snapped to pixels.
+		void AddPolygon(std::span<const Position> points, Color color, std::uint8_t layer = 0, float depth = kNoDepth);
 
 		// A picture cut from the atlas, `at` its top-left; width and height of 0 draw it at its own size. tint
-		// multiplies its colours (white leaves them as drawn).
+		// multiplies its colours (white leaves them as drawn). With look Flat the tint is the one colour the picture is
+		// drawn in (its alpha is kept); with Outline it is the colour of a one-pixel outline, in the picture's own pixels
+		// (so scaled with it), drawn just outside its shape: the picture needs a transparent pixel round it in the
+		// atlas, as PackAtlas leaves.
 		void AddSprite(PixelRect source, Position at, Color tint = {}, std::uint8_t layer = 0, int width = 0,
-		               int height = 0, bool flipX = false);
+		               int height = 0, bool flipX = false, float depth = kNoDepth, SpriteLook look = SpriteLook::Normal);
 
 		// Text in the Renderer2D's font, `at` its top-left (see Text: scale, wrapping, alignment, markup).
-		// style.value is ignored; the text is the first argument.
+		// style.value is ignored; the text is the first argument. style.depth is the sort key.
 		void AddText(std::string_view value, Position at, const Text& style = {});
 
 		// Limits what is added next to rect, narrowed to the clip already in force. Pair each with PopClip.

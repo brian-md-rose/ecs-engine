@@ -69,11 +69,12 @@ namespace engine::graphics
 			int indexCount = 0;
 			bool clipped = false; // otherwise nothing is clipped
 			PixelRect clip{};     // logical screen pixels
+			SpriteLook look = SpriteLook::Normal; // the copy of the atlas it samples; a run never mixes
 		};
 
 	private:
 		// The sort key of everything that is not y-sorted: below any real key, so it draws first in its layer.
-		static constexpr float kUnsorted = -3.0e38f;
+		static constexpr float kUnsorted = kNoDepth;
 
 		struct Entry
 		{
@@ -90,9 +91,14 @@ namespace engine::graphics
 			bool flipX = false;    // textured quads
 			float rotation = 0;    // degrees, about the middle of the box; shapes and textured quads (not text)
 			Scale scale{};         // stretches the box about its middle
+			bool polygon = false;          // a convex fan over polygonPoints[pointFirst, pointFirst + pointCount)
+			std::size_t pointFirst = 0;
+			std::size_t pointCount = 0;
+			SpriteLook look = SpriteLook::Normal; // textured quads: which copy of the atlas they sample
 		};
 
 		std::vector<Entry> entries;
+		std::vector<Position> polygonPoints; // the corners of the draw list's polygons, as given (the list is in screen pixels)
 		std::vector<GlyphQuad> glyphs; // reused by text layout
 		std::vector<ColoredGlyphQuad> coloredGlyphs; // reused by markup text layout
 		Text listText;                 // reused for the draw list's text
@@ -103,10 +109,16 @@ namespace engine::graphics
 		void AddRectangle(const Entry& entry, Position uv);
 		void AddCircle(const Entry& entry, Position uv);
 		void AddQuad(const Entry& entry, const BatchSettings& settings);
+		void AddPolygon(const Entry& entry, Position uv);
 
 	public:
-		// Rim points per circle: enough to look round at 3-4x scale without many vertices.
+		// The most rim points a circle gets: enough to look round when big.
 		static constexpr int kCircleSegments = 24;
+
+		// Rim points for a circle with this radius on the screen, in logical pixels: a small circle looks round with
+		// far fewer than a big one (8 under 3 pixels, 10 under 5, 12 under 8, 16 under 12, 20 under 18, then kCircleSegments). Each
+		// segment costs a vertex and a triangle, and circles were the dearest thing to draw at 10k on screen.
+		[[nodiscard]] static int CircleSegmentsFor(float screenRadius) noexcept;
 
 		// Rebuilds the batch from the registry. Only reads components; non-const because
 		// Registry::Each is. The buffers are reused, so this doesn't allocate once warm.

@@ -112,6 +112,9 @@ namespace engine::graphics
 	void LayoutText(const BitmapFont& font, std::string_view text, Position origin, int scale, int wrapWidth,
 	                Align align, std::vector<GlyphQuad>& quads);
 
+	// The sort key of everything drawn in order of adding: below any real key, so it draws first in its layer.
+	inline constexpr float kNoDepth = -3.0e38f;
+
 	// Component: text drawn with the Renderer2D's font, its top at the entity's Transform (and by default
 	// its left; see align).
 	// The glyphs are white in the atlas and take on color.
@@ -128,5 +131,17 @@ namespace engine::graphics
 		bool markup = false;
 		// With markup: how many bytes of the plain text show, -1 for all. A typewriter reveal counts this up.
 		int visibleBytes = -1;
+		// A drop shadow: the text drawn again in shadowColor, shifted by shadowX and shadowY logical pixels
+		// (not scaled by `scale`; zoom does scale them). Off while both are 0.
+		Color shadowColor{0, 0, 0};
+		int shadowX = 0;
+		int shadowY = 0;
+		// An outline: the text drawn again in outlineColor at the 8 positions outlineWidth logical pixels
+		// around it (zoom scales it). Off while 0. Drawn under the shadow, which is under the text.
+		Color outlineColor{0, 0, 0};
+		int outlineWidth = 0;
+		// Within a layer, text with a depth draws after everything without one, in ascending order of depth (equal
+		// depths keep the order added). kNoDepth: not sorted. Not a scene field.
+		float depth = kNoDepth;
 	};
 } // namespace engine::graphics

@@ -197,3 +197,31 @@ TEST_CASE("Bad screenshot options are reported and left off", "[screenshot]")
 	CHECK(args.directory.empty());
 	CHECK_FALSE(args.error.empty());
 }
+
+TEST_CASE("The screenshot-after-updates option is read, apart from screenshot-after", "[screenshot]")
+{
+	using engine::graphics::ParseScreenshotArgs;
+	using engine::graphics::ScreenshotArgWidth;
+
+	const char* const separate[] = {"game", "--screenshot-after-updates", "60"};
+	const auto a = ParseScreenshotArgs(3, separate);
+	CHECK(a.afterUpdates == 60);
+	CHECK(a.afterFrames == 0);
+	CHECK(a.error.empty());
+
+	const char* const joined[] = {"game", "--screenshot-after-updates=9", "--screenshot-after=4"};
+	const auto b = ParseScreenshotArgs(3, joined);
+	CHECK(b.afterUpdates == 9);
+	CHECK(b.afterFrames == 4);
+
+	CHECK(ScreenshotArgWidth("--screenshot-after-updates") == 2);
+	CHECK(ScreenshotArgWidth("--screenshot-after-updates=3") == 1);
+
+	for (const char* bad : {"abc", "0", "-3", ""})
+	{
+		const char* const argv[] = {"game", "--screenshot-after-updates", bad};
+		const auto args = ParseScreenshotArgs(3, argv);
+		CHECK(args.afterUpdates == 0);
+		CHECK_FALSE(args.error.empty());
+	}
+}

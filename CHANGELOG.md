@@ -10,11 +10,39 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
-
 - Editor: Assets panel **Find references** and **Rename...** for the selected sprite, sound or prefab (`editor/assetrefs.hpp`, `AssetBrowserHooks`): lists every scene and prefab field that names it, and renames the asset (a manifest line, a sound file or a prefab file) together with those names. Fonts can be searched but not renamed; names in C++ are not touched.
 - Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
 - `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
 - Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.
+
+## [0.18.0] - 2026-12-12
+
+### Added
+- **Game-loop benchmarks** (`benchmarks/game_benchmarks.cpp`, tags `[collision]`, `[mover]`, `[draw]`, `[spawn]`): one player and many-vs-many collision queries (brute force against the grid), `MoveX`/`MoveY` for 100 and 1000 bodies on a 1000 x 100 tile map, `DrawBatch::Build` for 1k to 20k sprites and small circles, and spawn/destroy through the command buffer. Run in an optimized build (see the ninja-bench preset).
+- **Whole-run frame timings** (`core/frametimings.hpp`): `FrameTimings` keeps the average and worst update time, draw time and frame time of a run; `TimeInfo` gains `lastUpdateSeconds`, `lastRenderSeconds` and `lastFrameSeconds` for the last finished frame; `Application::Timings()`. `--bench-frames N` (`SetBenchFrames`) runs N frames, logs one summary line and exits, and `--frame-csv PATH` (`SetFrameCsv`) writes a CSV row per frame for a soak run. The sample game and editor accept both flags.
+- **Cheaper small circles**: a circle now gets 8 to 24 rim points by its on-screen radius (`DrawBatch::CircleSegmentsFor`) instead of always 24, so thousands of small circles (bullets) cost closer to sprites. Big circles are unchanged.
+- **Raw sticks** (`Gamepad::RawLeft()` / `RawRight()`, `Input::PadRawRightStick()`): the stick positions before the deadzone, for games that want their own dead zone or response curve.
+- **Mixer counters** (`AudioDevice::Counters()`, `PlayCounters`): how many sounds were played, how many of those cut off a playing sound (stolen) and how many were dropped because every voice was busy with something more important, since the last `ResetCounters()`.
+- **`Lifetime` and `KillOutside`** (`ecs/lifetime.hpp`): an entity that destroys itself after N fixed updates, or once its Transform is outside a `KillArea` (usually `KillArea::Of(camera)`) by more than a margin. `LifetimeSystem` and `KillOutsideSystem` for the scheduler; deaths go through the command buffer, so a thing that qualifies twice is destroyed once. Registered for scenes and prefabs.
+- **Kinematic mover** (`collision/mover.hpp`): `MoveX` / `MoveY` move a `Body` through a `TileGrid` and `Solid`s a whole pixel at a time (no tunnelling), with `stepUp` for slopes, `snapDown` for downhill, one-way platforms and `dropThrough`; `MoveSolid` carries riders, pushes bodies and reports crushes. Last part of the collision work.
+- **Tile collision shapes** (`collision/tileshapes.hpp`): blocks, top-only platforms and slopes (heights at each end of a tile), `TileGrid` with `Overlaps` and `TopOnlyUnder` in whole pixels, `Tileset::shapes` (saved in scenes) and `BuildTileGrid` from a map. A tile with only the `kSolid` flag is still a full block. Fourth part of the collision work; the mover follows.
+- **`Collider` component and `ColliderSet`** (`collision/colliders.hpp`): a box or circle on an entity with a Transform (registered for scenes, prefabs and the editor), and a per-update snapshot with entity-based overlap queries, a grid fill and an optional sort by entity id for deterministic pair order. Third part of the collision work; tile shapes and the mover follow.
+- **Collision grid broad phase** (`collision/grid.hpp`): `UniformGrid` for many-against-many overlap queries, rebuilt each update, with the same pairs in the same order as the direct queries so the two can be swapped. Second part of the collision work; the `Collider` component and tile shapes follow.
+- **Collision shapes and pair queries** (`collision/shapes.hpp`, `collision/pairs.hpp`, `docs/collision.md`): `Box`, `Circle` and `Shape` with overlap tests between every pair, 32-bit layer masks, `Sweep` (a swept box test that reports time and side, so fast bodies cannot tunnel), and `ForEachOverlap` / `ForEachOverlapWith`, direct pair queries with a fixed report order. First part of the collision work.
+- **Time scale and pause from a game** (`core/timecontrol.hpp`, `docs/time-control.md`): `Game::Time()` returns a `TimeLink` to a `TimeRequest` (set `timeScale` and/or `paused`) and a `TimeInfo` (settings in force, updates this frame, totals, stall-cap hits). `ScheduledGame` finds them as world resources. `FixedTimestep::StallCapHits()` counts the frames where the update cap dropped time.
+
+## [0.17.0] - 2026-12-11
+
+### Added
+- **Flat-colour and outline sprites in `DrawList`**: `AddSprite` takes a `SpriteLook`. `Flat` draws every visible pixel of the picture in the tint colour (keeping its alpha): a silhouette or a white hit flash. `Outline` draws only a one-pixel outline just outside the shape (in picture pixels, so it scales with the sprite), for a see-through outline. Both come from copies of the atlas (`graphics::SilhouetteOf`, `OutlineOf`) that `Renderer2D` makes the first time they are used, so a game that never uses them pays nothing. The outline needs the transparent pixel `PackAtlas` leaves round each picture.
+- **Filled triangles, quads and polygons in `DrawList`**: `AddTriangle`, `AddQuad` and `AddPolygon` fill shapes with free corners (in logical screen pixels), with a colour, layer and depth like the other adds. Quads and polygons must be convex. They are drawn as untextured triangle fans, so a shape that took a row of rectangles is now one item.
+- **A depth key for `DrawList` items**: `AddRect`, `AddSprite` and `Text::depth` (for `AddText`) take a float `depth`, a sort key within the layer. Items with a depth draw after those without one, smallest first, and equal depths keep the order added; `graphics::kNoDepth` (the default) means unsorted, so nothing existing changes.
+- **`--screenshot-after-updates N`** (`graphics::ScreenshotArgs::afterUpdates`, `Application::SetScreenshotAfterUpdates`): saves the first frame drawn once N game updates have run, then exits, so a scripted screenshot lands at the same point of the game on any machine. `--screenshot-after` still counts frames drawn.
+- **Alpha in `graphics::Color`**: a fourth channel `a` (255 by default, so existing colours are unchanged). Rectangles, shapes, text, shadows and sprite tints draw see-through when it is below 255, and a tint's alpha multiplies the sprite's. In scene files a colour is `[r, g, b]` or `[r, g, b, a]`; an opaque colour still saves as three numbers.
+- `graphics::Text` has `shadowColor`, `shadowX`, `shadowY` and `outlineColor`, `outlineWidth`: a drop shadow and an outline in one entity or `DrawList::AddText` call, instead of drawing the line twice. Off by default; all five are scene fields.
+
+### Fixed
+- **MSVC 14.51**: braces on the `std::array` initialisers in `grid/wander.cpp` and the editor's `prefabs.cpp` that C5246 turned into errors under `/Wall /WX`.
 
 ## [0.16.0] - 2026-12-09
 
@@ -324,7 +352,9 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...v0.18.0
+[0.17.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.9.0...v0.14.0

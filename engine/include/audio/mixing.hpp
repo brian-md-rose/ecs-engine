@@ -41,6 +41,18 @@ namespace engine::audio
 	// busy with something more important (or unusable), and the new sound is dropped.
 	[[nodiscard]] std::size_t ChooseVoice(std::span<const VoiceState> voices, int priority) noexcept;
 
+	// How many sounds Play has handled: started on a free voice, started by cutting off an older one (stolen), or
+	// refused because every voice was busy with something more important (dropped). Counted since the last reset.
+	struct PlayCounters
+	{
+		std::uint64_t played = 0; // started, whether or not a voice was stolen
+		std::uint64_t stolen = 0; // the part of `played` that cut off a playing sound
+		std::uint64_t dropped = 0;
+
+		// Records one Play: `voice` is what ChooseVoice returned for `voices` (voices.size() means dropped).
+		void Record(std::span<const VoiceState> voices, std::size_t voice) noexcept;
+	};
+
 	// A volume is kept between 0 and 1; anything else (including NaN) becomes 0 or 1 rather than going on to SDL.
 	[[nodiscard]] float ClampVolume(float volume) noexcept;
 

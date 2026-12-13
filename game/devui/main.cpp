@@ -1,6 +1,7 @@
 #include <SDL3/SDL_main.h> // provides WinMain when the game is a Windows GUI app (see game/CMakeLists.txt)
 
 #include "application/application.hpp"
+#include "core/frametimings.hpp"
 #include "core/log.hpp"
 #include "core/paths.hpp"
 #include "core/sdllog.hpp"
@@ -26,6 +27,7 @@ int main(int argc, char** argv)
 	Application app(game::MazeGame::kConfig);
 	app.SetScreenshotFolder(engine::graphics::ScreenshotDirectory(logFolder));
 	app.SetScreenshotArgs(engine::graphics::ParseScreenshotArgs(argc, argv));
+	app.SetBenchArgs(engine::core::ParseBenchArgs(argc, argv));
 	game::MazeGame game;
 	if (!game.IsValid()) return 1;
 	game.world.resources.Get<game::ScreenChange>().enabled = true;

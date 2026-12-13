@@ -34,6 +34,7 @@ namespace engine::core
 			if (maxUpdates > 0 && updates >= maxUpdates)
 			{
 				accumulator = std::fmod(accumulator, step); // give up the backlog
+				++capHits;
 				break;
 			}
 			accumulator -= step;
