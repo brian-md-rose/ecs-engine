@@ -478,7 +478,7 @@ namespace engine::data
 		struct Entry
 		{
 			std::unique_ptr<TableBase> table;
-			std::optional<std::filesystem::file_time_type> stamp = std::nullopt; // nullopt: no file when last looked
+			std::optional<std::int64_t> stamp = std::nullopt; // AssetSource::Stamp; nullopt: no file when last looked
 			bool looked = false;
 		};
 

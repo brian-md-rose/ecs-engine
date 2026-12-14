@@ -3,6 +3,7 @@
 #include <array>
 #include <utility>
 
+#include "core/assetsource.hpp"
 #include "graphics/imagefile.hpp"
 
 namespace engine::graphics
@@ -194,7 +195,7 @@ namespace engine::graphics
 
 	PixelSheetResult LoadSheetManifest(const std::filesystem::path& file)
 	{
-		const std::optional<std::string> text = core::ReadTextFile(file);
+		const std::optional<std::string> text = core::ReadAssetText(file);
 		if (!text) return Fail(0, 0, "can't read the file");
 		return ParseSheetManifest(*text, file.parent_path());
 	}

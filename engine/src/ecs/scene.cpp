@@ -368,7 +368,7 @@ namespace engine::ecs
 	                              SceneSettings* settings)
 	{
 		if (settings != nullptr) *settings = SceneSettings{};
-		const core::JsonResult parsed = core::LoadJson(file);
+		const core::JsonResult parsed = core::LoadAssetJson(file);
 		if (!parsed.value)
 		{
 			SceneLoadResult result;
