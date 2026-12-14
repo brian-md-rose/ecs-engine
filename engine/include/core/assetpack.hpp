@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -19,22 +20,48 @@
 //
 // Layout, all numbers little-endian whatever the machine:
 //
-//   header   48 bytes: magic "ECSPAK\x1a\n" (8), version u32 (=1), header size u32 (=48), flags u32 (0), key id u32 (0),
-//            index offset u64, index size u64, index CRC-32 u32, reserved u32 (0)
+//   header   48 bytes: magic "ECSPAK\x1a\n" (8), version u32 (=1), header size u32 (=48), flags u32, key id u32,
+//            index offset u64, index size u64, index CRC-32 u32 (of the index bytes as stored), reserved u32 (0)
 //   files    each file's bytes, one after another in path order
 //   index    count u32, then per file (sorted by path, each path once):
 //            path length u32, path (UTF-8, '/' separators, relative), offset u64, size u64, CRC-32 of the file u32,
 //            compression u32 (0 = none), reserved u32 (0)
 //
+// Encrypted packs (flags = 1, key id = the id of the key): the same layout, but the index and every file are sealed with
+// XChaCha20-Poly1305 (Monocypher). A sealed piece is nonce (24 bytes), tag (16 bytes), then the encrypted bytes; for a
+// file the entry's size is the size of the file itself and what is stored is size + 40 bytes. The tag covers more than the
+// bytes: the index's covers the whole header (with its index CRC field as zero), a file's covers its path and size, so a
+// header can't be edited and a file can't be moved to another path. The nonces come from a keyed hash of what is being
+// sealed, so the same files and key always give the same pack. A game that has a key refuses a pack that is not
+// encrypted with it, so an attacker can't swap in a plain pack of their own.
+//
 // A pack that is not exactly this, or whose numbers don't add up, is refused with a message; nothing in it is trusted
-// before it has been checked. The flags and the key id are reserved for an encrypted index and files (a later step);
-// a pack with either set is refused for now.
+// before it has been checked. A key in an executable can be found by anyone who looks: this keeps files from being read
+// or changed casually, nothing more.
 namespace engine::core
 {
 	inline constexpr std::uint32_t kPackVersion = 1;
 	inline constexpr std::size_t kPackHeaderBytes = 48;
 	inline constexpr std::uint32_t kPackMaxEntries = 1'000'000;
 	inline constexpr std::size_t kPackMaxPathBytes = 1024;
+	inline constexpr std::uint32_t kPackFlagEncrypted = 1;
+	inline constexpr std::size_t kPackSealOverhead = 24 + 16; // nonce and tag in front of each sealed piece
+
+	// A pack's secret: 32 bytes and a number that says which key it is (not secret, never 0), so a game can tell that a
+	// pack was made for another key and so keys can change between versions.
+	struct PackKey
+	{
+		std::uint32_t id = 0;
+		std::array<unsigned char, 32> bytes{};
+	};
+
+	// A key from 64 hexadecimal digits (surrounding whitespace is ignored). Nothing if the text isn't that or `id` is 0.
+	[[nodiscard]] std::optional<PackKey> ParsePackKey(std::string_view hex, std::uint32_t id);
+
+	// Reads a key file (64 hex digits, see ParsePackKey) from disk, as a plain file, not an asset. Nothing, with the
+	// reason in `error`, if it can't be read or isn't a key.
+	[[nodiscard]] std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id,
+	                                                    std::string& error);
 
 	// The CRC-32 (the zlib/PNG one) of bytes.
 	[[nodiscard]] std::uint32_t Crc32(std::span<const unsigned char> bytes) noexcept;
@@ -52,6 +79,9 @@ namespace engine::core
 	class PackWriter
 	{
 	public:
+		// Seals the pack with `key` when it is built. False if the key's id is 0.
+		bool SetKey(const PackKey& newKey);
+
 		// Adds a file. False, with the reason in `error`, if the path is not valid or is already in the pack.
 		bool Add(std::string_view path, std::span<const unsigned char> bytes, std::string& error);
 
@@ -66,6 +96,7 @@ namespace engine::core
 
 	private:
 		std::map<std::string, ByteBuffer, std::less<>> files; // sorted by path
+		std::optional<PackKey> key;
 	};
 
 	// Adds every file below `folder`, at any depth, to `writer` under its path relative to `folder`. Reads plain files
@@ -89,12 +120,17 @@ namespace engine::core
 
 		// Opens a pack held in memory (the bytes are kept) or in a file (the index is read; files are read on demand
 		// from the open file). nullptr, with the reason in `error`, if it is not a good pack.
-		[[nodiscard]] static std::unique_ptr<AssetPack> OpenMemory(ByteBuffer bytes, std::string& error);
-		[[nodiscard]] static std::unique_ptr<AssetPack> OpenFile(const std::filesystem::path& file, std::string& error);
+		//
+		// `key` is the game's key, or nullptr for a game with none. A game with a key opens only packs sealed with that
+		// key (an unsealed pack, or one made with another key, is refused); a game without one opens only unsealed packs.
+		[[nodiscard]] static std::unique_ptr<AssetPack> OpenMemory(ByteBuffer bytes, std::string& error,
+		                                                           const PackKey* key = nullptr);
+		[[nodiscard]] static std::unique_ptr<AssetPack> OpenFile(const std::filesystem::path& file, std::string& error,
+		                                                         const PackKey* key = nullptr);
 
 		AssetPack(const AssetPack&) = delete;
 		AssetPack& operator=(const AssetPack&) = delete;
-		~AssetPack() = default;
+		~AssetPack(); // wipes the key
 
 		// Sorted by path.
 		[[nodiscard]] const std::vector<Entry>& Entries() const noexcept { return entries; }
@@ -107,7 +143,7 @@ namespace engine::core
 		AssetPack() = default;
 
 		// Reads and checks the header and the index; fills entries. totalSize and the backing must be set first.
-		[[nodiscard]] bool Load(std::string& error);
+		[[nodiscard]] bool Load(std::string& error, const PackKey* key);
 		[[nodiscard]] bool ParseIndex(const ByteBuffer& index, std::string& error);
 		[[nodiscard]] bool ReadRange(std::uint64_t offset, std::uint64_t size, ByteBuffer& out) const;
 
@@ -116,6 +152,8 @@ namespace engine::core
 		mutable std::ifstream stream;         // the pack file, when opened from a file
 		std::uint64_t totalSize = 0;          // bytes in the pack
 		std::uint64_t dataEnd = 0;            // where the files stop and the index starts
+		std::optional<std::array<unsigned char, 32>> sealKey; // set for an encrypted pack: derived from the game's key
+		std::size_t overhead = 0;             // bytes stored with each file besides its own: kPackSealOverhead when sealed
 	};
 
 	// An AssetSource that serves the files of a pack. A path is looked up relative to `root` (for a game, its assets
@@ -142,9 +180,11 @@ namespace engine::core
 {
 	// Opens `pakFile` and makes it the asset source (see SetAssetSource), with `root` the folder the loaders' paths start
 	// with (for a game: its assets folder next to the executable). The pack stays open for the rest of the run; calling
-	// this again replaces it. False, with the reason in `error`, if the file isn't a good pack; the asset source is then
-	// unchanged. Call it once at start-up, before anything loads (not thread-safe).
-	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error);
+	// this again replaces it. `key` is the game's key (see AssetPack::OpenFile). False, with the reason in `error`, if the
+	// file isn't a good pack; the asset source is then unchanged. Call it once at start-up, before anything loads (not
+	// thread-safe).
+	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error,
+	                  const PackKey* key = nullptr);
 
 	// Stops using the pack UseAssetPack opened and closes its file (the loose-folder source is current again). Does
 	// nothing if there is none. A pack file stays open, and on Windows locked, until this or the end of the run.

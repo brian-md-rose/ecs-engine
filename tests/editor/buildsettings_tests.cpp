@@ -336,3 +336,48 @@ TEST_CASE("A package that fails while packing keeps the last package's pack", "[
 	CHECK(fs::exists(pak));
 	CHECK(fs::file_size(pak) == before);
 }
+
+TEST_CASE("A key file makes the package's assets.pak encrypted", "[buildsettings][pack][crypto]")
+{
+	const Sandbox box;
+	const std::string hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+	Write(box.root / "game.packkey", hex + "\n");
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	settings.keyFile = (box.root / "game.packkey").string();
+	settings.keyId = 4;
+	const PackageResult result = PackageGame(box.Config(), settings);
+	INFO(result.message);
+	REQUIRE(result.ok);
+	const fs::path pak = box.root / "out" / "assets.pak";
+
+	std::string error;
+	CHECK(engine::core::AssetPack::OpenFile(pak, error) == nullptr); // no key: refused
+	const auto key = engine::core::ParsePackKey(hex, 4);
+	REQUIRE(key.has_value());
+	const auto pack = engine::core::AssetPack::OpenFile(pak, error, &*key);
+	INFO(error);
+	REQUIRE(pack != nullptr);
+	CHECK(pack->Find("scenes/title.json") != nullptr);
+
+	settings.keyFile = (box.root / "missing.packkey").string();
+	const PackageResult missing = PackageGame(box.Config(), settings);
+	CHECK_FALSE(missing.ok);
+	CHECK(missing.message.find("key file") != std::string::npos);
+}
+
+TEST_CASE("The key file and id are saved with the settings", "[buildsettings][pack][crypto]")
+{
+	const Sandbox box;
+	const fs::path file = box.root / "settings.json";
+	BuildSettings settings = box.Settings();
+	CHECK(settings.keyId == 1);
+	settings.keyFile = "keys/game.packkey";
+	settings.keyId = 7;
+	REQUIRE(SaveBuildSettings(file, settings));
+	const BuildSettings loaded = LoadBuildSettings(file);
+	CHECK(loaded.keyFile == "keys/game.packkey");
+	CHECK(loaded.keyId == 7);
+	Write(box.root / "old.json", R"({ "scenes": ["title"], "keyId": 0 })");
+	CHECK(LoadBuildSettings(box.root / "old.json").keyId == 1); // 0 isn't a key id
+}

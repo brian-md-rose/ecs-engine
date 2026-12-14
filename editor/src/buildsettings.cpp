@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <memory>
+#include <optional>
 #include <system_error>
 #include <utility>
 
@@ -211,6 +212,18 @@ namespace engine::editor
 			changed |= ImGui::Checkbox("Pack assets into assets.pak", &state.settings.packAssets);
 			if (ImGui::IsItemHovered())
 				ImGui::SetTooltip("One file instead of an assets folder; the game reads it when it sits next to the exe");
+			if (state.settings.packAssets)
+			{
+				ImGui::InputText("Key file (optional)", &state.settings.keyFile);
+				changed |= ImGui::IsItemDeactivatedAfterEdit();
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip("Encrypts assets.pak. Make one with engine_pack --make-key; the game must be built "
+					                  "with the same key (ENGINE_PACK_KEY_FILE). Keep it out of git.");
+				int keyId = static_cast<int>(state.settings.keyId);
+				ImGui::InputInt("Key id", &keyId);
+				changed |= ImGui::IsItemDeactivatedAfterEdit();
+				state.settings.keyId = keyId < 1 ? 1U : static_cast<std::uint32_t>(keyId);
+			}
 			if (changed) Save(state);
 
 			const double now = ImGui::GetTime();
@@ -288,6 +301,12 @@ namespace engine::editor
 		settings.outputFolder = text("outputFolder");
 		if (const core::JsonValue* pack = root.Find("packAssets"); pack != nullptr && pack->AsBool())
 			settings.packAssets = *pack->AsBool();
+		settings.keyFile = text("keyFile");
+		if (const core::JsonValue* id = root.Find("keyId"); id != nullptr && id->AsDouble())
+		{
+			const double number = *id->AsDouble();
+			if (number >= 1.0 && number <= 4294967295.0) settings.keyId = static_cast<std::uint32_t>(number);
+		}
 		return settings;
 	}
 
@@ -302,6 +321,8 @@ namespace engine::editor
 		root.Set("gameExe", settings.gameExe);
 		root.Set("outputFolder", settings.outputFolder);
 		root.Set("packAssets", settings.packAssets);
+		root.Set("keyFile", settings.keyFile);
+		root.Set("keyId", static_cast<double>(settings.keyId));
 		return core::WriteJson(file, root);
 	}
 
@@ -401,6 +422,14 @@ namespace engine::editor
 
 		std::vector<std::string> files;
 		core::PackWriter pack;
+		if (settings.packAssets && !settings.keyFile.empty())
+		{
+			std::string keyError;
+			const std::optional<core::PackKey> key =
+			    core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError);
+			if (!key) return fail(keyError);
+			pack.SetKey(*key);
+		}
 		const core::LooseFolderSource disk; // the source assets are plain files, whatever the editor itself reads from
 		const std::vector<std::string> sceneFiles = SelectedSceneFiles(settings);
 		for (fs::recursive_directory_iterator it(assetRoot, error), end; !error && it != end; it.increment(error))

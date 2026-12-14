@@ -1,6 +1,7 @@
 #include <SDL3/SDL_main.h> // provides WinMain when the game is a Windows GUI app (see game/CMakeLists.txt)
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <system_error>
 
@@ -33,7 +34,18 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 	if (std::filesystem::exists(exeFolder / "assets.pak", packStatus))
 	{
 		std::string packError;
-		if (!engine::core::UseAssetPack(exeFolder / "assets.pak", exeFolder / "assets", packError))
+		// With a key built in (ENGINE_PACK_KEY_FILE) only a pack sealed with it opens; without one only a plain pack.
+		const engine::core::PackKey* key = nullptr;
+#ifdef GAME_PACK_KEY_HEX
+		const std::optional<engine::core::PackKey> packKey = engine::core::ParsePackKey(GAME_PACK_KEY_HEX, GAME_PACK_KEY_ID);
+		if (!packKey)
+		{
+			engine::core::LogError("the key built into this game is not valid");
+			return 1;
+		}
+		key = &*packKey;
+#endif
+		if (!engine::core::UseAssetPack(exeFolder / "assets.pak", exeFolder / "assets", packError, key))
 		{
 			engine::core::LogError("assets.pak: " + packError);
 			return 1;

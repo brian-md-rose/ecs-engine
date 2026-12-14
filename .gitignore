@@ -21,3 +21,4 @@ CMakeUserPresets.json
 screenshot/*
 !screenshot/.gitkeep
 screenshots/
+*.packkey

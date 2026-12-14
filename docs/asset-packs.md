@@ -1,8 +1,9 @@
 # Asset packs
 
 A pack is one file (`assets.pak`) that holds all of a game's assets, so a shipped game is an executable and one data
-file instead of a folder of loose images, sounds and scenes. It is a tamper and tidiness measure, not protection: the
-files are stored as they are (encryption is a later step), and anyone can write a tool to read the format.
+file instead of a folder of loose images, sounds and scenes. A pack can be encrypted (see below), which hides the file
+names and contents and catches any change to the pack. That is a deterrent, not strong protection: the key has to be in
+the game's executable for the game to open the pack, so a determined person can find it.
 
 ## How the engine reads assets
 
@@ -59,4 +60,22 @@ All numbers little-endian. 48-byte header (magic `ECSPAK\x1a\n`, version, header
 size, index CRC-32), then the files in path order, then the index (each file's path, offset, size, CRC-32). The index is
 the last thing in the file. The full layout is in the comment at the top of `core/assetpack.hpp`. A reader checks the
 header, the index and every offset and size before trusting any of it, and each file against its CRC-32 when it is read.
-Flags, key id and compression are reserved for encryption and compression later; a pack that sets them is refused.
+Compression is reserved for later; a pack that sets it is refused. Flags bit 0 means encrypted (below).
+
+## Encrypting a pack
+
+1. Make a key file once: `engine_pack --make-key game.packkey` (64 hexadecimal digits; it won't overwrite a file).
+   Keep it secret and out of git (`*.packkey` is ignored). Lose it and you can't repack the same game.
+2. Pack with it: `engine_pack --key game.packkey --key-id 1 assets assets.pak`, or `KEY_FILE` and `KEY_ID` in
+   `engine_add_pack`, or the editor's Build settings **Key file** and **Key id** boxes. The key id is a number that names
+   the key (1 or more); raise it when you change the key.
+3. Build the game with the same key: `-DENGINE_PACK_GAME_ASSETS=ON -DENGINE_PACK_KEY_FILE=game.packkey
+   -DENGINE_PACK_KEY_ID=1` for the sample game. In your own game pass the key to `UseAssetPack(pak, root, error, &key)`
+   (`core::ReadPackKeyFile` or `core::ParsePackKey` make a `PackKey`).
+
+How it works: the index (with every file name) and each file are sealed with XChaCha20-Poly1305 from the vendored
+Monocypher (`thirdparty/monocypher`), 40 bytes added per piece. A file is bound to its path, so a sealed file copied
+under another name fails to open, and the header can't be altered. The same files and key give the same bytes. A game
+**with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in. A game
+**without** a key opens only plain packs. Tamper detection, not signatures: someone who has the key can make a pack the
+game accepts. Signed packs are a possible later step.
