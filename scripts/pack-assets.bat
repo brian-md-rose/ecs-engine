@@ -23,11 +23,7 @@ if not defined PACKER (
     exit /b 1
 )
 
-if /i "%~1"=="--make-key" (
-    if "%~2"=="" goto usage
-    "%PACKER%" --make-key "%~2"
-    exit /b %errorlevel%
-)
+if /i "%~1"=="--make-key" goto makekey
 
 set "FOLDER=%~1"
 if "%FOLDER%"=="" set "FOLDER=game\assets"
@@ -42,6 +38,11 @@ if "%~3"=="" (
     if "%~4"=="" goto usage
     "%PACKER%" --key "%~3" --key-id %~4 "%FOLDER%" "%OUTPUT%"
 )
+exit /b %errorlevel%
+
+:makekey
+if "%~2"=="" goto usage
+"%PACKER%" --make-key "%~2"
 exit /b %errorlevel%
 
 :usage
