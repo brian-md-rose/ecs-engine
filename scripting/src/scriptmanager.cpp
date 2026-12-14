@@ -140,9 +140,11 @@ namespace engine::scripting
 		});
 		events.set_function("Unsubscribe", [this](double id)
 		{
-			std::erase_if(subscriptions, [id](const Subscription& s)
+			if (!(id >= 1 && id < 9e15)) return; // not an id we hand out (also rejects NaN)
+			const auto target = static_cast<std::uint64_t>(id);
+			std::erase_if(subscriptions, [target](const Subscription& s)
 			{
-				return static_cast<double>(s.id) == id;
+				return s.id == target;
 			});
 		});
 		events.set_function("Publish", [this](const std::string& name, sol::variadic_args args)
@@ -171,9 +173,11 @@ namespace engine::scripting
 		});
 		timer.set_function("Cancel", [this](double id)
 		{
-			std::erase_if(timers, [id](const Timer& t)
+			if (!(id >= 1 && id < 9e15)) return;
+			const auto target = static_cast<std::uint64_t>(id);
+			std::erase_if(timers, [target](const Timer& t)
 			{
-				return static_cast<double>(t.id) == id;
+				return t.id == target;
 			});
 		});
 		lua["Timer"] = std::move(timer);
@@ -386,21 +390,32 @@ namespace engine::scripting
 	void ScriptManager::Publish(const std::string& event, sol::variadic_args args)
 	{
 		// Copy the matching handlers first: a handler may subscribe, unsubscribe or publish.
-		std::vector<std::pair<std::uint64_t, sol::object>> targets;
+		struct Target
+		{
+			std::uint64_t id;
+			ecs::Entity owner;
+			sol::object handler;
+		};
+		std::vector<Target> targets;
 		for (const Subscription& subscription : subscriptions)
-			if (subscription.event == event) targets.emplace_back(subscription.id, subscription.handler);
+			if (subscription.event == event)
+				targets.push_back({subscription.id, subscription.owner, subscription.handler});
 		std::vector<sol::object> values(args.begin(), args.end());
-		for (const auto& [subscriptionId, handler] : targets)
+		for (const Target& entry : targets)
 		{
 			const bool stillThere =
-			    std::any_of(subscriptions.begin(), subscriptions.end(), [target = subscriptionId](const Subscription& s)
+			    std::any_of(subscriptions.begin(), subscriptions.end(), [target = entry.id](const Subscription& s)
 			{
 				return s.id == target;
 			});
 			if (!stillThere) continue; // unsubscribed (or its script destroyed) by an earlier handler
+			// What the handler subscribes or schedules belongs to its own script, not to whoever published.
+			const ecs::Entity previousOwner = currentOwner;
+			currentOwner = entry.owner;
 			std::string error;
-			if (!state.Call(handler, error, sol::as_args(values)))
-				core::LogError("[LUA ERROR] Event \"" + event + "\" handler: " + error);
+			const bool ok = state.Call(entry.handler, error, sol::as_args(values));
+			currentOwner = previousOwner;
+			if (!ok) core::LogError("[LUA ERROR] Event \"" + event + "\" handler: " + error);
 		}
 	}
 

@@ -432,3 +432,35 @@ TEST_CASE("Removing and re-adding a ScriptComponent swaps the instance", "[scrip
 	CHECK(rig.Global("ended") == 1);
 	CHECK(rig.Manager().State().Lua()["created2"].get<bool>());
 }
+
+TEST_CASE("What a handler schedules belongs to its own script, not the publisher", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("sub.lua", R"(
+		local S = {}
+		function S:OnCreate()
+			Events.Subscribe("go", function() Timer.Every(1.0, function() fired = (fired or 0) + 1 end) end)
+		end
+		return S)");
+	rig.source.Put("pub.lua", R"(
+		local P = {}
+		function P:OnFixedUpdate(dt) if not sent then sent = true; Events.Publish("go") end end
+		return P)");
+	const ecs::Entity subscriber = rig.Spawn("sub.lua");
+	const ecs::Entity publisher = rig.Spawn("pub.lua");
+	rig.Update();
+	CHECK(rig.Manager().TimerCount() == 1);
+	rig.world.registry.Destroy(publisher); // the timer is the subscriber's, so it stays
+	CHECK(rig.Manager().TimerCount() == 1);
+	rig.world.registry.Destroy(subscriber);
+	CHECK(rig.Manager().TimerCount() == 0);
+	CHECK(rig.Manager().SubscriptionCount() == 0);
+}
+
+TEST_CASE("Bad ids passed to Unsubscribe and Cancel are ignored", "[scripting]")
+{
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(
+	    state.ExecuteString("Events.Unsubscribe(-5); Events.Unsubscribe(0/0); Timer.Cancel(1e300); Timer.Cancel(0)"));
+}
