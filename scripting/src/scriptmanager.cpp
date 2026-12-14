@@ -587,7 +587,10 @@ namespace engine::scripting
 		const sol::object save = instance.table.get<sol::object>("SaveState");
 		if (!save.is<sol::function>()) return std::nullopt;
 		std::string error;
+		const ecs::Entity previousOwner = currentOwner;
+		currentOwner = instance.global ? instance.key : entity; // anything SaveState subscribes belongs to the script
 		const std::optional<sol::object> value = state.CallReturning(save, error, instance.table);
+		currentOwner = previousOwner;
 		if (!value)
 		{
 			LogScriptError(instance.asset, entity, "SaveState", error);
@@ -647,6 +650,8 @@ namespace engine::scripting
 		definitions[asset] = CachedScript{value->as<sol::table>(), core::Assets().Stamp(asset), std::nullopt};
 		brokenAssets.erase(asset);
 		core::LogInfo("[LUA] Reloaded " + asset);
+		// Rebuilding runs script callbacks. Nothing a script can call adds to `instances` or `globals` (entities are
+		// only destroyed through the deferred command buffer, and AddGlobalScript is C++ only), so iterating is safe.
 		for (auto& [entity, instance] : instances)
 			if (instance.asset == asset) Rebuild(entity, instance);
 		for (auto& global : globals)
