@@ -30,9 +30,10 @@ namespace engine::core
 		constexpr std::array<std::uint32_t, 256> kCrcTable = MakeCrcTable();
 
 		// Little-endian writing, a byte at a time, so the result doesn't depend on the machine.
-		struct ByteWriter
+		class ByteWriter
 		{
-			ByteBuffer& out;
+		public:
+			explicit ByteWriter(ByteBuffer& target) : out(target) {}
 
 			void Put32(std::uint32_t value)
 			{
@@ -43,6 +44,9 @@ namespace engine::core
 				for (unsigned shift = 0; shift < 64; shift += 8) out.push_back(static_cast<unsigned char>((value >> shift) & 0xFFU));
 			}
 			void PutBytes(std::span<const unsigned char> bytes) { out.insert(out.end(), bytes.begin(), bytes.end()); }
+
+		private:
+			ByteBuffer& out;
 		};
 
 		// Little-endian reading with every read checked against the end. A failed read leaves ok false for good.
