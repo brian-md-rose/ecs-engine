@@ -103,7 +103,7 @@ if(TARGET game)
     target_include_directories(game_tests PRIVATE ${GAME_INCLUDE_DIR})
     # The asset tests read the maze scene from the source tree, as written.
     target_compile_definitions(game_tests PRIVATE GAME_ASSETS_DIR="${PROJECT_SOURCE_DIR}/game/assets")
-    target_link_libraries(game_tests PRIVATE engine::platform engine::warnings Catch2::Catch2WithMain)
+    target_link_libraries(game_tests PRIVATE engine::platform engine::scripting engine::warnings Catch2::Catch2WithMain)
     if(MSVC)
         target_compile_options(game_tests PRIVATE /wd4868)
     endif()

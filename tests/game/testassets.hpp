@@ -20,6 +20,7 @@ namespace gametest
 		REQUIRE(scenes.has_value());
 		game::GameAssets assets;
 		assets.scenes = std::move(*scenes);
+		assets.rules = std::filesystem::path(GAME_ASSETS_DIR) / "scripts" / "rules.lua";
 		return assets;
 	}
 } // namespace gametest

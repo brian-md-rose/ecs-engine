@@ -81,22 +81,16 @@ namespace game
 	// has moved.
 	void CollisionSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
-	// Event handlers, delivered at the end of the phase that published the event (see
-	// docs/decisions/0002-events.md). MazeGame subscribes them in this order.
+	// What the Lua rules (luarules.hpp) call. Which events do what is decided in assets/scripts/rules.lua.
 
-	// Score: adds kPelletPoints or kPowerPelletPoints (enemies: see enemysystems.hpp).
-	void AddPelletScore(engine::ecs::World& world, const PelletEaten& event);
-	void AddPowerPelletScore(engine::ecs::World& world, const PowerPelletEaten& event);
+	// How many pellets and power pellets are left. Events are delivered after the phase's commands are applied, so
+	// the one just eaten is already gone.
+	[[nodiscard]] int PelletsLeft(engine::ecs::World& world);
 
-	// Publishes LevelCleared once no pellet or power pellet is left. Events are delivered after
-	// the phase's commands are applied, so the one just eaten is already gone.
-	template <typename Eaten> void CheckLevelCleared(engine::ecs::World& world, const Eaten& event);
-
-	// Flow: being caught costs a life and asks for Round::Dying, clearing the level asks for
-	// Screen::LevelTransition. Whichever comes first in an update wins; the round must be
-	// Active.
-	void LoseLife(engine::ecs::World& world, const PlayerCaught& event);
-	void CompleteLevel(engine::ecs::World& world, const LevelCleared& event);
+	// Flow: being caught costs a life and asks for Round::Dying; clearing the level publishes LevelCleared and asks
+	// for Screen::LevelTransition. Whichever comes first in an update wins; the round must be Active.
+	void LoseLife(engine::ecs::World& world);
+	void ClearLevel(engine::ecs::World& world);
 
 	// Render
 

@@ -18,7 +18,6 @@
 #include "debug/debugpanel.hpp"
 #include "difficulty.hpp"
 #include "displaysettings.hpp"
-#include "mazescene.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/registry.hpp"
@@ -41,12 +40,14 @@
 #include "gridmovement.hpp"
 #include "hud.hpp"
 #include "looks.hpp"
+#include "luarules.hpp"
+#include "mazescene.hpp"
 #include "nameentry.hpp"
 #include "options.hpp"
 #include "save.hpp"
 #include "scenes.hpp"
-#include "screenchange.hpp"
 #include "scoring.hpp"
+#include "screenchange.hpp"
 #include "screens.hpp"
 #include "sounds.hpp"
 #include "startup.hpp"
@@ -61,9 +62,8 @@ namespace game
 	namespace
 	{
 
-		// Loads assets/scenes/<fileName> (a maze scene, mazescene.hpp) from next to the executable (see game/assets/README.md).
-		// On failure, logs the error with the file, line and column and returns
-		// nothing.
+		// Loads assets/scenes/<fileName> (a maze scene, mazescene.hpp) from next to the executable (see
+		// game/assets/README.md). On failure, logs the error with the file, line and column and returns nothing.
 		[[nodiscard]] std::optional<TileMap> LoadMazeAsset(const std::filesystem::path& folder,
 		                                                   std::string_view fileName)
 		{
@@ -231,19 +231,12 @@ namespace game
 		AddGameStates(world, scheduler);
 
 		// Who reacts to what, in delivery order.
-		world.events.Subscribe<PelletEaten>(AddPelletScore);
-		world.events.Subscribe<PelletEaten>(CheckLevelCleared<PelletEaten>);
+		// The rules are in assets/scripts/rules.lua (luarules.hpp); they run before the sounds below.
+		AddLuaRules(world, scheduler, assets.rules);
 		world.events.Subscribe<PelletEaten>(QueueSound<PelletEaten>);
-		world.events.Subscribe<PowerPelletEaten>(AddPowerPelletScore);
-		world.events.Subscribe<PowerPelletEaten>(CheckLevelCleared<PowerPelletEaten>);
-		world.events.Subscribe<PowerPelletEaten>(FrightenEnemies);
 		world.events.Subscribe<PowerPelletEaten>(QueueSound<PowerPelletEaten>);
-		world.events.Subscribe<EnemyEaten>(AddEnemyScore);
-		world.events.Subscribe<EnemyEaten>(SendEnemyHome);
 		world.events.Subscribe<EnemyEaten>(QueueSound<EnemyEaten>);
-		world.events.Subscribe<PlayerCaught>(LoseLife);
 		world.events.Subscribe<PlayerCaught>(QueueSound<PlayerCaught>);
-		world.events.Subscribe<LevelCleared>(CompleteLevel);
 		world.events.Subscribe<LevelCleared>(QueueSound<LevelCleared>);
 		world.events.Subscribe<engine::ui::Clicked>(OnMenuClick);
 		world.events.Subscribe<engine::ui::Clicked>(OnDemoClick);

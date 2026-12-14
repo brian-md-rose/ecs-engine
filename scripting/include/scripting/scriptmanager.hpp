@@ -152,6 +152,18 @@ namespace engine::scripting
 		// load.
 		bool AddGlobalScript(const std::string& asset);
 
+		// Delivers an event to the scripts' `Events.Subscribe` handlers, as `Events.Publish(name, ...)` does from
+		// Lua. For C++ code that wants scripts to react (game events, state changes). Handler errors are logged.
+		template <typename... Args> void Emit(const std::string& event, const Args&... args)
+		{
+			const sol::object events = state.Lua().get<sol::object>("Events");
+			if (events.get_type() != sol::type::table)
+				return; // the API is bound in the constructor; a script replaced it
+			const sol::object publish = events.as<sol::table>().get<sol::object>("Publish");
+			std::string error;
+			(void)state.Call(publish, error, event, args...); // a failure is logged by the call
+		}
+
 		// Hot reload. With it on, every `intervalSeconds` of game time the manager checks whether the AssetSource says
 		// a loaded script changed (a changed stamp, seen unchanged on two checks in a row, so a half-written file is
 		// not loaded) and reloads it. Meant for development.

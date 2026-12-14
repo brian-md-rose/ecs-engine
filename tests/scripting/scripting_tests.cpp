@@ -326,6 +326,32 @@ TEST_CASE("Events reach subscribers and are cleaned up with their script", "[scr
 	CHECK(rig.Global("total") == 12);
 }
 
+TEST_CASE("C++ can emit events to scripts", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("listener.lua", R"(
+		local L = {}
+		function L:OnCreate()
+			Events.Subscribe("hit", function(amount, who) hits = (hits or 0) + amount; last = who end)
+			Events.Subscribe("hit", function() error("boom") end)
+			Events.Subscribe("hit", function(amount) after = (after or 0) + amount end)
+		end
+		return L)");
+	rig.Spawn("listener.lua");
+	ScriptManager& manager = rig.Manager();
+	manager.Emit("nobody listens"); // no subscribers: nothing happens
+	manager.Emit("hit", 3, std::string("ada"));
+	manager.Emit("hit", 4, std::string("bob"));
+	CHECK(rig.Global("hits") == 7);
+	CHECK(manager.State().Lua()["last"].get<std::string>() == "bob");
+	CHECK(rig.Global("after") == 7);               // the handler that errors doesn't stop the one after it
+	CHECK(manager.State().ExecuteString("x = 1")); // and the state is still usable
+
+	REQUIRE(manager.State().ExecuteString("Events = nil"));
+	manager.Emit("hit", 1, std::string("late")); // the script replaced the API: a quiet no-op, not a crash
+	CHECK(rig.Global("hits") == 7);
+}
+
 TEST_CASE("Events can be unsubscribed, and a failing handler doesn't stop the others", "[scripting]")
 {
 	ScriptState probe; // only to show the API shape is per-manager: a bare state has no Events table
