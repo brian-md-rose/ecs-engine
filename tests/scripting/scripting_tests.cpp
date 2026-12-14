@@ -808,6 +808,24 @@ TEST_CASE("The instruction budget applies to loading, strings, and timers", "[sc
 	CHECK(state.ExecuteString("local n = 0; for i = 1, 100000 do n = n + 1 end"));
 }
 
+TEST_CASE("The instruction budget covers coroutines", "[scripting]")
+{
+	ScriptState state;
+	// Created while no budget is set, resumed (and looping) inside a budgeted call.
+	REQUIRE(state.ExecuteString("co = coroutine.create(function() while true do end end)"));
+	state.SetInstructionBudget(10000);
+	CHECK_FALSE(state.ExecuteString("assert(coroutine.resume(co))"));
+	// Created inside a budgeted call; later work with the budget off must not trip a stale hook.
+	REQUIRE(state.ExecuteString("co2 = coroutine.wrap(function() for i = 1, 5000 do end return 1 end)"));
+	state.SetInstructionBudget(0);
+	CHECK(state.ExecuteString("assert(co2() == 1)"));
+	// A script cannot swallow the error with resume and carry on.
+	state.SetInstructionBudget(10000);
+	CHECK_FALSE(state.ExecuteString(
+	    "local c = coroutine.create(function() while true do end end) coroutine.resume(c) while true do end"));
+	CHECK(state.ExecuteString("y = 2"));
+}
+
 TEST_CASE("A memory limit turns a runaway allocation into a script error", "[scripting]")
 {
 	ScriptState state;

@@ -22,7 +22,9 @@ namespace engine::scripting
 	struct MemoryBudget
 	{
 		std::size_t used = 0;
-		std::size_t limit = 0; // 0: no limit
+		std::size_t limit = 0;     // 0: no limit
+		bool budgetActive = false; // an instruction budget is being spent (set by BudgetScope)
+		std::uint64_t instructionsLeft = 0;
 	};
 	// Owns one Lua VM for trusted project gameplay scripts. Only base, coroutine, math, string and
 	// table libraries are opened; filesystem, process and native module access stay closed. Script
@@ -39,11 +41,11 @@ namespace engine::scripting
 		std::uint64_t instructionBudget = 0;
 		int callDepth = 0; // nested calls into Lua; the budget applies to the outermost
 
-		// Installs the instruction-count hook for the outermost call into Lua and removes it when that call ends.
+		// Arms the instruction budget for the outermost call into Lua and disarms it when that call ends. The counting
+		// hook itself is installed once on the main thread, so every coroutine (which copies it at creation) shares it.
 		class BudgetScope
 		{
 			ScriptState& owner;
-			bool installed = false;
 
 		public:
 			explicit BudgetScope(ScriptState& state);

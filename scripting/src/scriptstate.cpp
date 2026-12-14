@@ -28,9 +28,22 @@ namespace engine::scripting
 			return grown;
 		}
 
-		// Runs when the instruction budget is spent. A plain C function that raises a Lua error.
+		constexpr int kHookInterval = 100; // instructions between hook calls; the budget is accurate to this many
+
+		// Runs every kHookInterval instructions on any thread (coroutines copy the hook from their creator). Spends the
+		// shared budget while one is armed, and raises a Lua error when it is gone.
 		void BudgetHook(lua_State* L, lua_Debug*)
 		{
+			void* userData = nullptr;
+			lua_getallocf(L, &userData);
+			auto* budget = static_cast<MemoryBudget*>(userData);
+			if (!budget->budgetActive) return;
+			if (budget->instructionsLeft > kHookInterval)
+			{
+				budget->instructionsLeft -= kHookInterval;
+				return;
+			}
+			budget->instructionsLeft = 0; // stays spent, so a coroutine caller cannot swallow the error and carry on
 			luaL_error(L, "instruction budget exceeded");
 		}
 
@@ -52,16 +65,15 @@ namespace engine::scripting
 	{
 		if (owner.callDepth++ == 0 && owner.instructionBudget > 0)
 		{
-			const std::uint64_t capped = std::min<std::uint64_t>(owner.instructionBudget, 0x7FFFFFFF);
-			lua_sethook(owner.lua.lua_state(), BudgetHook, LUA_MASKCOUNT, static_cast<int>(capped));
-			installed = true;
+			owner.memory.budgetActive = true;
+			owner.memory.instructionsLeft = owner.instructionBudget;
 		}
 	}
 
 	ScriptState::BudgetScope::~BudgetScope()
 	{
 		--owner.callDepth;
-		if (installed) lua_sethook(owner.lua.lua_state(), nullptr, 0, 0);
+		if (owner.callDepth == 0) owner.memory.budgetActive = false;
 	}
 
 	ScriptState::ScriptState() : lua(sol::default_at_panic, &LimitedAlloc, &memory)
@@ -70,6 +82,7 @@ namespace engine::scripting
 		// The base library includes filesystem helpers even when io and package are closed.
 		lua["dofile"] = sol::lua_nil;
 		lua["loadfile"] = sol::lua_nil;
+		lua_sethook(lua.lua_state(), BudgetHook, LUA_MASKCOUNT, kHookInterval);
 		tracebackHandler = sol::make_object(lua, &AddTraceback);
 	}
 
