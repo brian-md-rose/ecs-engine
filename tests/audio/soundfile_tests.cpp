@@ -7,6 +7,8 @@
 #include <string>
 
 #include "audio/soundfile.hpp"
+#include "core/assetsource.hpp"
+#include "memorysource.hpp"
 
 namespace
 {
@@ -143,4 +145,38 @@ TEST_CASE("A sound that would unpack to more than the cap is refused before it i
 	CHECK(DecodedSizeAllowed(kSamples / 2, 2));
 	CHECK_FALSE(DecodedSizeAllowed(kSamples / 2 + 1, 2));
 	CHECK_FALSE(DecodedSizeAllowed(0xffffffffull, 8)); // 4 billion frames of 8 channels
+}
+
+TEST_CASE("A sound loads from bytes in memory, and through a replaced asset source", "[audio][soundfile][assets]")
+{
+	for (const char* name : {"tone_stereo_22050.wav", "tone_mono_44100.ogg"})
+	{
+		std::ifstream in(kData / "audio" / name, std::ios::binary);
+		const engine::core::ByteBuffer bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+		REQUIRE_FALSE(bytes.empty());
+
+		const auto direct = engine::audio::LoadSoundFromMemory(name, bytes);
+		REQUIRE(direct.Ok());
+		CHECK(Peak(direct.sound) > 0.05f);
+
+		// The same bytes served by a source: the path need not exist on disk.
+		engine::test::MemorySource memory;
+		memory.Put(std::string("pack/") + name, bytes);
+		const engine::core::ScopedAssetSource scope(memory);
+		const auto viaSource = LoadSound(std::string("pack/") + name);
+		REQUIRE(viaSource.Ok());
+		CHECK(viaSource.sound.samples.size() == direct.sound.samples.size());
+		CHECK(memory.Reads(std::string("pack/") + name) == 1);
+	}
+}
+
+TEST_CASE("LoadSoundFromMemory rejects empty data and a type it doesn't know", "[audio][soundfile][assets]")
+{
+	const std::string some = "not a sound";
+	const auto asBytes = [&some] { return engine::core::ByteBuffer(some.begin(), some.end()); };
+	CHECK_FALSE(engine::audio::LoadSoundFromMemory("a.wav", {}).Ok());
+	CHECK_FALSE(engine::audio::LoadSoundFromMemory("a.ogg", {}).Ok());
+	CHECK_FALSE(engine::audio::LoadSoundFromMemory("a.wav", asBytes()).Ok());
+	CHECK_FALSE(engine::audio::LoadSoundFromMemory("a.ogg", asBytes()).Ok());
+	CHECK(engine::audio::LoadSoundFromMemory("a.flac", asBytes()).error.find("unsupported") != std::string::npos);
 }

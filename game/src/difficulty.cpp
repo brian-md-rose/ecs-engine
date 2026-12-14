@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "core/assert.hpp"
+#include "core/assetsource.hpp"
 
 namespace game
 {
@@ -130,7 +131,7 @@ namespace game
 
 	DifficultyResult LoadDifficulty(const std::filesystem::path& file)
 	{
-		const std::optional<std::string> text = engine::core::ReadTextFile(file);
+		const std::optional<std::string> text = engine::core::ReadAssetText(file);
 		if (!text) return Fail(0, 0, "can't read the file");
 		return ParseDifficulty(*text);
 	}

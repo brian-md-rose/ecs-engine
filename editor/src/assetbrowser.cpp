@@ -12,6 +12,7 @@
 
 #include "core/text.hpp"
 #include "editor/assetdrag.hpp"
+#include "editor/assetrefs.hpp"
 #include "editor/assetthumbnails.hpp"
 #include "editor/prefabs.hpp"
 
@@ -46,6 +47,14 @@ namespace engine::editor
 			bool scenesScanned = false;
 			std::vector<std::string> prefabs; // the prefabs, by name, as of the last rescan
 			bool prefabsScanned = false;
+			bool prefabSelected = false; // the selection is a prefab (a Prefabs tab row), not a scene
+			// Find references: what was found for `referencesFor`, as of the button press.
+			std::vector<AssetReference> references;
+			std::string referencesFor;
+			bool referencesShown = false;
+			std::string renameTo;
+			std::string renameMessage;
+			bool openRename = false;
 		};
 
 		// Where the sprite is drawn inside a box: as big as fits, in whole pixels when it can (so pixel art stays
@@ -96,6 +105,7 @@ namespace engine::editor
 					state.selected = entry.name;
 					state.selectedKind = ecs::AssetKind::Sprite;
 					state.selectedFile = entry.file;
+					state.prefabSelected = false;
 				}
 				AssetDragSource({DragKind::Sprite, entry.name});
 				if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s\n%s", entry.name.c_str(), entry.detail.c_str());
@@ -232,6 +242,7 @@ namespace engine::editor
 					state.selected = entry.name;
 					state.selectedKind = kind;
 					state.selectedFile = entry.file;
+					state.prefabSelected = false;
 				}
 				AssetDragSource({DragKindFor(kind), entry.name});
 				if (ImGui::IsItemHovered())
@@ -267,6 +278,7 @@ namespace engine::editor
 					state.selected = name;
 					state.selectedKind = ecs::AssetKind::None;
 					state.selectedFile.clear();
+					state.prefabSelected = false;
 				}
 				AssetDragSource({DragKind::Scene, name});
 			}
@@ -294,6 +306,7 @@ namespace engine::editor
 					state.selected = name;
 					state.selectedKind = ecs::AssetKind::None;
 					state.selectedFile.clear();
+					state.prefabSelected = true;
 				}
 				AssetDragSource({DragKind::Prefab, name});
 			}
@@ -301,6 +314,194 @@ namespace engine::editor
 				ImGui::TextDisabled("No prefab yet: select an entity and use Edit > Prefab > Save selection as prefab");
 			else
 				ImGui::TextDisabled("Drag a prefab onto the Viewport to put a copy in the scene");
+		}
+
+		// ---- Find references and Rename for the selected asset ----
+
+		bool CanFind(const BrowserState& state, const AssetBrowserHooks& hooks)
+		{
+			if (state.selected.empty()) return false;
+			if (state.prefabSelected) return true;
+			return state.selectedKind != ecs::AssetKind::None && hooks.types && hooks.types() != nullptr;
+		}
+
+		std::vector<std::filesystem::path> SearchFiles(const AssetCatalog& catalog,
+		                                               const std::filesystem::path& sceneFolder)
+		{
+			return ListJsonFiles({sceneFolder, PrefabFolder(catalog.Folder())});
+		}
+
+		void FindNow(const AssetCatalog& catalog, const std::filesystem::path& sceneFolder, BrowserState& state,
+		             const AssetBrowserHooks& hooks)
+		{
+			const auto files = SearchFiles(catalog, sceneFolder);
+			state.references = state.prefabSelected
+			                       ? FindPrefabReferences(files, state.selected)
+			                       : FindAssetReferences(*hooks.types(), files, state.selectedKind, state.selected);
+			state.referencesFor = state.selected;
+			state.referencesShown = true;
+		}
+
+		// Does the rename: the asset itself first (so a refusal changes nothing), then the names that use it. The
+		// message says what happened either way.
+		void RenameNow(AssetCatalog& catalog, const std::filesystem::path& sceneFolder, BrowserState& state,
+		               const AssetBrowserHooks& hooks, AssetThumbnails* thumbnails)
+		{
+			const std::string oldName = state.selected;
+			const std::string newName = state.renameTo;
+			if (newName == oldName)
+			{
+				state.renameMessage = "that is the name it has";
+				return;
+			}
+			std::string problem;
+			if (state.prefabSelected)
+			{
+				problem = RenamePrefabFile(PrefabFolder(catalog.Folder()), oldName, newName);
+			}
+			else if (state.selectedKind == ecs::AssetKind::Sprite)
+			{
+				const AssetEntry* entry = FindSelected(catalog, state);
+				if (entry == nullptr || entry->line == 0)
+					problem = "select the sprite again; Rescan";
+				else if (catalog.Contains(ecs::AssetKind::Sprite, newName))
+					problem = "a sprite called " + newName + " already exists";
+				else
+					problem = RenameSpriteSource(entry->file, entry->line, oldName, newName);
+			}
+			else if (state.selectedKind == ecs::AssetKind::Sound)
+			{
+				problem = RenameSoundFile(catalog.Folder(), oldName, newName);
+			}
+			else
+			{
+				problem = "this kind of asset cannot be renamed here";
+			}
+			if (!problem.empty())
+			{
+				state.renameMessage = problem;
+				return;
+			}
+			const auto files = SearchFiles(catalog, sceneFolder);
+			const RenameOutcome outcome =
+			    state.prefabSelected
+			        ? RenamePrefabReferences(files, oldName, newName)
+			        : RenameAssetReferences(*hooks.types(), files, state.selectedKind, oldName, newName);
+			if (thumbnails != nullptr) thumbnails->Forget();
+			catalog.Rescan();
+			state.prefabsScanned = false;
+			state.references.clear();
+			state.referencesShown = false;
+			state.selected = newName;
+			state.selectedFile.clear();
+			if (hooks.afterRename) hooks.afterRename();
+			state.renameMessage = outcome.error.empty()
+			                          ? "renamed " + oldName + " to " + newName + ": " +
+			                                std::to_string(outcome.replaced) + " name(s) updated in " +
+			                                std::to_string(outcome.filesChanged) + " file(s)"
+			                          : "renamed " + oldName + ", but " + outcome.error + "; " +
+			                                std::to_string(outcome.filesChanged) + " file(s) were updated";
+			if (outcome.skipped > 0)
+				state.renameMessage += "; " + std::to_string(outcome.skipped) +
+				                       " file(s) could not be read and were not checked";
+			state.openRename = false;
+		}
+
+		void DrawSelectionActions(AssetCatalog& catalog, const std::filesystem::path& sceneFolder, BrowserState& state,
+		                          const AssetBrowserHooks& hooks, AssetThumbnails* thumbnails)
+		{
+			const bool prefabsOnly = !(hooks.types && hooks.types() != nullptr);
+			const bool supported = state.prefabSelected || (state.selectedKind != ecs::AssetKind::None);
+			if (state.selected.empty() || !supported || sceneFolder.empty())
+			{
+				if (!state.renameMessage.empty()) ImGui::TextWrapped("%s", state.renameMessage.c_str());
+				return;
+			}
+			ImGui::TextDisabled("%s", state.selected.c_str());
+			ImGui::SameLine();
+			const bool canFind = CanFind(state, hooks);
+			if (!canFind) ImGui::BeginDisabled();
+			if (ImGui::SmallButton("Find references")) FindNow(catalog, sceneFolder, state, hooks);
+			if (!canFind) ImGui::EndDisabled();
+			if (!canFind && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) && prefabsOnly)
+				ImGui::SetTooltip("This editor has no component list to search by; only prefabs can be searched.");
+			ImGui::SameLine();
+			const bool renamable = canFind && state.selectedKind != ecs::AssetKind::Font;
+			if (!renamable) ImGui::BeginDisabled();
+			if (ImGui::SmallButton("Rename..."))
+			{
+				state.renameTo = state.selected;
+				state.renameMessage.clear();
+				state.openRename = true;
+				ImGui::OpenPopup("Rename asset");
+			}
+			if (!renamable) ImGui::EndDisabled();
+			if (!renamable && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
+			    state.selectedKind == ecs::AssetKind::Font)
+				ImGui::SetTooltip("A font is a sheet and its picture; rename the files by hand.");
+
+			if (ImGui::BeginPopupModal("Rename asset", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+			{
+				const std::string blocker = hooks.renameBlocker ? hooks.renameBlocker() : std::string();
+				ImGui::Text("Rename %s", state.selected.c_str());
+				ImGui::InputText("new name", &state.renameTo);
+				if (state.selectedKind == ecs::AssetKind::Sound)
+					ImGui::TextDisabled("A path inside the assets folder, with the same extension.");
+				ImGui::TextWrapped("Every scene and prefab that uses the name is updated. A name typed in C++ code is "
+				                   "not found, so change those by hand.");
+				if (!blocker.empty()) ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.3F, 1.0F), "%s", blocker.c_str());
+				if (!state.renameMessage.empty()) ImGui::TextWrapped("%s", state.renameMessage.c_str());
+				if (!blocker.empty() || state.renameTo.empty()) ImGui::BeginDisabled();
+				if (ImGui::Button("Rename")) RenameNow(catalog, sceneFolder, state, hooks, thumbnails);
+				if (!blocker.empty() || state.renameTo.empty()) ImGui::EndDisabled();
+				ImGui::SameLine();
+				if (ImGui::Button("Cancel") || !state.openRename)
+				{
+					state.openRename = false;
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::EndPopup();
+			}
+			else if (!state.renameMessage.empty() && !state.openRename)
+			{
+				ImGui::TextWrapped("%s", state.renameMessage.c_str());
+			}
+
+			if (state.referencesShown && state.referencesFor == state.selected)
+			{
+				if (state.references.empty())
+				{
+					ImGui::TextDisabled("No scene or prefab uses %s (names in C++ code are not searched)",
+					                    state.selected.c_str());
+				}
+				else
+				{
+					ImGui::Text("%zu reference(s):", state.references.size());
+					if (ImGui::BeginChild("##refs", ImVec2(0.0F, 90.0F), ImGuiChildFlags_Borders))
+					{
+						for (std::size_t i = 0; i < state.references.size(); ++i)
+						{
+							const AssetReference& ref = state.references[i];
+							const std::string file = ref.file.filename().string();
+							const bool inScene = ref.file.parent_path() == sceneFolder;
+							const std::string row = file + "   " + ref.entity + "   " + ref.component + "." + ref.field;
+							ImGui::PushID(static_cast<int>(i));
+							if (ImGui::Selectable(row.c_str(), false) && inScene && hooks.openScene)
+							{
+								if (!hooks.openScene(file)) state.renameMessage = "could not open " + file + " (save or undo the open scene's changes first)";
+							}
+							if (ImGui::IsItemHovered())
+								ImGui::SetTooltip(inScene ? "Click to open this scene" : "A prefab file");
+							ImGui::PopID();
+						}
+					}
+					ImGui::EndChild();
+				}
+			}
+			else if (state.referencesShown)
+			{
+				state.referencesShown = false; // the selection moved on
+			}
 		}
 	} // namespace
 
@@ -311,11 +512,12 @@ namespace engine::editor
 
 	std::shared_ptr<AssetCatalog> AddAssetBrowser(Editor& editor, std::filesystem::path assetsFolder,
 	                                              std::shared_ptr<AssetThumbnails> thumbnails,
-	                                              std::filesystem::path sceneFolder)
+	                                              std::filesystem::path sceneFolder, AssetBrowserHooks hooks)
 	{
 		auto catalog = std::make_shared<AssetCatalog>(std::move(assetsFolder));
 		auto state = std::make_shared<BrowserState>();
-		editor.AddPanel("Assets", [catalog, state, thumbnails, sceneFolder = std::move(sceneFolder)]
+		editor.AddPanel("Assets", [catalog, state, thumbnails, sceneFolder = std::move(sceneFolder),
+		                           hooks = std::move(hooks)]
 		{
 			if (ImGui::Button("Rescan"))
 			{
@@ -332,6 +534,7 @@ namespace engine::editor
 			ImGui::SameLine();
 			ImGui::SetNextItemWidth(-FLT_MIN);
 			ImGui::InputTextWithHint("##assetfilter", "search", &state->filter);
+			DrawSelectionActions(*catalog, sceneFolder, *state, hooks, thumbnails.get());
 			if (!ImGui::BeginTabBar("assetkinds")) return;
 			for (const ecs::AssetKind kind : {ecs::AssetKind::Sprite, ecs::AssetKind::Font, ecs::AssetKind::Sound})
 			{

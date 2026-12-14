@@ -9,6 +9,13 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Asset source** (`core/assetsource.hpp`, `AssetSource`, `LooseFolderSource`, `core::Assets()`, `ScopedAssetSource`): the one place the engine reads game assets from. Images, sounds, music, scenes, data tables, sprite sheets and the sample game's maps and difficulty table now ask the current source for bytes, a folder listing or a change stamp instead of opening files themselves. The default source reads plain files exactly as before, so nothing changes for a game; it is the seam for a packed asset file later (see `plans/asset-packaging-plan.md`). New entry points: `core::ReadAssetBytes`, `core::ReadAssetText`, `core::LoadAssetJson`, `graphics::LoadImageFromMemory`, `audio::LoadSoundFromMemory`. Save files, settings and screenshots still use plain files (`core::LoadJson`, `ReadTextFile`).
+- Editor: Assets panel **Find references** and **Rename...** for the selected sprite, sound or prefab (`editor/assetrefs.hpp`, `AssetBrowserHooks`): lists every scene and prefab field that names it, and renames the asset (a manifest line, a sound file or a prefab file) together with those names. Fonts can be searched but not renamed; names in C++ are not touched.
+- Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
+- `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
+- Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.
+
 ## [0.18.0] - 2026-12-12
 
 ### Added
@@ -34,9 +41,6 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **`--screenshot-after-updates N`** (`graphics::ScreenshotArgs::afterUpdates`, `Application::SetScreenshotAfterUpdates`): saves the first frame drawn once N game updates have run, then exits, so a scripted screenshot lands at the same point of the game on any machine. `--screenshot-after` still counts frames drawn.
 - **Alpha in `graphics::Color`**: a fourth channel `a` (255 by default, so existing colours are unchanged). Rectangles, shapes, text, shadows and sprite tints draw see-through when it is below 255, and a tint's alpha multiplies the sprite's. In scene files a colour is `[r, g, b]` or `[r, g, b, a]`; an opaque colour still saves as three numbers.
 - `graphics::Text` has `shadowColor`, `shadowX`, `shadowY` and `outlineColor`, `outlineWidth`: a drop shadow and an outline in one entity or `DrawList::AddText` call, instead of drawing the line twice. Off by default; all five are scene fields.
-- Editor: *Save as prefab...* in the Hierarchy right-click menu of an entity.
-- `graphics::Hidden` (a tag: the entity and its children are not drawn) and `ecs::Locked` (a tag: the editor will not pick or move it); both registered as scene components. The Hierarchy has **H** (hide) and **L** (lock) buttons on every row, and a click on a selected row applies to the whole selection. Hidden and locked entities cannot be picked in the Viewport.
-- Editor: Viewport shows the logical screen size, and a *Tile size* button sets the snap grid to the scene's tile size.
 
 ### Fixed
 - **MSVC 14.51**: braces on the `std::array` initialisers in `grid/wander.cpp` and the editor's `prefabs.cpp` that C5246 turned into errors under `/Wall /WX`.

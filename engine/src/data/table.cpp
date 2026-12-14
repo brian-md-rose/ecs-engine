@@ -4,6 +4,7 @@
 #include <cmath>
 #include <unordered_set>
 
+#include "core/assetsource.hpp"
 #include "core/files.hpp"
 #include "core/text.hpp"
 
@@ -161,7 +162,7 @@ namespace engine::data
 		{
 			const std::string& name = entries[i].table->Name();
 			const std::filesystem::path file = folder / (name + ".json");
-			core::JsonResult parsed = core::LoadJson(file);
+			core::JsonResult parsed = core::LoadAssetJson(file);
 			if (!parsed.value)
 			{
 				issues.errors.push_back({name, core::FormatError(file.string(), parsed.error)});
@@ -211,9 +212,7 @@ namespace engine::data
 	{
 		for (Entry& entry : entries)
 		{
-			std::error_code error;
-			const auto time = std::filesystem::last_write_time(folder / (entry.table->Name() + ".json"), error);
-			entry.stamp = error ? std::nullopt : std::optional(time);
+			entry.stamp = core::Assets().Stamp(folder / (entry.table->Name() + ".json"));
 			entry.looked = true;
 		}
 	}
@@ -223,10 +222,7 @@ namespace engine::data
 		for (const Entry& entry : entries)
 		{
 			if (!entry.looked) return true;
-			std::error_code error;
-			const auto time = std::filesystem::last_write_time(folder / (entry.table->Name() + ".json"), error);
-			const std::optional<std::filesystem::file_time_type> now = error ? std::nullopt : std::optional(time);
-			if (now != entry.stamp) return true;
+			if (core::Assets().Stamp(folder / (entry.table->Name() + ".json")) != entry.stamp) return true;
 		}
 		return false;
 	}

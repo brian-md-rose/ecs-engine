@@ -5,11 +5,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <fstream>
 #include <limits>
+#include <utility>
 
 #include "audio/mixing.hpp"
 #include "audio/soundfile.hpp"
+#include "core/assetsource.hpp"
 #include "vorbis.hpp"
 
 namespace engine::audio
@@ -22,25 +23,16 @@ namespace engine::audio
 	std::unique_ptr<MusicTrack> MusicTrack::Open(std::uint32_t device, const std::filesystem::path& path,
 	                                             std::string& error)
 	{
-		std::error_code ec;
-		const std::uintmax_t size = std::filesystem::file_size(path, ec);
-		if (ec || size == 0 || size > kMaxSoundFileBytes ||
-		    size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max()))
+		core::BytesResult read = core::ReadAssetBytes(path, kMaxSoundFileBytes);
+		if (!read.bytes || read.bytes->empty() ||
+		    read.bytes->size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
 		{
-			error = path.string() + ": can't read the music file";
+			error = path.string() + ": can't read the music file" + (read.bytes ? "" : " (" + read.error + ")");
 			return nullptr;
 		}
 
 		std::unique_ptr<MusicTrack> track(new MusicTrack());
-		track->file.resize(static_cast<std::size_t>(size));
-		{
-			std::ifstream in(path, std::ios::binary);
-			if (!in.read(reinterpret_cast<char*>(track->file.data()), static_cast<std::streamsize>(track->file.size())))
-			{
-				error = path.string() + ": can't read the music file";
-				return nullptr;
-			}
-		}
+		track->file = std::move(*read.bytes);
 
 		int vorbisError = 0;
 		track->decoder =

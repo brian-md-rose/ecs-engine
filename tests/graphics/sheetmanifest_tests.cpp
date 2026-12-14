@@ -4,10 +4,12 @@
 #include <fstream>
 #include <string>
 
+#include "core/assetsource.hpp"
 #include "graphics/font.hpp"
 #include "graphics/image.hpp"
 #include "graphics/imagefile.hpp"
 #include "graphics/sheetmanifest.hpp"
+#include "memorysource.hpp"
 
 namespace
 {
@@ -203,4 +205,48 @@ TEST_CASE("Sprite names may be UTF-8, which is how a font sheet names its non-AS
 	CHECK(result.sheet->Find("\xD0\x96") != nullptr);
 	CHECK(engine::graphics::GlyphNameCodePoint(result.sheet->sprites[0].name) == char32_t{0x416});
 	CHECK(engine::graphics::GlyphNameCodePoint(result.sheet->sprites[1].name) == char32_t{0xE9});
+}
+
+TEST_CASE("A PNG loads from bytes in memory", "[graphics][image][assets]")
+{
+	const TempFolder folder("frommemory");
+	const Image original = TwoTone(6, 3);
+	Save(original, folder.path / "a.png");
+	std::ifstream in(folder.path / "a.png", std::ios::binary);
+	const engine::core::ByteBuffer bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+	REQUIRE_FALSE(bytes.empty());
+
+	const engine::graphics::ImageResult loaded = engine::graphics::LoadImageFromMemory(bytes);
+	REQUIRE(loaded.image.has_value());
+	CHECK(loaded.image->Width() == 6);
+	CHECK(loaded.image->At(5, 2) == kBlue);
+	CHECK(loaded.image->At(0, 0) == kHalf);
+
+	CHECK_FALSE(engine::graphics::LoadImageFromMemory({}).image.has_value());
+	const engine::core::ByteBuffer junk{1, 2, 3, 4, 5, 6, 7, 8};
+	CHECK_FALSE(engine::graphics::LoadImageFromMemory(junk).image.has_value());
+	const engine::core::ByteBuffer cut(bytes.begin(), bytes.begin() + 20);
+	CHECK_FALSE(engine::graphics::LoadImageFromMemory(cut).image.has_value());
+}
+
+TEST_CASE("A sheet manifest and its PNGs load from the asset source with nothing on disk", "[graphics][sheet][assets]")
+{
+	const TempFolder folder("sheetmemory");
+	Save(TwoTone(4, 2), folder.path / "pic.png");
+	std::ifstream in(folder.path / "pic.png", std::ios::binary);
+	const engine::core::ByteBuffer png((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+
+	const std::filesystem::path root = "pack/sprites";
+	engine::test::MemorySource memory;
+	memory.Put(root / "pic.png", png);
+	memory.Put(root / "all.sheet", "sprite thing pic.png 4 2\n");
+	const engine::core::ScopedAssetSource scope(memory);
+
+	const PixelSheetResult result = engine::graphics::LoadSheetFile(root / "all.sheet");
+	INFO(result.error.message);
+	REQUIRE(result.sheet.has_value());
+	CHECK(result.sheet->Find("thing") != nullptr);
+	CHECK(memory.Reads(root / "pic.png") == 1);
+
+	CHECK_FALSE(engine::graphics::LoadImage(root / "missing.png").image.has_value());
 }

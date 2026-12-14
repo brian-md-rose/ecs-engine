@@ -8,6 +8,7 @@
 #include <system_error>
 
 #include "core/assert.hpp"
+#include "core/assetsource.hpp"
 #include "core/files.hpp"
 
 namespace engine::core
@@ -644,6 +645,13 @@ namespace engine::core
 	JsonResult LoadJson(const std::filesystem::path& file)
 	{
 		const std::optional<std::string> text = ReadTextFile(file);
+		if (!text) return {.value = std::nullopt, .error = {.line = 0, .column = 0, .message = "can't read the file"}};
+		return ParseJson(*text);
+	}
+
+	JsonResult LoadAssetJson(const std::filesystem::path& file)
+	{
+		const std::optional<std::string> text = ReadAssetText(file);
 		if (!text) return {.value = std::nullopt, .error = {.line = 0, .column = 0, .message = "can't read the file"}};
 		return ParseJson(*text);
 	}
