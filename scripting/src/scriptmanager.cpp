@@ -549,29 +549,21 @@ namespace engine::scripting
 	// which also rejects a table that contains itself.
 	bool ScriptManager::IsPlainData(const sol::object& value, int depth)
 	{
-		switch (value.get_type())
-		{
-		case sol::type::lua_nil:
-		case sol::type::boolean:
-		case sol::type::number:
-		case sol::type::string:
+		const sol::type type = value.get_type();
+		// An if-chain, not a switch: MSVC's /Wall (C4061) wants every sol::type listed in a switch.
+		if (type == sol::type::lua_nil || type == sol::type::boolean || type == sol::type::number ||
+		    type == sol::type::string)
 			return true;
-		case sol::type::table:
+		if (type != sol::type::table || depth > 16) return false;
+		const sol::table table = value.as<sol::table>();
+		bool ok = true;
+		table.for_each([&](const sol::object& key, const sol::object& item)
 		{
-			if (depth > 16) return false;
-			const sol::table table = value.as<sol::table>();
-			bool ok = true;
-			table.for_each([&](const sol::object& key, const sol::object& item)
-			{
-				const sol::type keyType = key.get_type();
-				if (keyType != sol::type::string && keyType != sol::type::number) ok = false;
-				if (ok && !IsPlainData(item, depth + 1)) ok = false;
-			});
-			return ok;
-		}
-		default:
-			return false;
-		}
+			const sol::type keyType = key.get_type();
+			if (keyType != sol::type::string && keyType != sol::type::number) ok = false;
+			if (ok && !IsPlainData(item, depth + 1)) ok = false;
+		});
+		return ok;
 	}
 
 	std::optional<sol::table> ScriptManager::CaptureState(ecs::Entity entity)
