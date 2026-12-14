@@ -819,9 +819,10 @@ TEST_CASE("The instruction budget covers script loading and nested calls", "[scr
 	CHECK_FALSE(state.Evaluate("scripts/loop.lua", error).has_value());
 	CHECK(error.find("instruction budget exceeded") != std::string::npos);
 	// A call made from inside a call shares the outer budget instead of getting a fresh one.
-	REQUIRE(state.ExecuteString("function inner() local n = 0 for i = 1, 6000 do n = n + 1 end end"));
-	REQUIRE(state.ExecuteString("function outer() inner() inner() end"));
-	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("outer"), error));
+	REQUIRE(state.ExecuteString("function inner() local n = 0 for i = 1, 2000 do n = n + 1 end end"));
+	REQUIRE(state.ExecuteString("function outer() inner() inner() inner() end"));
+	CHECK(state.Call(state.Lua().get<sol::object>("inner"), error));       // one call fits the budget alone
+	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("outer"), error)); // three together do not
 }
 
 TEST_CASE("The instruction budget covers coroutines", "[scripting]")
