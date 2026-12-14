@@ -799,7 +799,7 @@ TEST_CASE("The instruction budget applies to ExecuteString and Call", "[scriptin
 	ScriptState state;
 	state.SetInstructionBudget(10000);
 	CHECK_FALSE(state.ExecuteString("while true do end"));
-	CHECK(state.ExecuteString("x = 1")); // the hook is gone again after the failed call
+	CHECK(state.ExecuteString("x = 1")); // the budget is disarmed after the failed call
 	std::string error;
 	REQUIRE(state.ExecuteString("function spin() while true do end end"));
 	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("spin"), error));
@@ -827,12 +827,11 @@ TEST_CASE("The instruction budget covers script loading and nested calls", "[scr
 TEST_CASE("The instruction budget covers coroutines", "[scripting]")
 {
 	ScriptState state;
-	// Created while no budget is set, resumed (and looping) inside a budgeted call.
+	state.SetInstructionBudget(10000); // before the coroutines exist, so they copy the hook
 	REQUIRE(state.ExecuteString("co = coroutine.create(function() while true do end end)"));
-	state.SetInstructionBudget(10000);
-	CHECK_FALSE(state.ExecuteString("assert(coroutine.resume(co))"));
-	// Created inside a budgeted call; later work with the budget off must not trip a stale hook.
 	REQUIRE(state.ExecuteString("co2 = coroutine.wrap(function() for i = 1, 5000 do end return 1 end)"));
+	CHECK_FALSE(state.ExecuteString("assert(coroutine.resume(co))"));
+	// With the budget off, a coroutine that still carries the hook runs normally.
 	state.SetInstructionBudget(0);
 	CHECK(state.ExecuteString("assert(co2() == 1)"));
 	// A script cannot swallow the error with resume and carry on.
@@ -859,6 +858,10 @@ TEST_CASE("Scripts declaring a newer API version are refused", "[scripting]")
 {
 	Rig rig;
 	rig.source.Put("new.lua", "local N = { ApiVersion = 99 } function N:OnFixedUpdate() ran = true end return N");
+	rig.source.Put("text.lua", "local T = { ApiVersion = \"2\" } function T:OnFixedUpdate() text = true end return T");
+	rig.source.Put("nan.lua", "local T = { ApiVersion = 0/0 } function T:OnFixedUpdate() nan = true end return T");
+	rig.Spawn("text.lua");
+	rig.Spawn("nan.lua");
 	rig.source.Put("current.lua",
 	               "local C = { ApiVersion = Script.ApiVersion } function C:OnFixedUpdate() ok = true end return C");
 	rig.Spawn("new.lua");
@@ -866,5 +869,7 @@ TEST_CASE("Scripts declaring a newer API version are refused", "[scripting]")
 	rig.Update();
 	CHECK(rig.Manager().State().Lua().get<sol::object>("ran").get_type() == sol::type::lua_nil);
 	CHECK(rig.Manager().State().Lua()["ok"].get<bool>());
+	CHECK(rig.Manager().State().Lua().get<sol::object>("text").get_type() == sol::type::lua_nil);
+	CHECK(rig.Manager().State().Lua().get<sol::object>("nan").get_type() == sol::type::lua_nil);
 	CHECK(rig.Manager().State().Lua()["Script"]["ApiVersion"].get<int>() == scripting::kScriptApiVersion);
 }

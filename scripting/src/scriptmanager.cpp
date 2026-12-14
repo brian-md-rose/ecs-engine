@@ -204,10 +204,11 @@ namespace engine::scripting
 	bool ScriptManager::AcceptsApiVersion(const std::string& asset, const sol::table& definition)
 	{
 		const sol::object declared = definition.get<sol::object>("ApiVersion");
-		if (!declared.is<double>() || declared.as<double>() <= kScriptApiVersion) return true;
+		if (declared.get_type() == sol::type::lua_nil) return true;
+		if (declared.is<double>() && declared.as<double>() <= kScriptApiVersion) return true;
 		core::LogError("[LUA ERROR] Script " + asset + " needs script API version " +
-		               std::to_string(declared.as<double>()) + "; this build provides " +
-		               std::to_string(kScriptApiVersion));
+		               (declared.is<double>() ? std::to_string(declared.as<double>()) : std::string("a non-number")) +
+		               "; this build provides " + std::to_string(kScriptApiVersion));
 		return false;
 	}
 

@@ -89,7 +89,7 @@ Reloading rebuilds every instance of that script. The sequence for each one is: 
 
 ## Limits, API version and trust
 
-`ScriptState::SetInstructionBudget(n)` limits each outermost callback (or `ExecuteString`) to about `n` Lua VM instructions. A script that exceeds it gets an "instruction budget exceeded" error, which is handled like any callback error (that instance is disabled, the others keep running). `0` means no limit. The budget is shared by coroutines, including ones created earlier. It does not time native work: a single long call into C++ or a huge string operation is not interrupted.
+`ScriptState::SetInstructionBudget(n)` limits each outermost callback (or `ExecuteString`) to about `n` Lua VM instructions. A script that exceeds it gets an "instruction budget exceeded" error, which is handled like any callback error (that instance is disabled, the others keep running). `0` means no limit. The budget is shared by coroutines created after it was set (set it before loading scripts). It does not time native work: a single long call into C++ or a huge string operation is not interrupted.
 
 `SetMemoryLimit(bytes)` caps the Lua VM's heap. Past the limit allocation fails and the script gets an out-of-memory error instead of the process growing without bound. `MemoryUsed()` reports the current use. `0` means no limit.
 

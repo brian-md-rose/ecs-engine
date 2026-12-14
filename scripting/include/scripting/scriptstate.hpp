@@ -73,7 +73,9 @@ namespace engine::scripting
 		// The memory limit is the total bytes Lua may hold for this VM, counting the standard libraries and every
 		// loaded script. An allocation past it fails inside the script with "not enough memory". A limit below what is
 		// already in use makes every further allocation fail until garbage collection frees some.
-		void SetInstructionBudget(std::uint64_t instructions) noexcept { instructionBudget = instructions; }
+		// The counting hook is only installed once a budget is set, so scripts pay nothing before that. Coroutines copy
+		// the hook when created: set the budget before loading scripts, or coroutines made earlier stay unbudgeted.
+		void SetInstructionBudget(std::uint64_t instructions) noexcept;
 		void SetMemoryLimit(std::size_t bytes) noexcept { memory.limit = bytes; }
 		[[nodiscard]] std::size_t MemoryUsed() const noexcept { return memory.used; }
 

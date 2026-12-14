@@ -28,7 +28,8 @@ namespace engine::scripting
 			return grown;
 		}
 
-		constexpr int kHookInterval = 100; // instructions between hook calls; the budget is accurate to this many
+		constexpr std::uint64_t kHookInterval =
+		    100; // instructions between hook calls; the budget is accurate to this many
 
 		// Runs every kHookInterval instructions on any thread (coroutines copy the hook from their creator). Spends the
 		// shared budget while one is armed, and raises a Lua error when it is gone.
@@ -76,13 +77,21 @@ namespace engine::scripting
 		if (owner.callDepth == 0) owner.memory.budgetActive = false;
 	}
 
+	void ScriptState::SetInstructionBudget(std::uint64_t instructions) noexcept
+	{
+		instructionBudget = instructions;
+		if (instructions > 0)
+			lua_sethook(lua.lua_state(), BudgetHook, LUA_MASKCOUNT, static_cast<int>(kHookInterval));
+		else
+			lua_sethook(lua.lua_state(), nullptr, 0, 0);
+	}
+
 	ScriptState::ScriptState() : lua(sol::default_at_panic, &LimitedAlloc, &memory)
 	{
 		lua.open_libraries(sol::lib::base, sol::lib::coroutine, sol::lib::math, sol::lib::string, sol::lib::table);
 		// The base library includes filesystem helpers even when io and package are closed.
 		lua["dofile"] = sol::lua_nil;
 		lua["loadfile"] = sol::lua_nil;
-		lua_sethook(lua.lua_state(), BudgetHook, LUA_MASKCOUNT, kHookInterval);
 		tracebackHandler = sol::make_object(lua, &AddTraceback);
 	}
 
