@@ -2,8 +2,8 @@
 rem Packs a folder of assets into one pack file with engine_pack.exe (docs/asset-packs.md).
 rem
 rem Usage: scripts\pack-assets.bat [assets folder [output.pak [key file key id]]]
-rem   scripts\pack-assets.bat                                    game\assets -> build\assets.pak
-rem   scripts\pack-assets.bat game\assets out\assets.pak         pack without a key
+rem   scripts\pack-assets.bat                                    game\assets -> build\assets.pak (plain, readable)
+rem   scripts\pack-assets.bat game\assets out\assets.pak         plain pack (--no-encrypt), readable in a text editor
 rem   scripts\pack-assets.bat game\assets out\assets.pak game.packkey 1   encrypted with that key and id
 rem   scripts\pack-assets.bat --make-key game.packkey            writes a new key file (won't overwrite)
 rem
@@ -33,7 +33,7 @@ if "%OUTPUT%"=="" set "OUTPUT=build\assets.pak"
 for %%d in ("%OUTPUT%") do if not exist "%%~dpd" mkdir "%%~dpd"
 
 if "%~3"=="" (
-    "%PACKER%" "%FOLDER%" "%OUTPUT%"
+    "%PACKER%" --no-encrypt "%FOLDER%" "%OUTPUT%"
 ) else (
     if "%~4"=="" goto usage
     "%PACKER%" --key "%~3" --key-id %~4 "%FOLDER%" "%OUTPUT%"

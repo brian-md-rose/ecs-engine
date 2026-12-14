@@ -5,6 +5,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <random>
 #include <system_error>
 #include <utility>
 
@@ -253,6 +254,41 @@ namespace engine::core
 		}
 		key.id = id;
 		return key;
+	}
+
+	bool WritePackKeyFile(const std::filesystem::path& file, std::string& error)
+	{
+		std::error_code code;
+		if (std::filesystem::exists(file, code))
+		{
+			error = file.string() + " already exists; not overwriting a key";
+			return false;
+		}
+		std::random_device random;
+		std::string hex;
+		for (int i = 0; i < 32; ++i)
+		{
+			static constexpr char digits[] = "0123456789abcdef";
+			const unsigned byte = random() & 0xFFU;
+			hex += digits[byte >> 4];
+			hex += digits[byte & 0xFU];
+		}
+		{
+			std::ofstream create(file, std::ios::binary); // made empty first so it can be limited to the owner before the key goes in
+		}
+		std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+		                             std::filesystem::perm_options::replace, code);
+		std::ofstream out(file, std::ios::binary | std::ios::trunc);
+		out << hex << '\n';
+		out.flush();
+		if (!out)
+		{
+			out.close();
+			std::filesystem::remove(file, code); // no empty or cut-off key left to be mistaken for one
+			error = "can't write " + file.string();
+			return false;
+		}
+		return true;
 	}
 
 	std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id, std::string& error)

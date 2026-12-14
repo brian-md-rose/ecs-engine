@@ -58,6 +58,10 @@ namespace engine::core
 	// A key from 64 hexadecimal digits (surrounding whitespace is ignored). Nothing if the text isn't that or `id` is 0.
 	[[nodiscard]] std::optional<PackKey> ParsePackKey(std::string_view hex, std::uint32_t id);
 
+	// Writes a new random key (64 hexadecimal digits and a newline) to `file`, limited to its owner where the system
+	// has such permissions. Refuses to overwrite a file. False, with the reason in `error`, if it can't.
+	bool WritePackKeyFile(const std::filesystem::path& file, std::string& error);
+
 	// Reads a key file (64 hex digits, see ParsePackKey) from disk, as a plain file, not an asset. Nothing, with the
 	// reason in `error`, if it can't be read or isn't a key.
 	[[nodiscard]] std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id,

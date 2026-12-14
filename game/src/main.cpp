@@ -42,7 +42,7 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 	if (std::filesystem::exists(exeFolder / "assets.pak", packStatus))
 	{
 		std::string packError;
-		// With a key built in (ENGINE_PACK_KEY_FILE) only a pack sealed with it opens; without one only a plain pack.
+		// With a key built in (ENGINE_PACK_KEY_FILE) only a pack sealed with it opens; without one, only a plain pack.
 		const engine::core::PackKey* key = nullptr;
 #ifdef GAME_PACK_KEY_HEX
 		const std::optional<engine::core::PackKey> packKey = engine::core::ParsePackKey(GAME_PACK_KEY_HEX, GAME_PACK_KEY_ID);

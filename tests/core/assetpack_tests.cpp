@@ -724,3 +724,21 @@ TEST_CASE("UseAssetPack opens a sealed pack with the game's key", "[core][pack][
 	CHECK(ReadAssetText(root / "data" / "greeting.txt") == "sealed hello");
 	ReleaseAssetPack();
 }
+
+TEST_CASE("WritePackKeyFile writes a fresh random key and never overwrites one", "[core][pack][crypto]")
+{
+	const TempFolder folder("writekey");
+	std::string error;
+	REQUIRE(WritePackKeyFile(folder.path / "a.packkey", error));
+	REQUIRE(WritePackKeyFile(folder.path / "b.packkey", error));
+	const auto a = ReadPackKeyFile(folder.path / "a.packkey", 1, error);
+	const auto b = ReadPackKeyFile(folder.path / "b.packkey", 1, error);
+	REQUIRE(a.has_value());
+	REQUIRE(b.has_value());
+	CHECK(a->bytes != b->bytes); // not the same key twice
+
+	CHECK_FALSE(WritePackKeyFile(folder.path / "a.packkey", error));
+	CHECK(Contains(error, "already exists"));
+	CHECK(ReadPackKeyFile(folder.path / "a.packkey", 1, error)->bytes == a->bytes); // untouched
+	CHECK_FALSE(WritePackKeyFile(folder.path / "no-such-folder" / "k", error));
+}

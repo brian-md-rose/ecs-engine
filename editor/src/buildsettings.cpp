@@ -214,11 +214,37 @@ namespace engine::editor
 				ImGui::SetTooltip("One file instead of an assets folder; the game reads it when it sits next to the exe");
 			if (state.settings.packAssets)
 			{
-				ImGui::InputText("Key file (optional)", &state.settings.keyFile);
+				changed |= ImGui::Checkbox("Encrypt assets.pak", &state.settings.encryptPack);
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip("Hides the file names and contents so the pack isn't readable in a text editor, and "
+					                  "refuses a changed pack. Needs a key file (Generate key makes one).");
+			}
+			if (state.settings.packAssets && state.settings.encryptPack)
+			{
+				ImGui::InputText("Key file", &state.settings.keyFile);
 				changed |= ImGui::IsItemDeactivatedAfterEdit();
 				if (ImGui::IsItemHovered())
-					ImGui::SetTooltip("Encrypts assets.pak. Make one with engine_pack --make-key; the game must be built "
-					                  "with the same key (ENGINE_PACK_KEY_FILE). Keep it out of git.");
+					ImGui::SetTooltip("The game must be built with the same key (-DENGINE_PACK_KEY_FILE=<this file>). "
+					                  "Keep it secret and out of git; lose it and the pack can't be remade.");
+				ImGui::SameLine();
+				ImGui::BeginDisabled(state.config.settingsFile.empty());
+				if (ImGui::Button("Generate key"))
+				{
+					// Next to the editor's settings, outside the project, so it isn't committed by accident.
+					const fs::path keyFile = state.config.settingsFile.parent_path() / "assets.packkey";
+					std::string keyError;
+					if (core::ReadPackKeyFile(keyFile, 1, keyError) || core::WritePackKeyFile(keyFile, keyError))
+					{
+						state.settings.keyFile = keyFile.string();
+						changed = true;
+					}
+					else
+						core::LogError("Could not make a key: " + keyError);
+				}
+				ImGui::EndDisabled();
+				if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+					ImGui::SetTooltip("Makes a new random key next to the editor's settings and uses it (an existing "
+					                  "assets.packkey there is used as it is).");
 				int keyId = static_cast<int>(state.settings.keyId); // ids are kept within int's range (see LoadBuildSettings)
 				if (ImGui::InputInt("Key id", &keyId)) state.settings.keyId = keyId < 1 ? 1U : static_cast<std::uint32_t>(keyId);
 				changed |= ImGui::IsItemDeactivatedAfterEdit();
@@ -300,6 +326,8 @@ namespace engine::editor
 		settings.outputFolder = text("outputFolder");
 		if (const core::JsonValue* pack = root.Find("packAssets"); pack != nullptr && pack->AsBool())
 			settings.packAssets = *pack->AsBool();
+		if (const core::JsonValue* encrypt = root.Find("encryptPack"); encrypt != nullptr && encrypt->AsBool())
+			settings.encryptPack = *encrypt->AsBool();
 		settings.keyFile = text("keyFile");
 		if (const core::JsonValue* id = root.Find("keyId"); id != nullptr && id->AsDouble())
 		{
@@ -320,6 +348,7 @@ namespace engine::editor
 		root.Set("gameExe", settings.gameExe);
 		root.Set("outputFolder", settings.outputFolder);
 		root.Set("packAssets", settings.packAssets);
+		root.Set("encryptPack", settings.encryptPack);
 		root.Set("keyFile", settings.keyFile);
 		root.Set("keyId", static_cast<double>(settings.keyId));
 		return core::WriteJson(file, root);
@@ -342,6 +371,20 @@ namespace engine::editor
 			if (!fs::is_regular_file(settings.gameExe, error)) problems.push_back("No such file: " + settings.gameExe);
 		}
 		if (settings.outputFolder.empty()) problems.emplace_back("Give an output folder.");
+		if (settings.packAssets && settings.encryptPack)
+		{
+			std::error_code error;
+			if (settings.keyFile.empty())
+				problems.emplace_back("Encrypt assets.pak needs a key file: click Generate key, or untick Encrypt.");
+			else if (!fs::is_regular_file(settings.keyFile, error))
+				problems.push_back("No such key file: " + settings.keyFile);
+			else
+			{
+				std::string keyError;
+				if (!core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError))
+					problems.push_back(keyError);
+			}
+		}
 		return problems;
 	}
 
@@ -421,8 +464,9 @@ namespace engine::editor
 
 		std::vector<std::string> files;
 		core::PackWriter pack;
-		if (settings.packAssets && !settings.keyFile.empty())
+		if (settings.packAssets && settings.encryptPack)
 		{
+			if (settings.keyFile.empty()) return fail("Encrypt assets.pak needs a key file. Generate one, or untick Encrypt.");
 			std::string keyError;
 			const std::optional<core::PackKey> key =
 			    core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError);

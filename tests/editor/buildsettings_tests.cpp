@@ -3,6 +3,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 #include "core/assetpack.hpp"
@@ -62,6 +63,7 @@ namespace
 			settings.gameExe = (root / "bin" / "game.exe").string();
 			settings.outputFolder = (root / "out").string();
 			settings.packAssets = false; // most tests look at the copied files; the pack tests turn it on
+			settings.encryptPack = false; // and at plain packs; the encryption tests turn it on
 			return settings;
 		}
 	};
@@ -344,6 +346,7 @@ TEST_CASE("A key file makes the package's assets.pak encrypted", "[buildsettings
 	Write(box.root / "game.packkey", hex + "\n");
 	BuildSettings settings = box.Settings();
 	settings.packAssets = true;
+	settings.encryptPack = true;
 	settings.keyFile = (box.root / "game.packkey").string();
 	settings.keyId = 4;
 	const PackageResult result = PackageGame(box.Config(), settings);
@@ -382,4 +385,49 @@ TEST_CASE("The key file and id are saved with the settings", "[buildsettings][pa
 	CHECK(LoadBuildSettings(box.root / "old.json").keyId == 1); // 0 isn't a key id
 	Write(box.root / "big.json", R"({ "scenes": ["title"], "keyId": 4000000000 })");
 	CHECK(LoadBuildSettings(box.root / "big.json").keyId == 1); // the panel's number box is an int
+}
+
+TEST_CASE("Encrypting needs a generated key file; unticking it writes a plain, readable pack", "[buildsettings][pack][crypto]")
+{
+	const Sandbox box;
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	CHECK(BuildSettings{}.encryptPack); // on by default
+	const fs::path pak = box.root / "out" / "assets.pak";
+	const auto contents = [&]
+	{
+		std::ifstream in(pak, std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	};
+
+	// Encrypt on, no key: refused, with a reason, and nothing written.
+	settings.encryptPack = true;
+	settings.keyFile.clear();
+	CHECK_FALSE(BuildProblems(settings, {"title", "level1"}).empty());
+	const PackageResult refused = PackageGame(box.Config(), settings);
+	CHECK_FALSE(refused.ok);
+	CHECK(refused.message.find("key file") != std::string::npos);
+	CHECK_FALSE(fs::exists(pak));
+
+	// A generated key: encrypted, names hidden.
+	const fs::path keyFile = box.root / "assets.packkey";
+	std::string keyError;
+	REQUIRE(engine::core::WritePackKeyFile(keyFile, keyError));
+	settings.keyFile = keyFile.string();
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	CHECK(contents().find("title.json") == std::string::npos);
+	CHECK(contents().find("scenes/") == std::string::npos);
+
+	// Unticked: a plain pack that opens with no key.
+	settings.encryptPack = false;
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	CHECK(contents().find("scenes/title.json") != std::string::npos);
+	std::string error;
+	CHECK(engine::core::AssetPack::OpenFile(pak, error) != nullptr);
+
+	const fs::path file = box.root / "settings.json";
+	REQUIRE(SaveBuildSettings(file, settings));
+	CHECK_FALSE(LoadBuildSettings(file).encryptPack);
+	Write(box.root / "old.json", R"({ "scenes": ["title"] })");
+	CHECK(LoadBuildSettings(box.root / "old.json").encryptPack); // settings from before the option
 }

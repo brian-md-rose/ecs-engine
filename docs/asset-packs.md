@@ -64,10 +64,15 @@ Compression is reserved for later; a pack that sets it is refused. Flags bit 0 m
 
 ## Encrypting a pack
 
+An encrypted pack shows only noise in a text editor, and the engine refuses one that has been changed. It needs a key
+that **you generate**; the engine has no built-in key. A plain pack (`engine_pack --no-encrypt`, or Build settings with
+**Encrypt assets.pak** unticked) is readable in a text editor.
+
 1. Make a key file once: `engine_pack --make-key game.packkey` (64 hexadecimal digits; it won't overwrite a file).
    Keep it secret and out of git (`*.packkey` is ignored; the sample game also passes it to the compiler, so it shows up in the CMake cache, `compile_commands.json` and verbose build logs: don't publish those). Lose it and you can't repack the same game.
-2. Pack with it: `engine_pack --key game.packkey --key-id 1 assets assets.pak`, or `KEY_FILE` and `KEY_ID` in
-   `engine_add_pack`, or the editor's Build settings **Key file** and **Key id** boxes. The key id is a number that names
+2. Pack with it: `engine_pack --key game.packkey --key-id 1 assets assets.pak` (`engine_pack` makes you choose a key or
+   `--no-encrypt`), or `KEY_FILE` and `KEY_ID` in `engine_add_pack`, or the editor's Build settings: **Encrypt assets.pak**
+   is on by default and needs a **Key file**; **Generate key** makes one next to the editor's settings and fills the box. The key id is a number that names
    the key (1 or more); raise it when you change the key.
 3. Build the game with the same key: `-DENGINE_PACK_GAME_ASSETS=ON -DENGINE_PACK_KEY_FILE=game.packkey
    -DENGINE_PACK_KEY_ID=1` for the sample game. In your own game pass the key to `UseAssetPack(pak, root, error, &key)`
@@ -76,6 +81,7 @@ Compression is reserved for later; a pack that sets it is refused. Flags bit 0 m
 How it works: the index (with every file name) and each file are sealed with XChaCha20-Poly1305 from the vendored
 Monocypher (`thirdparty/monocypher`), 40 bytes added per piece. A file is bound to its path, so a sealed file copied
 under another name fails to open, and the header can't be altered. The same files and key give the same bytes. A game
-**with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in. A game
-**without** a key opens only plain packs. Tamper detection, not signatures: someone who has the key can make a pack the
+**with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in.
+`UseAssetPack` with no key opens only plain packs. The editor's packaged game is a build you made, so build it with the
+same key (`-DENGINE_PACK_KEY_FILE`) or it refuses the encrypted pack. Tamper detection, not signatures: someone who has the key can make a pack the
 game accepts, and a user can still edit the executable itself. Signed packs are a possible later step.
