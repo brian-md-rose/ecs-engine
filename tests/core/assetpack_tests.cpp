@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -250,8 +251,8 @@ TEST_CASE("A pack that isn't one, or isn't one this engine reads, is refused wit
 	REQUIRE(AssetPack::OpenMemory(good, error) != nullptr); // the hand-built pack itself is fine
 
 	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 2)), "version 2"));
-	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 1)), "encryption"));
-	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 0, 7)), "encryption"));
+	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 1)), "has no key"));
+	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 0, 7)), "bad pack header"));
 }
 
 TEST_CASE("Every cut of a pack is refused cleanly", "[core][pack][fuzz]")
@@ -558,4 +559,168 @@ TEST_CASE("UseAssetPack makes a pack file the asset source, and a bad pack chang
 
 	ReleaseAssetPack(); // the default again for the other tests, and the file closed (Windows can't delete an open one)
 	CHECK_FALSE(ReadAssetText(root / "data" / "greeting.txt").has_value());
+}
+
+namespace
+{
+	PackKey MakeKey(std::uint32_t id, unsigned char seed)
+	{
+		PackKey key;
+		key.id = id;
+		for (std::size_t i = 0; i < key.bytes.size(); ++i) key.bytes[i] = static_cast<unsigned char>(seed + i * 7);
+		return key;
+	}
+
+	ByteBuffer SealedPack(const PackKey& key)
+	{
+		PackWriter writer;
+		std::string error;
+		REQUIRE(writer.SetKey(key));
+		REQUIRE(writer.Add("sprites/hero.png", Bytes("PNGDATA-hero"), error));
+		REQUIRE(writer.Add("scenes/title.json", Bytes(R"({ "name": "title" })"), error));
+		REQUIRE(writer.Add("levels.txt", Bytes("1 2 3"), error));
+		REQUIRE(writer.Add("empty.bin", {}, error));
+		return writer.Build();
+	}
+
+	std::string OpenErrorKey(ByteBuffer bytes, const PackKey* key)
+	{
+		std::string error;
+		const auto pack = AssetPack::OpenMemory(std::move(bytes), error, key);
+		CHECK(pack == nullptr);
+		CHECK_FALSE(error.empty());
+		return error;
+	}
+}
+
+TEST_CASE("ParsePackKey reads 64 hex digits and refuses anything else", "[core][pack][crypto]")
+{
+	const std::string hex = "000102030405060708090a0b0c0d0e0f101112131415161718191A1B1C1D1E1F";
+	const auto key = ParsePackKey("  " + hex + "\n", 5);
+	REQUIRE(key.has_value());
+	CHECK(key->id == 5);
+	CHECK(key->bytes[0] == 0);
+	CHECK(key->bytes[27] == 0x1B);
+	CHECK(key->bytes[31] == 0x1F);
+	CHECK_FALSE(ParsePackKey(hex, 0).has_value());
+	CHECK_FALSE(ParsePackKey(hex.substr(2), 5).has_value());
+	CHECK_FALSE(ParsePackKey(hex + "00", 5).has_value());
+	CHECK_FALSE(ParsePackKey("zz" + hex.substr(2), 5).has_value());
+	CHECK_FALSE(ParsePackKey("", 5).has_value());
+}
+
+TEST_CASE("A sealed pack round-trips with its key and is deterministic", "[core][pack][crypto]")
+{
+	const PackKey key = MakeKey(3, 1);
+	const ByteBuffer bytes = SealedPack(key);
+	CHECK(bytes == SealedPack(key));
+	CHECK(bytes != SealedPack(MakeKey(3, 2)));
+
+	// Neither the names nor the contents appear in the clear.
+	const std::string raw = Text(bytes);
+	CHECK(raw.find("hero") == std::string::npos);
+	CHECK(raw.find("PNGDATA") == std::string::npos);
+	CHECK(raw.find("levels.txt") == std::string::npos);
+
+	std::string error;
+	const auto pack = AssetPack::OpenMemory(bytes, error, &key);
+	INFO(error);
+	REQUIRE(pack != nullptr);
+	REQUIRE(pack->Entries().size() == 4);
+	CHECK(Text(*pack->Read("sprites/hero.png", kNoByteLimit).bytes) == "PNGDATA-hero");
+	CHECK(Text(*pack->Read("levels.txt", kNoByteLimit).bytes) == "1 2 3");
+	CHECK(pack->Read("empty.bin", kNoByteLimit).bytes->empty());
+	CHECK(pack->Read("sprites/hero.png", 5).error == "the file is too big");
+}
+
+TEST_CASE("A sealed pack and a plain pack are told apart by the key", "[core][pack][crypto]")
+{
+	const PackKey key = MakeKey(3, 1);
+	const ByteBuffer sealed = SealedPack(key);
+
+	CHECK(Contains(OpenErrorKey(sealed, nullptr), "has no key"));
+	const PackKey otherId = MakeKey(4, 1);
+	const PackKey otherBytes = MakeKey(3, 9);
+	CHECK(Contains(OpenErrorKey(sealed, &otherId), "another key"));
+	CHECK(Contains(OpenErrorKey(sealed, &otherBytes), "index has been changed"));
+	// A game with a key refuses a plain pack, so one can't be swapped in.
+	CHECK(Contains(OpenErrorKey(SamplePack(), &key), "only accepts"));
+
+	PackWriter writer;
+	CHECK_FALSE(writer.SetKey(MakeKey(0, 1)));
+}
+
+TEST_CASE("Changing any byte of a sealed pack is caught", "[core][pack][crypto][fuzz]")
+{
+	const PackKey key = MakeKey(3, 1);
+	const ByteBuffer good = SealedPack(key);
+	for (std::size_t position = 0; position < good.size(); ++position)
+	{
+		ByteBuffer bad = good;
+		bad[position] = static_cast<unsigned char>(bad[position] ^ 0x01);
+		std::string error;
+		const auto pack = AssetPack::OpenMemory(std::move(bad), error, &key);
+		INFO("position " << position);
+		if (pack == nullptr) continue;
+		// Only a byte that no check covers may survive (the header's reserved word); every file must still be right.
+		for (const AssetPack::Entry& entry : pack->Entries())
+		{
+			const BytesResult read = pack->Read(entry.path, kNoByteLimit);
+			if (!read.bytes) continue;
+			CHECK(read.bytes->size() == entry.size);
+		}
+	}
+	// Every cut is refused.
+	for (std::size_t length = 0; length < good.size(); ++length)
+	{
+		std::string error;
+		CHECK(AssetPack::OpenMemory(ByteBuffer(good.begin(), good.begin() + static_cast<std::ptrdiff_t>(length)), error, &key) ==
+		      nullptr);
+	}
+}
+
+TEST_CASE("A sealed file can't be moved to another path", "[core][pack][crypto]")
+{
+	const PackKey key = MakeKey(3, 1);
+	PackWriter writer;
+	std::string error;
+	REQUIRE(writer.SetKey(key));
+	REQUIRE(writer.Add("a.txt", Bytes("same size 1"), error));
+	REQUIRE(writer.Add("b.txt", Bytes("same size 2"), error));
+	ByteBuffer bytes = writer.Build();
+
+	std::string openError;
+	const auto pack = AssetPack::OpenMemory(bytes, openError, &key);
+	REQUIRE(pack != nullptr);
+	const AssetPack::Entry* a = pack->Find("a.txt");
+	const AssetPack::Entry* b = pack->Find("b.txt");
+	REQUIRE(a != nullptr);
+	REQUIRE(b != nullptr);
+	const std::size_t stored = static_cast<std::size_t>(a->size) + kPackSealOverhead;
+	// Overwrite b's sealed blob with a's: the blob is valid for a.txt only.
+	std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(a->offset), stored,
+	            bytes.begin() + static_cast<std::ptrdiff_t>(b->offset));
+	const auto swapped = AssetPack::OpenMemory(std::move(bytes), openError, &key);
+	REQUIRE(swapped != nullptr);
+	CHECK(swapped->Read("a.txt", kNoByteLimit).bytes.has_value());
+	CHECK_FALSE(swapped->Read("b.txt", kNoByteLimit).bytes.has_value());
+}
+
+TEST_CASE("UseAssetPack opens a sealed pack with the game's key", "[core][pack][crypto][packer]")
+{
+	const TempFolder folder("useassetpack_key");
+	const PackKey key = MakeKey(3, 1);
+	PackWriter writer;
+	std::string error;
+	REQUIRE(writer.SetKey(key));
+	REQUIRE(writer.Add("data/greeting.txt", Bytes("sealed hello"), error));
+	const std::filesystem::path pak = folder.path / "assets.pak";
+	REQUIRE(writer.WriteFile(pak, error));
+
+	const std::filesystem::path root = folder.path / "assets";
+	CHECK_FALSE(UseAssetPack(pak, root, error));
+	CHECK_FALSE(UseAssetPack(pak, root, error, nullptr));
+	REQUIRE(UseAssetPack(pak, root, error, &key));
+	CHECK(ReadAssetText(root / "data" / "greeting.txt") == "sealed hello");
+	ReleaseAssetPack();
 }

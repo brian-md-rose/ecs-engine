@@ -97,6 +97,9 @@ add_subdirectory(thirdparty/SDL EXCLUDE_FROM_ALL SYSTEM)
 # Ogg Vorbis decoding (one vendored C file, built without the engine's warning flags).
 add_subdirectory(thirdparty/stb_vorbis)
 
+# Encryption for asset packs (one vendored C file, built without the engine's warning flags).
+add_subdirectory(thirdparty/monocypher)
+
 add_subdirectory(engine)
 
 if(ENGINE_BUILD_PACKER)
@@ -177,6 +180,7 @@ block()
 
     engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/thirdparty/SDL "ThirdParty/SDL")
     engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/thirdparty/stb_vorbis "ThirdParty")
+    engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/thirdparty/monocypher "ThirdParty")
     if(ENGINE_BUILD_EDITOR)
         engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/editor "Engine")
     endif()

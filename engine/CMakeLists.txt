@@ -52,7 +52,7 @@ add_library(engine::core ALIAS engine_core)
 target_compile_definitions(engine_core PUBLIC $<$<CONFIG:Debug>:ENGINE_ENABLE_ASSERTS>)
 target_include_directories(engine_core PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_compile_features(engine_core PUBLIC cxx_std_20)
-target_link_libraries(engine_core PRIVATE engine::warnings)
+target_link_libraries(engine_core PRIVATE engine::warnings monocypher::monocypher)
 
 # Where ScreenshotDirectory looks first: the repository's screenshot folder. Only Debug (and RelWithDebInfo)
 # builds get it: Release and MinSizeRel always use the user's save folder, so a build you ship never writes into

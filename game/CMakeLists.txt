@@ -36,10 +36,40 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${GAME_SOURCES} ${GAME_HEADE
 # game reads them from that (docs/asset-packs.md). A stale assets/ folder from an earlier build is left alone but unused;
 # a stale assets.pak is removed when the copy is used again.
 option(ENGINE_PACK_GAME_ASSETS "Pack the game's assets into assets.pak instead of copying the folder" OFF)
+#
+# With ENGINE_PACK_KEY_FILE (a key file from `engine_pack --make-key`) the pack is encrypted and the key is built into
+# the game, which then only opens packs made with it. The key sits in the executable, so this keeps casual
+# browsing and tampering out, not a determined reverse engineer (docs/asset-packs.md). Keep the key file out of git.
+set(ENGINE_PACK_KEY_FILE "" CACHE FILEPATH "Key file that encrypts the game's assets.pak (needs ENGINE_PACK_GAME_ASSETS)")
+set(ENGINE_PACK_KEY_ID 1 CACHE STRING "Number that names the key (1 or more); change it when the key changes")
+set(GAME_PACK_KEY_ARGS)
+if(ENGINE_PACK_KEY_FILE)
+    if(NOT ENGINE_PACK_GAME_ASSETS)
+        message(FATAL_ERROR "ENGINE_PACK_KEY_FILE needs -DENGINE_PACK_GAME_ASSETS=ON")
+    endif()
+    if(NOT ENGINE_BUILD_PACKER)
+        message(FATAL_ERROR "ENGINE_PACK_KEY_FILE needs the packer: turn ENGINE_BUILD_PACKER on")
+    endif()
+    if(NOT EXISTS "${ENGINE_PACK_KEY_FILE}")
+        message(FATAL_ERROR "ENGINE_PACK_KEY_FILE ${ENGINE_PACK_KEY_FILE} doesn't exist (engine_pack --make-key <file> makes one)")
+    endif()
+    file(READ "${ENGINE_PACK_KEY_FILE}" GAME_PACK_KEY_HEX)
+    string(STRIP "${GAME_PACK_KEY_HEX}" GAME_PACK_KEY_HEX)
+    if(NOT GAME_PACK_KEY_HEX MATCHES "^[0-9a-fA-F]+$" OR NOT GAME_PACK_KEY_HEX MATCHES "^................................................................$")
+        message(FATAL_ERROR "${ENGINE_PACK_KEY_FILE} isn't a key (64 hexadecimal digits)")
+    endif()
+    if(NOT ENGINE_PACK_KEY_ID MATCHES "^[1-9][0-9]*$")
+        message(FATAL_ERROR "ENGINE_PACK_KEY_ID must be a whole number, 1 or more")
+    endif()
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ENGINE_PACK_KEY_FILE}")
+    target_compile_definitions(game PRIVATE GAME_PACK_KEY_HEX="${GAME_PACK_KEY_HEX}" GAME_PACK_KEY_ID=${ENGINE_PACK_KEY_ID}u)
+    set(GAME_PACK_KEY_ARGS KEY_FILE "${ENGINE_PACK_KEY_FILE}" KEY_ID ${ENGINE_PACK_KEY_ID})
+endif()
 if(ENGINE_PACK_GAME_ASSETS AND ENGINE_BUILD_PACKER)
     engine_add_pack(game_assets
         FOLDER ${CMAKE_CURRENT_SOURCE_DIR}/assets
-        OUTPUT $<TARGET_FILE_DIR:game>/assets.pak)
+        OUTPUT $<TARGET_FILE_DIR:game>/assets.pak
+        ${GAME_PACK_KEY_ARGS})
 else()
     if(ENGINE_PACK_GAME_ASSETS)
         message(WARNING "ENGINE_PACK_GAME_ASSETS is ON but ENGINE_BUILD_PACKER is OFF: copying the assets instead.")

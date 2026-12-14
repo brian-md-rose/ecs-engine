@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -19,6 +20,8 @@ namespace engine::editor
 		std::string gameExe;             // the game executable to copy (a path, as typed)
 		std::string outputFolder;        // the folder the package is written to (a path, as typed)
 		bool packAssets = true;          // write the assets as one assets.pak (core/assetpack.hpp) instead of an assets/ folder
+		std::string keyFile;             // optional: a key file (a path, as typed) that encrypts assets.pak; the game needs the same key
+		std::uint32_t keyId = 1;         // names the key (1 or more); the game refuses a pack with another id
 
 		friend bool operator==(const BuildSettings&, const BuildSettings&) = default;
 	};

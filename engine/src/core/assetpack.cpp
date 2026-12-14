@@ -3,9 +3,12 @@
 #include <algorithm>
 #include <array>
 #include <cstring>
+#include <fstream>
 #include <limits>
 #include <system_error>
 #include <utility>
+
+#include <monocypher.h>
 
 #include "core/files.hpp"
 
@@ -112,6 +115,92 @@ namespace engine::core
 			const std::size_t slash = path.rfind('/');
 			return slash == std::string_view::npos ? std::string_view{} : path.substr(0, slash);
 		}
+
+		using Key32 = std::array<unsigned char, 32>;
+		using Nonce24 = std::array<unsigned char, 24>;
+
+		// The two keys a pack key makes: one to seal with, one to make nonces from. Different keys for different jobs.
+		struct SubKeys
+		{
+			Key32 seal{};
+			Key32 nonce{};
+			~SubKeys()
+			{
+				crypto_wipe(seal.data(), seal.size());
+				crypto_wipe(nonce.data(), nonce.size());
+			}
+			SubKeys() = default;
+			SubKeys(const SubKeys&) = delete;
+			SubKeys& operator=(const SubKeys&) = delete;
+		};
+
+		void Derive(const PackKey& key, SubKeys& out)
+		{
+			const auto derive = [&key](std::string_view context, Key32& result)
+			{
+				crypto_blake2b_keyed(result.data(), result.size(), key.bytes.data(), key.bytes.size(),
+				                     reinterpret_cast<const std::uint8_t*>(context.data()), context.size());
+			};
+			derive("ecs-engine asset pack v1: sealing key", out.seal);
+			derive("ecs-engine asset pack v1: nonce key", out.nonce);
+		}
+
+		void PutLe64(std::string& out, std::uint64_t value)
+		{
+			for (unsigned shift = 0; shift < 64; shift += 8) out.push_back(static_cast<char>((value >> shift) & 0xFFU));
+		}
+
+		// The nonce for sealing `plain`: a keyed hash of what it is for and what it is, so the same thing always gets the
+		// same nonce (a same-named file with other contents gets another one). No random numbers are needed.
+		Nonce24 MakeNonce(const Key32& nonceKey, std::string_view domain, std::string_view path,
+		                  std::span<const unsigned char> plain)
+		{
+			std::string head(domain);
+			PutLe64(head, path.size());
+			crypto_blake2b_ctx ctx;
+			crypto_blake2b_keyed_init(&ctx, 24, nonceKey.data(), nonceKey.size());
+			crypto_blake2b_update(&ctx, reinterpret_cast<const std::uint8_t*>(head.data()), head.size());
+			crypto_blake2b_update(&ctx, reinterpret_cast<const std::uint8_t*>(path.data()), path.size());
+			if (!plain.empty()) crypto_blake2b_update(&ctx, plain.data(), plain.size());
+			Nonce24 nonce{};
+			crypto_blake2b_final(&ctx, nonce.data());
+			return nonce;
+		}
+
+		// nonce, tag, encrypted bytes.
+		void Seal(ByteWriter& out, const Key32& key, const Nonce24& nonce, std::span<const unsigned char> associated,
+		          std::span<const unsigned char> plain)
+		{
+			std::array<unsigned char, 16> tag{};
+			ByteBuffer cipher(plain.size());
+			crypto_aead_lock(cipher.data(), tag.data(), key.data(), nonce.data(), associated.data(), associated.size(),
+			                 plain.data(), plain.size());
+			out.PutBytes(nonce);
+			out.PutBytes(tag);
+			out.PutBytes(cipher);
+		}
+
+		// The plain bytes of a sealed piece (nonce, tag, encrypted bytes), or false if it was changed or isn't ours.
+		bool Unseal(const Key32& key, std::span<const unsigned char> associated, std::span<const unsigned char> sealed,
+		            ByteBuffer& plain)
+		{
+			if (sealed.size() < kPackSealOverhead) return false;
+			const unsigned char* nonce = sealed.data();
+			const unsigned char* tag = sealed.data() + 24;
+			const unsigned char* cipher = sealed.data() + kPackSealOverhead;
+			const std::size_t size = sealed.size() - kPackSealOverhead;
+			plain.resize(size);
+			return crypto_aead_unlock(plain.data(), tag, key.data(), nonce, associated.data(), associated.size(), cipher,
+			                          size) == 0;
+		}
+
+		// What a file's tag covers besides its bytes: its path and its size.
+		ByteBuffer FileAssociatedData(std::string_view path, std::uint64_t size)
+		{
+			std::string text(path);
+			PutLe64(text, size);
+			return ByteBuffer(text.begin(), text.end());
+		}
 	} // namespace
 
 	std::uint32_t Crc32(std::span<const unsigned char> bytes) noexcept
@@ -140,6 +229,53 @@ namespace engine::core
 		return true;
 	}
 
+	std::optional<PackKey> ParsePackKey(std::string_view hex, std::uint32_t id)
+	{
+		while (!hex.empty() && (hex.front() == ' ' || hex.front() == '\t' || hex.front() == '\r' || hex.front() == '\n'))
+			hex.remove_prefix(1);
+		while (!hex.empty() && (hex.back() == ' ' || hex.back() == '\t' || hex.back() == '\r' || hex.back() == '\n'))
+			hex.remove_suffix(1);
+		PackKey key;
+		if (id == 0 || hex.size() != key.bytes.size() * 2) return std::nullopt;
+		const auto digit = [](char c) -> int
+		{
+			if (c >= '0' && c <= '9') return c - '0';
+			if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+			if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+			return -1;
+		};
+		for (std::size_t i = 0; i < key.bytes.size(); ++i)
+		{
+			const int high = digit(hex[2 * i]);
+			const int low = digit(hex[2 * i + 1]);
+			if (high < 0 || low < 0) return std::nullopt;
+			key.bytes[i] = static_cast<unsigned char>(high * 16 + low);
+		}
+		key.id = id;
+		return key;
+	}
+
+	std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id, std::string& error)
+	{
+		if (id == 0)
+		{
+			error = "the key id must be 1 or more";
+			return std::nullopt;
+		}
+		std::ifstream in(file, std::ios::binary);
+		if (!in)
+		{
+			error = "can't read the key file " + file.string();
+			return std::nullopt;
+		}
+		std::string text(130, '\0'); // a key is 64 digits; read a little more to notice a longer file
+		in.read(text.data(), static_cast<std::streamsize>(text.size()));
+		text.resize(static_cast<std::size_t>(in.gcount()));
+		std::optional<PackKey> key = ParsePackKey(text, id);
+		if (!key) error = file.string() + " isn't a key (it must hold 64 hexadecimal digits)";
+		return key;
+	}
+
 	std::optional<std::string> PackPathOf(const std::filesystem::path& file, const std::filesystem::path& root)
 	{
 		const std::filesystem::path relative = file.lexically_normal().lexically_relative(root.lexically_normal());
@@ -149,6 +285,13 @@ namespace engine::core
 	}
 
 	// ---- PackWriter ----
+
+	bool PackWriter::SetKey(const PackKey& newKey)
+	{
+		if (newKey.id == 0) return false;
+		key = newKey;
+		return true;
+	}
 
 	bool PackWriter::Add(std::string_view path, std::span<const unsigned char> bytes, std::string& error)
 	{
@@ -173,15 +316,27 @@ namespace engine::core
 
 	ByteBuffer PackWriter::Build() const
 	{
-		std::uint64_t dataBytes = 0;
-		for (const auto& [path, bytes] : files) dataBytes += bytes.size();
+		SubKeys subKeys;
+		if (key) Derive(*key, subKeys);
 
+		// The files (sealed when there is a key) and the index describing them.
+		ByteBuffer data;
 		ByteBuffer index;
+		ByteWriter dataOut{data};
 		ByteWriter indexOut{index};
 		indexOut.Put32(static_cast<std::uint32_t>(files.size()));
-		std::uint64_t offset = kPackHeaderBytes;
 		for (const auto& [path, bytes] : files)
 		{
+			const std::uint64_t offset = kPackHeaderBytes + data.size();
+			if (key)
+			{
+				const ByteBuffer associated = FileAssociatedData(path, bytes.size());
+				Seal(dataOut, subKeys.seal, MakeNonce(subKeys.nonce, "file", path, bytes), associated, bytes);
+			}
+			else
+			{
+				dataOut.PutBytes(bytes);
+			}
 			indexOut.Put32(static_cast<std::uint32_t>(path.size()));
 			indexOut.PutBytes({reinterpret_cast<const unsigned char*>(path.data()), path.size()});
 			indexOut.Put64(offset);
@@ -189,23 +344,45 @@ namespace engine::core
 			indexOut.Put32(Crc32(bytes));
 			indexOut.Put32(0); // compression: none
 			indexOut.Put32(0); // reserved
-			offset += bytes.size();
 		}
 
-		ByteBuffer pack;
-		pack.reserve(kPackHeaderBytes + dataBytes + index.size());
-		ByteWriter out{pack};
-		out.PutBytes(kMagic);
-		out.Put32(kPackVersion);
-		out.Put32(static_cast<std::uint32_t>(kPackHeaderBytes));
-		out.Put32(0); // flags
-		out.Put32(0); // key id
-		out.Put64(offset);                    // index offset: where the files stop
-		out.Put64(index.size());              // index size
-		out.Put32(Crc32(index));
-		out.Put32(0); // reserved
-		for (const auto& [path, bytes] : files) out.PutBytes(bytes);
-		out.PutBytes(index);
+		const std::uint64_t indexOffset = kPackHeaderBytes + data.size();
+		const std::uint64_t indexSize = index.size() + (key ? kPackSealOverhead : 0);
+
+		// The header, with the index checksum left as zero until the index is stored.
+		const auto header = [&](std::uint32_t indexCrc)
+		{
+			ByteBuffer bytes;
+			ByteWriter out{bytes};
+			out.PutBytes(kMagic);
+			out.Put32(kPackVersion);
+			out.Put32(static_cast<std::uint32_t>(kPackHeaderBytes));
+			out.Put32(key ? kPackFlagEncrypted : 0);
+			out.Put32(key ? key->id : 0);
+			out.Put64(indexOffset);
+			out.Put64(indexSize);
+			out.Put32(indexCrc);
+			out.Put32(0); // reserved
+			return bytes;
+		};
+
+		ByteBuffer storedIndex;
+		if (key)
+		{
+			// The header, as it will be written but for the index checksum, is what the index's tag covers.
+			const ByteBuffer associated = header(0);
+			ByteWriter storedOut{storedIndex};
+			Seal(storedOut, subKeys.seal, MakeNonce(subKeys.nonce, "index", {}, index), associated, index);
+		}
+		else
+		{
+			storedIndex = std::move(index);
+		}
+
+		ByteBuffer pack = header(Crc32(storedIndex));
+		pack.reserve(kPackHeaderBytes + data.size() + storedIndex.size());
+		pack.insert(pack.end(), data.begin(), data.end());
+		pack.insert(pack.end(), storedIndex.begin(), storedIndex.end());
 		return pack;
 	}
 
@@ -274,16 +451,22 @@ namespace engine::core
 
 	// ---- AssetPack ----
 
-	std::unique_ptr<AssetPack> AssetPack::OpenMemory(ByteBuffer bytes, std::string& error)
+	std::unique_ptr<AssetPack> AssetPack::OpenMemory(ByteBuffer bytes, std::string& error, const PackKey* key)
 	{
 		std::unique_ptr<AssetPack> pack(new AssetPack());
 		pack->memory = std::move(bytes);
 		pack->totalSize = pack->memory.size();
-		if (!pack->Load(error)) return nullptr;
+		if (!pack->Load(error, key)) return nullptr;
 		return pack;
 	}
 
-	std::unique_ptr<AssetPack> AssetPack::OpenFile(const std::filesystem::path& file, std::string& error)
+	AssetPack::~AssetPack()
+	{
+		if (sealKey) crypto_wipe(sealKey->data(), sealKey->size());
+	}
+
+	std::unique_ptr<AssetPack> AssetPack::OpenFile(const std::filesystem::path& file, std::string& error,
+	                                               const PackKey* key)
 	{
 		std::error_code code;
 		const std::uintmax_t size = std::filesystem::file_size(file, code);
@@ -300,7 +483,7 @@ namespace engine::core
 			return nullptr;
 		}
 		pack->totalSize = size;
-		if (!pack->Load(error)) return nullptr;
+		if (!pack->Load(error, key)) return nullptr;
 		return pack;
 	}
 
@@ -322,7 +505,7 @@ namespace engine::core
 		return static_cast<bool>(stream.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size())));
 	}
 
-	bool AssetPack::Load(std::string& error)
+	bool AssetPack::Load(std::string& error, const PackKey* key)
 	{
 		ByteBuffer header;
 		if (totalSize < kPackHeaderBytes || !ReadRange(0, kPackHeaderBytes, header))
@@ -356,30 +539,69 @@ namespace engine::core
 			error = "bad pack header";
 			return false;
 		}
-		if (flags != 0 || keyId != 0)
+		const bool encrypted = flags == kPackFlagEncrypted;
+		if (flags != 0 && !encrypted)
 		{
-			error = "this pack uses features this engine doesn't support (encryption)";
+			error = "this pack uses features this engine doesn't support";
 			return false;
 		}
+		if (!encrypted && keyId != 0)
+		{
+			error = "bad pack header";
+			return false;
+		}
+		// The game's key decides what it will open: with a key only a pack sealed with it (so nobody can swap in a plain
+		// pack of their own), without one only a plain pack.
+		if (encrypted && key == nullptr)
+		{
+			error = "this pack is encrypted and the game has no key for it";
+			return false;
+		}
+		if (!encrypted && key != nullptr)
+		{
+			error = "this pack is not encrypted, but the game only accepts a pack encrypted with its key";
+			return false;
+		}
+		if (encrypted && keyId != key->id)
+		{
+			error = "this pack was made with another key (key " + std::to_string(keyId) + ", the game has key " +
+			        std::to_string(key->id) + ")";
+			return false;
+		}
+		overhead = encrypted ? kPackSealOverhead : 0;
 		// The index is the last thing in the file and starts after the header.
-		if (indexOffset < kPackHeaderBytes || indexSize < 4 || indexSize > totalSize ||
+		if (indexOffset < kPackHeaderBytes || indexSize < 4 + overhead || indexSize > totalSize ||
 		    indexOffset != totalSize - indexSize)
 		{
 			error = "bad pack: the index is not where the header says (truncated?)";
 			return false;
 		}
-		ByteBuffer index;
-		if (!ReadRange(indexOffset, indexSize, index))
+		ByteBuffer stored;
+		if (!ReadRange(indexOffset, indexSize, stored))
 		{
 			error = "can't read the pack's index";
 			return false;
 		}
-		if (Crc32(index) != indexCrc)
+		if (Crc32(stored) != indexCrc)
 		{
 			error = "bad pack: the index is damaged";
 			return false;
 		}
 		dataEnd = indexOffset;
+		if (!encrypted) return ParseIndex(stored, error);
+
+		SubKeys subKeys;
+		Derive(*key, subKeys);
+		sealKey = subKeys.seal;
+		// The index's tag covers the header as stored, with the index checksum as zero.
+		ByteBuffer associated = header;
+		std::fill(associated.begin() + 40, associated.begin() + 44, static_cast<unsigned char>(0));
+		ByteBuffer index;
+		if (!Unseal(subKeys.seal, associated, stored, index))
+		{
+			error = "bad pack: the index has been changed, or the key is not the one it was made with";
+			return false;
+		}
 		return ParseIndex(index, error);
 	}
 
@@ -429,7 +651,8 @@ namespace engine::core
 				error = "bad pack: \"" + entry.path + "\" uses a feature this engine doesn't support";
 				return false;
 			}
-			if (entry.offset < kPackHeaderBytes || entry.size > dataEnd || entry.offset > dataEnd - entry.size)
+			if (entry.offset < kPackHeaderBytes || entry.size > dataEnd || overhead > dataEnd - entry.size ||
+			    entry.offset > dataEnd - (entry.size + overhead))
 			{
 				error = "bad pack: \"" + entry.path + "\" is outside the file area";
 				return false;
@@ -456,9 +679,21 @@ namespace engine::core
 		const Entry* entry = Find(path);
 		if (entry == nullptr) return {.bytes = std::nullopt, .error = "not in the pack"};
 		if (entry->size > maxBytes) return {.bytes = std::nullopt, .error = "the file is too big"};
-		ByteBuffer bytes;
-		if (!ReadRange(entry->offset, entry->size, bytes))
+		ByteBuffer stored;
+		if (!ReadRange(entry->offset, entry->size + overhead, stored))
 			return {.bytes = std::nullopt, .error = "can't read the file from the pack"};
+
+		ByteBuffer bytes;
+		if (sealKey)
+		{
+			const ByteBuffer associated = FileAssociatedData(path, entry->size);
+			if (!Unseal(*sealKey, associated, stored, bytes))
+				return {.bytes = std::nullopt, .error = "the file in the pack has been changed or is damaged"};
+		}
+		else
+		{
+			bytes = std::move(stored);
+		}
 		if (Crc32(bytes) != entry->crc)
 			return {.bytes = std::nullopt, .error = "the file in the pack is damaged (checksum mismatch)"};
 		return {.bytes = std::move(bytes), .error = {}};
@@ -535,9 +770,10 @@ namespace engine::core
 		std::unique_ptr<PackSource> usedPack; // alive for the rest of the run
 	} // namespace
 
-	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error)
+	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error,
+	                  const PackKey* key)
 	{
-		std::unique_ptr<AssetPack> pack = AssetPack::OpenFile(pakFile, error);
+		std::unique_ptr<AssetPack> pack = AssetPack::OpenFile(pakFile, error, key);
 		if (!pack) return false;
 		auto source = std::make_unique<PackSource>(std::move(pack), root);
 		SetAssetSource(source.get());
