@@ -445,6 +445,14 @@ TEST_CASE("A pack source lists the files of a folder", "[core][pack][assets]")
 	CHECK((*scenes)[0] == root / "scenes" / "level1.json");
 	CHECK((*scenes)[1] == root / "scenes" / "title.json");
 
+	// A trailing separator, or a root spelled with "..", is still the same folder.
+	CHECK(source->ListFiles(root / "", error).has_value());
+	CHECK(source->ListFiles(std::filesystem::path("game") / "assets" / "scenes" / "..", error)->size() == 2);
+	const auto slashRoot = SampleSource(std::filesystem::path("game/assets/"));
+	REQUIRE(slashRoot->ListFiles(root, error).has_value());
+	CHECK(slashRoot->ListFiles("game/assets/", error)->size() == 2);
+	CHECK(slashRoot->Exists(root / "levels.txt"));
+
 	CHECK_FALSE(source->ListFiles(root / "missing", error).has_value());
 	CHECK_FALSE(error.empty());
 	CHECK_FALSE(source->ListFiles(root / "scen", error).has_value()); // a prefix is not a folder

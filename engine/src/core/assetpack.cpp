@@ -435,7 +435,8 @@ namespace engine::core
 	                                                                        std::string& error) const
 	{
 		std::string prefix; // the folder as a pack path; empty for the root itself
-		if (folder.lexically_normal() != root.lexically_normal())
+		// "game/assets/" and "game/assets" are the same folder: compare by how one is relative to the other.
+		if (folder.lexically_normal().lexically_relative(root.lexically_normal()) != ".")
 		{
 			const std::optional<std::string> relative = PackPathOf(folder, root);
 			if (!relative)
