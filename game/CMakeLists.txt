@@ -11,7 +11,7 @@ set_target_properties(game PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")
 target_include_directories(game PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 # SDL3::SDL3 is linked directly only so main.cpp can include <SDL3/SDL_main.h>; the rest of the
 # game code still goes through the engine and never touches SDL headers.
-target_link_libraries(game PRIVATE engine::platform engine::warnings SDL3::SDL3)
+target_link_libraries(game PRIVATE engine::platform engine::scripting engine::warnings SDL3::SDL3)
 
 # The application icon, embedded as a Windows resource (game/app_icon.rc.in). configure_file
 # writes the absolute icon path into the generated .rc, so it doesn't depend on rc.exe's search path.
@@ -96,7 +96,7 @@ if(ENGINE_BUILD_EDITOR)
     add_executable(tangle_run_editor ${GAME_TESTABLE_SOURCES} ${GAME_HEADERS} editor/main.cpp)
     set_target_properties(tangle_run_editor PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")
     target_include_directories(tangle_run_editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(tangle_run_editor PRIVATE engine::editor engine::warnings SDL3::SDL3)
+    target_link_libraries(tangle_run_editor PRIVATE engine::editor engine::scripting engine::warnings SDL3::SDL3)
     add_custom_target(tangle_run_editor_assets
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tangle_run_editor>/assets
@@ -114,7 +114,7 @@ if(TARGET engine_devui)
     add_executable(tangle_run_devui ${GAME_TESTABLE_SOURCES} ${GAME_HEADERS} devui/main.cpp)
     set_target_properties(tangle_run_devui PROPERTIES WIN32_EXECUTABLE "$<NOT:$<CONFIG:Debug>>")
     target_include_directories(tangle_run_devui PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(tangle_run_devui PRIVATE engine::devui engine::warnings SDL3::SDL3)
+    target_link_libraries(tangle_run_devui PRIVATE engine::devui engine::scripting engine::warnings SDL3::SDL3)
     add_custom_target(tangle_run_devui_assets
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tangle_run_devui>/assets
@@ -129,5 +129,5 @@ endif()
 if(ENGINE_BUILD_EDITOR)
     add_executable(maze_to_scene ${GAME_TESTABLE_SOURCES} ${GAME_HEADERS} editor/maze_to_scene.cpp)
     target_include_directories(maze_to_scene PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-    target_link_libraries(maze_to_scene PRIVATE engine::platform engine::warnings SDL3::SDL3)
+    target_link_libraries(maze_to_scene PRIVATE engine::platform engine::scripting engine::warnings SDL3::SDL3)
 endif()

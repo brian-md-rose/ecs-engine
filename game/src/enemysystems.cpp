@@ -236,7 +236,7 @@ namespace game
 		});
 	}
 
-	void FrightenEnemies(World& world, const PowerPelletEaten&)
+	void FrightenEnemies(World& world)
 	{
 		ModeClock& clock = world.resources.Get<ModeClock>();
 		clock = StartFright(clock, LevelTuningOf(world).frightSeconds);
@@ -246,16 +246,15 @@ namespace game
 		});
 	}
 
-	void AddEnemyScore(World& world, const EnemyEaten&)
+	int NextEnemyPoints(World& world)
 	{
 		ModeClock& clock = world.resources.Get<ModeClock>();
-		world.resources.Get<Score>().points += EnemyPoints(clock.eatenInFright);
-		++clock.eatenInFright;
+		return EnemyPoints(clock.eatenInFright++);
 	}
 
-	void SendEnemyHome(World& world, const EnemyEaten& event)
+	void SendEnemyHome(World& world, Entity enemy)
 	{
-		EnemyBrain* brain = world.registry.TryGetComponent<EnemyBrain>(event.enemy);
+		EnemyBrain* brain = world.registry.TryGetComponent<EnemyBrain>(enemy);
 		if (brain != nullptr) *brain = Eat(*brain);
 	}
 

@@ -72,15 +72,16 @@ namespace game
 	// Gives every enemy the animation for its EnemyLook and places it on its tile.
 	void EnemyLookSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
-	// Event handlers. MazeGame subscribes them in this order.
+	// What the Lua rules (luarules.hpp) call.
 
-	// PowerPelletEaten: starts a fright, and frightens every enemy that isn't going home.
-	void FrightenEnemies(engine::ecs::World& world, const PowerPelletEaten& event);
+	// Starts a fright, and frightens every enemy that isn't going home.
+	void FrightenEnemies(engine::ecs::World& world);
 
-	// EnemyEaten: adds EnemyPoints for this fright to the score (then counts the enemy as
-	// eaten), and sends the enemy home.
-	void AddEnemyScore(engine::ecs::World& world, const EnemyEaten& event);
-	void SendEnemyHome(engine::ecs::World& world, const EnemyEaten& event);
+	// The points for the next enemy eaten in this fright (EnemyPoints), counting it as eaten.
+	[[nodiscard]] int NextEnemyPoints(engine::ecs::World& world);
+
+	// Sends an eaten enemy home.
+	void SendEnemyHome(engine::ecs::World& world, engine::ecs::Entity enemy);
 
 	// When the actors are put back (ResetActors), the enemies go back into the house
 	// to wait for their release times again, and the ModeClock starts over.

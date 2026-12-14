@@ -223,6 +223,7 @@ namespace game
 		GameAssets assets = BuildGameAssets(*font, *sprites);
 		assets.difficulty = std::move(*difficulty.table);
 		assets.scenes = std::move(*scenes);
+		assets.rules = folder / "scripts" / "rules.lua";
 		return assets;
 	}
 } // namespace game

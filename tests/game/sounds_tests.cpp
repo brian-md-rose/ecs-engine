@@ -14,6 +14,7 @@
 #include "scoring.hpp"
 #include "sounds.hpp"
 #include "stage.hpp"
+#include "testassets.hpp"
 #include "tilemap.hpp"
 
 namespace
@@ -86,7 +87,7 @@ TEST_CASE("Playing the game makes the eating, power-up and level-clear sounds", 
 	                                              "#E#####\n"
 	                                              "#######\n");
 	REQUIRE(maze.map.has_value());
-	game::MazeGame game{*maze.map};
+	game::MazeGame game{*maze.map, gametest::SceneAssets()};
 	engine::input::Input input;
 	const auto update = [&](int steps)
 	{
@@ -118,7 +119,7 @@ TEST_CASE("With sound off in the options nothing is played, and the queue is sti
 	                                              "#E#####\n"
 	                                              "#######\n");
 	REQUIRE(maze.map.has_value());
-	game::MazeGame game{*maze.map};
+	game::MazeGame game{*maze.map, gametest::SceneAssets()};
 	game.world.resources.Get<game::Settings>().sound = false;
 	engine::input::Input input;
 	const auto update = [&](int steps)

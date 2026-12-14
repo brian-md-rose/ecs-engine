@@ -66,7 +66,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   [ADR 0004](docs/decisions/0004-reflection-and-scenes.md)).
 - **Editor** (optional, off by default, Windows only in CI): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
   ([editor](docs/editor.md)).
-- **Lua scripting** (optional, off by default): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks, validated entity handles, input, time and logging bindings ([scripting](docs/scripting.md)).
+- **Lua scripting** (on in this repo's own build, because Tangle Run's rules are in Lua; off by default when the engine is used as a dependency): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks, validated entity handles, input, time and logging bindings ([scripting](docs/scripting.md)).
 - **Platform**: an SDL3 window and an application loop with a fixed 60 Hz update and variable-rate
   rendering. SDL types stay out of the public headers.
 - **Input**: one `Input` aggregate per update holding the keyboard (a full PC key set, plus the UTF-8 text typed
@@ -189,7 +189,7 @@ Options:
 - `-DENGINE_BUILD_GAME=OFF` builds the engine only.
 - `-DENGINE_BUILD_DEVUI=ON` builds the Dear ImGui overlay host and performance widget without the editor, and `tangle_run_devui` (off by default; same submodule, see [docs/devui.md](docs/devui.md)).
 - `-DENGINE_BUILD_EDITOR=ON` builds the editor and `tangle_run_editor` (off by default; run `git submodule update --init thirdparty/imgui` first, see [docs/editor.md](docs/editor.md)).
-- `-DENGINE_BUILD_SCRIPTING=ON` builds the optional Lua module and fetches its pinned Lua and sol2 sources (off by default; see [docs/scripting.md](docs/scripting.md)).
+- `-DENGINE_BUILD_SCRIPTING=ON` builds the Lua module and fetches its pinned Lua and sol2 sources. It is on by default when this repo is the top-level project (the sample game needs it) and off when the engine is added as a dependency; see [docs/scripting.md](docs/scripting.md).
 
 **Benchmarks:** `engine_benchmarks` times `Registry::Each` and component add/remove churn at
 1k, 10k and 100k entities. Timings only mean something in an optimized build, so they have

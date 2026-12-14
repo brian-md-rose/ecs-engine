@@ -98,3 +98,9 @@ Reloading rebuilds every instance of that script. The sequence for each one is: 
 Scripts are trusted code. The libraries opened are base, coroutine, math, string and table, and `dofile` and `loadfile` are removed, but there is no mod sandbox. Running untrusted mods would still need a separate state per mod, a restricted environment table, and bytecode loading (`string.dump`, binary chunks) disabled.
 
 Packaging: scripts are read only through the AssetSource, so they ship in the `.pak` like any other asset and need no special handling.
+
+## Example: Tangle Run's rules
+
+The sample game keeps its rules in `game/assets/scripts/rules.lua`, a global script. C++ detects what happened (`CollisionSystem` publishes `PelletEaten`, `PowerPelletEaten`, `EnemyEaten`, `PlayerCaught`) and `game/src/luarules.cpp` forwards each event to the script with `ScriptManager::Emit`; the script answers with the `Game` functions bound there (add score, frighten enemies, lose a life, clear the level). Movement, enemy AI, rendering and sound stay in C++. The point values live in `scoring.hpp` because the help screen shows them too, and reach the script as `Game.PelletPoints` and `Game.PowerPelletPoints`. To change what eating a pellet does, edit the script; with hot reload on, the change shows in a running game.
+
+`ScriptManager::Emit(name, args...)` is the C++ way to publish an event to the scripts' `Events.Subscribe` handlers.
