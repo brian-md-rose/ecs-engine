@@ -208,6 +208,8 @@ TEST_CASE("Entity handles go stale when the entity is destroyed", "[scripting]")
 	CHECK(state.Lua()["x"].get<float>() == 0.0f);
 	// A recycled id has a new generation, so the old handle stays invalid.
 	const ecs::Entity reused = rig.world.registry.Create();
+	REQUIRE(reused.id == entity.id);
+	REQUIRE(reused.generation != entity.generation);
 	rig.world.registry.Add<graphics::Transform>(reused);
 	REQUIRE(state.ExecuteString("still_alive = kept:IsValid()"));
 	CHECK_FALSE(state.Lua()["still_alive"].get<bool>());
@@ -282,9 +284,9 @@ TEST_CASE("Remaining scripts get OnDestroy when the world goes away", "[scriptin
 	const core::ScopedAssetSource scoped(source);
 	source.Put("bye.lua", R"(
 		local B = {}
-		function B:OnDestroy() self.entity:Destroy(); bye = true end
+		function B:OnDestroy() self.entity:Destroy(); Notify() end
 		return B)");
-	std::string seen;
+	int destroyed = 0;
 	{
 		ecs::World world;
 		ecs::Scheduler scheduler;
@@ -292,8 +294,12 @@ TEST_CASE("Remaining scripts get OnDestroy when the world goes away", "[scriptin
 		const ecs::Entity entity = world.registry.Create();
 		world.registry.Add<ScriptComponent>(entity, std::string("bye.lua"));
 		scripting::ScriptManager& manager = world.resources.Get<ScriptManager>();
-		seen = "created";
+		manager.State().Lua().set_function("Notify", [&destroyed]
+		{
+			++destroyed;
+		});
 		CHECK(manager.InstanceCount() == 1);
+		CHECK(destroyed == 0);
 	}
-	CHECK(seen == "created"); // reaching here without a crash is the check: Destroy during shutdown is ignored
+	CHECK(destroyed == 1); // OnDestroy ran at shutdown, and its Destroy() call was ignored without a crash
 }
