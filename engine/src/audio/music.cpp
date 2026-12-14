@@ -27,7 +27,7 @@ namespace engine::audio
 		if (!read.bytes || read.bytes->empty() ||
 		    read.bytes->size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
 		{
-			error = path.string() + ": can't read the music file";
+			error = path.string() + ": can't read the music file" + (read.bytes ? "" : " (" + read.error + ")");
 			return nullptr;
 		}
 

@@ -1,8 +1,12 @@
 #include "core/assetsource.hpp"
 
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <fstream>
+#include <limits>
 #include <system_error>
+#include <utility>
 
 namespace engine::core
 {
@@ -40,7 +44,14 @@ namespace engine::core
 		std::vector<std::filesystem::path> files;
 		for (const auto& entry : std::filesystem::directory_iterator(folder, code))
 		{
-			if (entry.is_regular_file()) files.push_back(entry.path());
+			std::error_code statusError;
+			const bool regular = entry.is_regular_file(statusError);
+			if (statusError)
+			{
+				code = statusError; // can't tell what it is: report it rather than guess
+				break;
+			}
+			if (regular) files.push_back(entry.path());
 		}
 		if (code)
 		{

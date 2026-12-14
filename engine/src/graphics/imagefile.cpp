@@ -28,7 +28,7 @@ namespace engine::graphics
 
 	ImageResult LoadImage(const std::filesystem::path& file)
 	{
-		core::BytesResult read = core::ReadAssetBytes(file);
+		core::BytesResult read = core::ReadAssetBytes(file, static_cast<std::uintmax_t>(std::numeric_limits<int>::max()));
 		if (!read.bytes) return Fail("can't load the PNG: " + read.error);
 		return LoadImageFromMemory(*read.bytes);
 	}
