@@ -54,5 +54,18 @@ namespace engine::scripting
 			error = failure.what();
 			return false;
 		}
+
+		// Like Call, but returns the single value the function returned. nullopt (with `error` set) on failure.
+		template <typename... Args>
+		[[nodiscard]] std::optional<sol::object> CallReturning(const sol::object& function, std::string& error,
+		                                                       Args&&... args)
+		{
+			sol::protected_function callable(sol::function(function), tracebackHandler);
+			sol::protected_function_result result = callable(std::forward<Args>(args)...);
+			if (result.valid()) return sol::object(result.template get<sol::object>());
+			const sol::error failure = result;
+			error = failure.what();
+			return std::nullopt;
+		}
 	};
 } // namespace engine::scripting

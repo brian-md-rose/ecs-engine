@@ -77,5 +77,14 @@ thread.
 
 Not included: spawning entities from scripts (the engine's command buffer can add and destroy but not create, so it needs its own design), and physics, audio and animation bindings, which wait for a game that needs them.
 
-The module deliberately does not provide hot reload, state persistence, mod isolation,
-or instruction and memory budgets. Add those only with a defined game need and policy.
+## Hot reload, saved state and profiling
+
+`ScriptManager::EnableHotReload(interval)` is for development. Every `interval` seconds of game time it asks the AssetSource whether any loaded script changed (`AssetSource::Stamp`), and reloads one whose stamp has changed and then stayed the same for a second check, so a half-written file is not loaded. `Reload(asset)` does the same on demand. If the new file fails to load or does not return a table, the error is logged and the old version keeps running.
+
+Reloading rebuilds every instance of that script. The sequence for each one is: call `SaveState()` if the script has one, drop the old instance's event subscriptions and timers (`OnDestroy` is **not** called, because it often has gameplay effects), make a new instance from the new file, call `OnCreate`, then `LoadState(saved)` if state was saved. An instance that had already started does not get `OnStart` again; one that had failed starts fresh, so fixing the file and saving is enough to recover. Closures and functions kept from the old file are not updated, which is why the instance is rebuilt instead.
+
+`SaveState()` must return a table of plain data: booleans, numbers, strings and tables of those (keys strings or numbers, nesting at most 16 deep, so no cycles). Functions, entity handles and userdata are refused and logged, and that script's state is dropped. To keep an entity reference, save something that finds it again, such as its `Name`, and look it up with `World.Find` in `LoadState`. `CaptureState(entity)` and `RestoreState(entity, table)` give the same state to C++ so a game can put it in its own save format.
+
+`EnableProfiling(warnSeconds)` times every callback. `Profile()` returns the calls, total and worst time for each script callback, slowest first, and a callback slower than `warnSeconds` is logged once.
+
+The module deliberately does not provide mod isolation or instruction and memory budgets yet.
