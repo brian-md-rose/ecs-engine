@@ -33,14 +33,20 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${GAME_SOURCES} ${GAME_HEADE
 # POST_BUILD step would only run when the game relinks.
 #
 # With -DENGINE_PACK_GAME_ASSETS=ON the assets are packed into assets.pak next to the executable instead, and the
-# game reads them from that (docs/asset-packs.md). A stale assets/ folder from an earlier build is left alone but unused.
+# game reads them from that (docs/asset-packs.md). A stale assets/ folder from an earlier build is left alone but unused;
+# a stale assets.pak is removed when the copy is used again.
 option(ENGINE_PACK_GAME_ASSETS "Pack the game's assets into assets.pak instead of copying the folder" OFF)
 if(ENGINE_PACK_GAME_ASSETS AND ENGINE_BUILD_PACKER)
     engine_add_pack(game_assets
         FOLDER ${CMAKE_CURRENT_SOURCE_DIR}/assets
         OUTPUT $<TARGET_FILE_DIR:game>/assets.pak)
 else()
+    if(ENGINE_PACK_GAME_ASSETS)
+        message(WARNING "ENGINE_PACK_GAME_ASSETS is ON but ENGINE_BUILD_PACKER is OFF: copying the assets instead.")
+    endif()
+    # An assets.pak left by an earlier packed build is removed: the game prefers it to the copied folder.
     add_custom_target(game_assets
+        COMMAND ${CMAKE_COMMAND} -E rm -f $<TARGET_FILE_DIR:game>/assets.pak
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:game>/assets
         COMMENT "Copying game assets next to the executable"
