@@ -21,6 +21,7 @@ option(ENGINE_BUILD_TESTS "Build the engine tests"    ${ENGINE_IS_TOP_LEVEL})
 option(ENGINE_BUILD_BENCHMARKS "Build the ECS benchmarks" ${ENGINE_IS_TOP_LEVEL})
 option(ENGINE_BUILD_DEVUI "Build the Dear ImGui targets for in-game debug tools without the editor (needs thirdparty/imgui)" OFF)
 option(ENGINE_BUILD_EDITOR "Build the Dear ImGui editor overlay and tangle_run_editor (needs thirdparty/imgui)" OFF)
+option(ENGINE_BUILD_SCRIPTING "Build the Lua gameplay scripting module" OFF)
 
 if(ENGINE_IS_TOP_LEVEL)
     set(CMAKE_CXX_STANDARD 20)
@@ -97,6 +98,10 @@ add_subdirectory(thirdparty/stb_vorbis)
 
 add_subdirectory(engine)
 
+if(ENGINE_BUILD_SCRIPTING)
+    add_subdirectory(scripting)
+endif()
+
 # The editor is built on devui, so it turns devui on.
 if(ENGINE_BUILD_EDITOR OR ENGINE_BUILD_DEVUI)
     add_subdirectory(devui)
@@ -171,6 +176,9 @@ block()
         endif()
     endforeach()
     engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/engine "Engine")
+    if(ENGINE_BUILD_SCRIPTING)
+        engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/scripting "Engine")
+    endif()
     if(ENGINE_BUILD_GAME)
         engine_set_folder_recursive(${PROJECT_SOURCE_DIR}/game "Game")
     endif()
