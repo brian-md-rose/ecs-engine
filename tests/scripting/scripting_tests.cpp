@@ -734,3 +734,22 @@ TEST_CASE("A deleted script file waits one more check before the reload is tried
 	CHECK(rig.Manager().ReloadChanged() == 0); // settled, but a missing file can't be reloaded
 	CHECK(rig.Manager().InstanceCount() == 1);
 }
+
+TEST_CASE("CaptureState and RestoreState round-trip an entity script's state", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("hp.lua", R"(
+		local H = {}
+		function H:OnCreate() self.hp = 10 end
+		function H:SaveState() return { hp = self.hp } end
+		function H:LoadState(d) self.hp = d.hp; loaded = d.hp end
+		return H)");
+	const ecs::Entity entity = rig.Spawn("hp.lua");
+	const auto saved = rig.Manager().CaptureState(entity);
+	REQUIRE(saved.has_value());
+	sol::table edited = rig.Manager().State().Lua().create_table();
+	edited["hp"] = 3;
+	CHECK(rig.Manager().RestoreState(entity, edited));
+	CHECK(rig.Global("loaded") == 3);
+	CHECK_FALSE(rig.Manager().RestoreState(rig.world.registry.Create(), edited)); // no script on that entity
+}

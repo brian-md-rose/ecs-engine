@@ -635,6 +635,9 @@ namespace engine::scripting
 
 	bool ScriptManager::Reload(const std::string& asset)
 	{
+		// Read the stamp before the file: a write that lands after this makes the stamp differ next check, so it is
+		// picked up instead of being recorded as already loaded.
+		const std::optional<std::int64_t> stampBefore = core::Assets().Stamp(asset);
 		std::string error;
 		const std::optional<sol::object> value = state.Evaluate(asset, error);
 		if (!value || !value->is<sol::table>())
@@ -642,12 +645,12 @@ namespace engine::scripting
 			if (value) core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
 			core::LogError("[LUA] Reload of " + asset + " failed; the old version keeps running");
 			if (const auto it = definitions.find(asset); it != definitions.end())
-				it->second.stamp = core::Assets().Stamp(asset); // don't retry until the file changes again
+				it->second.stamp = stampBefore; // don't retry until the file changes again
 			else
 				MarkBroken(asset);
 			return false;
 		}
-		definitions[asset] = CachedScript{value->as<sol::table>(), core::Assets().Stamp(asset), std::nullopt};
+		definitions[asset] = CachedScript{value->as<sol::table>(), stampBefore, std::nullopt};
 		brokenAssets.erase(asset);
 		core::LogInfo("[LUA] Reloaded " + asset);
 		// Rebuilding runs script callbacks. Nothing a script can call adds to `instances` or `globals` (entities are
