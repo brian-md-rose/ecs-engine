@@ -111,7 +111,11 @@ namespace
 			std::filesystem::remove_all(path);
 			std::filesystem::create_directories(path);
 		}
-		~TempFolder() { std::filesystem::remove_all(path); }
+		~TempFolder()
+		{
+			std::error_code ignored; // a destructor must not throw
+			std::filesystem::remove_all(path, ignored);
+		}
 		TempFolder(const TempFolder&) = delete;
 		TempFolder& operator=(const TempFolder&) = delete;
 	};
@@ -552,6 +556,6 @@ TEST_CASE("UseAssetPack makes a pack file the asset source, and a bad pack chang
 	CHECK_FALSE(error.empty());
 	CHECK(ReadAssetText(root / "data" / "greeting.txt") == text); // still the good one
 
-	SetAssetSource(nullptr); // the default again for the other tests
+	ReleaseAssetPack(); // the default again for the other tests, and the file closed (Windows can't delete an open one)
 	CHECK_FALSE(ReadAssetText(root / "data" / "greeting.txt").has_value());
 }

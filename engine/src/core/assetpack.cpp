@@ -544,4 +544,11 @@ namespace engine::core
 		usedPack = std::move(source); // the old pack is closed only now that nothing points at it
 		return true;
 	}
+
+	void ReleaseAssetPack() noexcept
+	{
+		if (!usedPack) return;
+		if (&Assets() == usedPack.get()) SetAssetSource(nullptr);
+		usedPack.reset();
+	}
 } // namespace engine::core

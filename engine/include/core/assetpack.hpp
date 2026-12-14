@@ -145,4 +145,8 @@ namespace engine::core
 	// this again replaces it. False, with the reason in `error`, if the file isn't a good pack; the asset source is then
 	// unchanged. Call it once at start-up, before anything loads (not thread-safe).
 	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error);
+
+	// Stops using the pack UseAssetPack opened and closes its file (the loose-folder source is current again). Does
+	// nothing if there is none. A pack file stays open, and on Windows locked, until this or the end of the run.
+	void ReleaseAssetPack() noexcept;
 } // namespace engine::core
