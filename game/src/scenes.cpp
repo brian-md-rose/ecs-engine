@@ -1,7 +1,10 @@
 #include "scenes.hpp"
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
+#include "core/assetsource.hpp"
 #include "core/json.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
@@ -22,24 +25,19 @@ namespace game
 
 	std::optional<SceneFiles> LoadSceneFolder(const std::filesystem::path& folder)
 	{
-		std::error_code error;
-		std::vector<std::filesystem::path> paths;
-		for (const auto& entry : std::filesystem::directory_iterator(folder, error))
+		std::string listError;
+		const std::optional<std::vector<std::filesystem::path>> files = engine::core::Assets().ListFiles(folder, listError);
+		if (!files)
 		{
-			if (entry.is_regular_file() && entry.path().extension() == ".json") paths.push_back(entry.path());
-		}
-		if (error)
-		{
-			engine::core::LogError(engine::core::PathText(folder) +
-			                       ": can't read the scenes folder: " + error.message());
+			engine::core::LogError(engine::core::PathText(folder) + ": can't read the scenes folder: " + listError);
 			return std::nullopt;
 		}
-		std::sort(paths.begin(), paths.end());
 
 		SceneFiles scenes;
-		for (const std::filesystem::path& path : paths)
+		for (const std::filesystem::path& path : *files)
 		{
-			engine::core::JsonResult scene = engine::core::LoadJson(path);
+			if (path.extension() != ".json") continue;
+			engine::core::JsonResult scene = engine::core::LoadAssetJson(path);
 			if (!scene.value)
 			{
 				engine::core::LogError(engine::core::FormatError(engine::core::PathText(path), scene.error));

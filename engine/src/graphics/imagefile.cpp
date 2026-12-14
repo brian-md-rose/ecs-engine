@@ -3,9 +3,11 @@
 #include <SDL3/SDL.h>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <utility>
 
+#include "core/assetsource.hpp"
 #include "core/text.hpp"
 
 namespace engine::graphics
@@ -26,18 +28,29 @@ namespace engine::graphics
 
 	ImageResult LoadImage(const std::filesystem::path& file)
 	{
-		const std::string path = core::PathText(file);
-		SurfacePtr loaded(SDL_LoadPNG(path.c_str()));
+		core::BytesResult read = core::ReadAssetBytes(file);
+		if (!read.bytes) return Fail("can't load the PNG: " + read.error);
+		return LoadImageFromMemory(*read.bytes);
+	}
+
+	ImageResult LoadImageFromMemory(std::span<const unsigned char> bytes)
+	{
+		if (bytes.empty() || bytes.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+			return Fail("can't load the PNG: the data is empty or too big");
+		// The stream only borrows bytes, and LoadPNG_IO closes it (closeio = true) whether or not it succeeds.
+		SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
+		if (stream == nullptr) return Fail(std::string("can't load the PNG: ") + SDL_GetError());
+		SurfacePtr loaded(SDL_LoadPNG_IO(stream, true));
 		if (!loaded) return Fail(std::string("can't load the PNG: ") + SDL_GetError());
 
 		SurfacePtr rgba(SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32));
 		if (!rgba) return Fail(std::string("can't convert the PNG to RGBA: ") + SDL_GetError());
 
 		Image image(rgba->w, rgba->h);
-		const auto* bytes = static_cast<const std::uint8_t*>(rgba->pixels);
+		const auto* source = static_cast<const std::uint8_t*>(rgba->pixels);
 		for (int y = 0; y < rgba->h; ++y)
 		{
-			const std::uint8_t* row = bytes + static_cast<std::ptrdiff_t>(y) * rgba->pitch;
+			const std::uint8_t* row = source + static_cast<std::ptrdiff_t>(y) * rgba->pitch;
 			for (int x = 0; x < rgba->w; ++x)
 			{
 				const std::uint8_t* p = row + static_cast<std::ptrdiff_t>(x) * 4;

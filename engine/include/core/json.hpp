@@ -17,7 +17,7 @@
 #include "core/text.hpp"
 
 // JSON for data files and saves: a value tree, a parser that reports line and column, and a
-// deterministic writer. Pure apart from LoadJson and WriteJson: no SDL, no exceptions.
+// deterministic writer. Pure apart from LoadJson, LoadAssetJson and WriteJson: no SDL, no exceptions.
 //
 // Choices that matter for data files:
 //  - Objects keep the order of their keys, so written files diff cleanly. A key given twice is a
@@ -119,6 +119,10 @@ namespace engine::core
 
 	// Reads and parses a file. Unlike save data, a file that doesn't exist is an error.
 	[[nodiscard]] JsonResult LoadJson(const std::filesystem::path& file);
+
+	// The same for a game asset: the file comes from the current AssetSource (core/assetsource.hpp), not necessarily a
+	// plain file. Save files and settings use LoadJson.
+	[[nodiscard]] JsonResult LoadAssetJson(const std::filesystem::path& file);
 
 	// The text of value: each array element and object member on its own line, indented by
 	// indent spaces per level, or all on one line if indent is 0. No trailing newline. The same

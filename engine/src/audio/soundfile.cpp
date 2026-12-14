@@ -6,10 +6,12 @@
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
-#include <fstream>
 #include <limits>
+#include <span>
+#include <string>
 #include <vector>
 
+#include "core/assetsource.hpp"
 #include "vorbis.hpp"
 
 namespace engine::audio
@@ -33,54 +35,15 @@ namespace engine::audio
 			return extension;
 		}
 
-		// The file's size, if it is a sound we are willing to read: not empty and not too big.
-		bool CheckSize(const std::filesystem::path& path, std::uintmax_t& size, std::string& why)
+		SoundResult LoadWav(const std::filesystem::path& path, std::span<const unsigned char> bytes)
 		{
-			std::error_code ec;
-			size = std::filesystem::file_size(path, ec);
-			if (ec)
-			{
-				why = "can't read the file (" + ec.message() + ")";
-				return false;
-			}
-			if (size == 0)
-			{
-				why = "the file is empty";
-				return false;
-			}
-			if (size > kMaxSoundFileBytes || size > static_cast<std::uintmax_t>(std::numeric_limits<int>::max()))
-			{
-				why = "the file is too big";
-				return false;
-			}
-			return true;
-		}
-
-		bool ReadFile(const std::filesystem::path& path, std::vector<unsigned char>& bytes, std::string& why)
-		{
-			std::uintmax_t size = 0;
-			if (!CheckSize(path, size, why)) return false;
-			std::ifstream in(path, std::ios::binary);
-			bytes.resize(static_cast<std::size_t>(size));
-			if (!in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())))
-			{
-				why = "can't read the file";
-				return false;
-			}
-			return true;
-		}
-
-		SoundResult LoadWav(const std::filesystem::path& path)
-		{
-			std::uintmax_t size = 0;
-			std::string why;
-			if (!CheckSize(path, size, why)) return Failure(path, why);
-
-			const auto utf8 = path.u8string();
+			SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
+			if (stream == nullptr) return Failure(path, std::string("can't read the WAV data: ") + SDL_GetError());
 			SDL_AudioSpec spec{};
 			Uint8* data = nullptr;
 			Uint32 length = 0;
-			if (!SDL_LoadWAV(reinterpret_cast<const char*>(utf8.c_str()), &spec, &data, &length))
+			// Closes the stream whether or not it works.
+			if (!SDL_LoadWAV_IO(stream, true, &spec, &data, &length))
 			{
 				return Failure(path, std::string("not a readable WAV file: ") + SDL_GetError());
 			}
@@ -116,12 +79,8 @@ namespace engine::audio
 			return result;
 		}
 
-		SoundResult LoadOgg(const std::filesystem::path& path)
+		SoundResult LoadOgg(const std::filesystem::path& path, std::span<const unsigned char> bytes)
 		{
-			std::vector<unsigned char> bytes;
-			std::string why;
-			if (!ReadFile(path, bytes, why)) return Failure(path, why);
-
 			// How long it will be, before unpacking it: a small file can hold hours of silence.
 			{
 				int openError = 0;
@@ -170,8 +129,22 @@ namespace engine::audio
 	SoundResult LoadSound(const std::filesystem::path& path)
 	{
 		const std::string extension = LowerExtension(path);
-		if (extension == ".wav") return LoadWav(path);
-		if (extension == ".ogg") return LoadOgg(path);
-		return Failure(path, "unsupported sound file type (use .wav or .ogg)");
+		if (extension != ".wav" && extension != ".ogg")
+			return Failure(path, "unsupported sound file type (use .wav or .ogg)");
+
+		core::BytesResult read = core::ReadAssetBytes(path, kMaxSoundFileBytes);
+		if (!read.bytes) return Failure(path, read.error);
+		return LoadSoundFromMemory(path, *read.bytes);
+	}
+
+	SoundResult LoadSoundFromMemory(const std::filesystem::path& name, std::span<const unsigned char> bytes)
+	{
+		const std::string extension = LowerExtension(name);
+		if (extension != ".wav" && extension != ".ogg")
+			return Failure(name, "unsupported sound file type (use .wav or .ogg)");
+		if (bytes.empty()) return Failure(name, "the file is empty");
+		if (bytes.size() > kMaxSoundFileBytes || bytes.size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+			return Failure(name, "the file is too big");
+		return extension == ".wav" ? LoadWav(name, bytes) : LoadOgg(name, bytes);
 	}
 } // namespace engine::audio

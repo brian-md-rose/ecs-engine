@@ -6,8 +6,10 @@
 #include <string>
 #include <vector>
 
+#include "core/assetsource.hpp"
 #include "core/json.hpp"
 #include "data/table.hpp"
+#include "memorysource.hpp"
 
 namespace
 {
@@ -504,4 +506,25 @@ TEST_CASE("A table file is written one row to a line and reads back the same", "
 
 	const core::JsonResult empty = core::ParseJson(R"({"rows":{}})");
 	CHECK(data::FormatTableFile(*empty.value) == "{\n  \"rows\": {}\n}");
+}
+
+TEST_CASE("Tables load and reload from the current asset source, not the disk", "[data][reload][assets]")
+{
+	const std::filesystem::path folder = "no/such/folder/on/disk";
+	test::MemorySource memory;
+	memory.Put(folder / "types.json", kTypes);
+	memory.Put(folder / "moves.json", kMoves);
+	memory.Put(folder / "monsters.json", kMonsters);
+	const core::ScopedAssetSource scope(memory);
+
+	DataTables tables = MakeTables();
+	ecs::Issues issues;
+	CHECK(tables.ReloadIfChanged(folder, issues) == DataTables::Reload::Reloaded);
+	CHECK(tables.ReloadIfChanged(folder, issues) == DataTables::Reload::Unchanged);
+	CHECK(tables.Find<Monster>("monsters")->Find("embat")->hp == 40);
+
+	memory.Put(folder / "monsters.json", R"({ "rows": { "embat": { "name": "Embat 2", "hp": 41 } } })");
+	CHECK(tables.ReloadIfChanged(folder, issues) == DataTables::Reload::Reloaded);
+	CHECK(tables.Find<Monster>("monsters")->Find("embat")->hp == 41);
+	CHECK(issues.errors.empty());
 }

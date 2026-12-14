@@ -4,6 +4,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/assetsource.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
 #include "graphics/image.hpp"
@@ -53,7 +54,7 @@ namespace game
 		[[nodiscard]] std::filesystem::path SheetPath(const std::filesystem::path& folder, const char* name)
 		{
 			std::filesystem::path manifest = folder / (std::string(name) + ".sheet");
-			if (std::filesystem::exists(manifest)) return manifest;
+			if (engine::core::Assets().Exists(manifest)) return manifest;
 			return folder / (std::string(name) + ".txt");
 		}
 
