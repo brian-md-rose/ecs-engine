@@ -65,7 +65,7 @@ Compression is reserved for later; a pack that sets it is refused. Flags bit 0 m
 ## Encrypting a pack
 
 1. Make a key file once: `engine_pack --make-key game.packkey` (64 hexadecimal digits; it won't overwrite a file).
-   Keep it secret and out of git (`*.packkey` is ignored). Lose it and you can't repack the same game.
+   Keep it secret and out of git (`*.packkey` is ignored; the sample game also passes it to the compiler, so it shows up in the CMake cache, `compile_commands.json` and verbose build logs: don't publish those). Lose it and you can't repack the same game.
 2. Pack with it: `engine_pack --key game.packkey --key-id 1 assets assets.pak`, or `KEY_FILE` and `KEY_ID` in
    `engine_add_pack`, or the editor's Build settings **Key file** and **Key id** boxes. The key id is a number that names
    the key (1 or more); raise it when you change the key.
