@@ -19,11 +19,12 @@ namespace engine::core
 		[[nodiscard]] constexpr std::array<std::uint32_t, 256> MakeCrcTable() noexcept
 		{
 			std::array<std::uint32_t, 256> table{};
-			for (std::uint32_t i = 0; i < 256; ++i)
+			std::uint32_t next = 0;
+			for (std::uint32_t& entry : table) // no indexing: MSVC's analyzer can't see that an index stays below 256
 			{
-				std::uint32_t c = i;
+				std::uint32_t c = next++;
 				for (int bit = 0; bit < 8; ++bit) c = (c & 1U) != 0 ? 0xEDB88320U ^ (c >> 1) : c >> 1;
-				table[i] = c;
+				entry = c;
 			}
 			return table;
 		}
