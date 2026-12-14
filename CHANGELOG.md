@@ -9,7 +9,15 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-14
+
+### Breaking changes for game projects
+- **Scripting is required for the sample game.** Build with `-DENGINE_BUILD_SCRIPTING=ON` (now the default when the engine is the top-level project; as a dependency it stays off). `ENGINE_BUILD_GAME` without it is an error. Tangle Run's rules live in `game/assets/scripts/rules.lua`, and the old C++ rule handlers (`AddPelletScore`, `AddPowerPelletScore`, `CheckLevelCleared`, `AddEnemyScore`, the event forms of `LoseLife`, `CompleteLevel` and `FrightenEnemies`) are gone.
+- **Encrypted packs need a key file, and there is no built-in key.** Package in the editor is refused without a generated key unless *Encrypt assets.pak* is unticked; `engine_pack` needs `--key`/`--key-id` or `--no-encrypt`. A game that opens an encrypted pack must be built with `-DENGINE_PACK_KEY_FILE` (and `-DENGINE_PACK_KEY_ID`). A game with a key refuses plain packs.
+- Asset reads now go through `AssetSource`; the default source reads plain files as before, so games that don't pack assets are unaffected.
+
 ### Added
+- **Lua scripting** (`engine::scripting`, optional, Lua 5.4.8 + sol2 3.5.0, see [docs/scripting.md](docs/scripting.md)), in six phases: the VM and `ScriptComponent` with `OnCreate`/`OnStart`/`OnFixedUpdate`/`OnEnable`/`OnDisable`/`OnDestroy` (no variable-rate `OnUpdate`) and `OnCollision(other)`; entity, component and game bindings; `Events`, `Timer`, `World.Find` and global scripts; hot reload with `SaveState`/`LoadState` and callback profiling; an instruction budget, memory limit and `kScriptApiVersion`. Scripts are trusted code (no mod sandbox) and ship in the `.pak` like any asset. Not built: spawning from scripts, physics/audio bindings.
 - **Encrypt assets.pak** in Build settings (on by default): the editor's Package seals `assets.pak` with a key file you generate (a **Generate key** button makes one next to the editor's settings; no key means Package is refused with a reason), so the pack isn't readable in a text editor. There is no built-in key. `engine_pack` now makes you choose a key (`--key`/`--key-id`) or `--no-encrypt`; `engine_add_pack` stays plain without `KEY_FILE`. New `core::WritePackKeyFile`. Build the game with the same key (`-DENGINE_PACK_KEY_FILE`) to open an encrypted pack.
 - `scripts/pack-assets.bat`: runs `engine_pack.exe` from `build\msvc` with valid arguments (defaults to `game\assets` into `build\assets.pak`, plain; add a key file and id to encrypt; `--make-key <file>`).
 - **Encrypted asset packs**: `engine_pack --key <file> --key-id <n>` (and `--make-key <file>`), `engine_add_pack(... KEY_FILE KEY_ID)`, `core::PackKey`, `ParsePackKey`, `ReadPackKeyFile`, `PackWriter::SetKey`, and a key argument on `AssetPack::OpenFile` / `OpenMemory` / `UseAssetPack`. The index (file names) and every file are sealed with XChaCha20-Poly1305 (vendored Monocypher 4.0.2, `thirdparty/monocypher`), so a pack hides its contents and any change to it is refused; a game with a key refuses plain packs. The sample game takes `-DENGINE_PACK_KEY_FILE=` / `-DENGINE_PACK_KEY_ID=`; Build settings gets *Key file* and *Key id*. Pack format version 1 is unchanged (flags bit 0, key id). `*.packkey` is git-ignored. See [docs/asset-packs.md](docs/asset-packs.md).
@@ -359,7 +367,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.15.0...v0.16.0
