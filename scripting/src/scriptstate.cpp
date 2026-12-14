@@ -1,5 +1,7 @@
 #include "scripting/scriptstate.hpp"
 
+#include <algorithm>
+#include <cstdlib>
 #include <string>
 
 #include "core/assetsource.hpp"
@@ -9,6 +11,43 @@ namespace engine::scripting
 {
 	namespace
 	{
+		void* LimitedAlloc(void* userData, void* block, std::size_t oldSize, std::size_t newSize)
+		{
+			auto* budget = static_cast<MemoryBudget*>(userData);
+			if (block == nullptr) oldSize = 0; // then oldSize is a type tag, not a size
+			if (newSize == 0)
+			{
+				std::free(block);
+				budget->used -= oldSize;
+				return nullptr;
+			}
+			if (newSize > oldSize && budget->limit != 0 && budget->used + (newSize - oldSize) > budget->limit)
+				return nullptr; // Lua turns this into a memory error
+			void* grown = std::realloc(block, newSize);
+			if (grown != nullptr) budget->used = budget->used - oldSize + newSize;
+			return grown;
+		}
+
+		constexpr std::uint64_t kHookInterval =
+		    100; // instructions between hook calls; the budget is accurate to this many
+
+		// Runs every kHookInterval instructions on any thread (coroutines copy the hook from their creator). Spends the
+		// shared budget while one is armed, and raises a Lua error when it is gone.
+		extern "C" void BudgetHook(lua_State* L, lua_Debug*)
+		{
+			void* userData = nullptr;
+			lua_getallocf(L, &userData);
+			auto* budget = static_cast<MemoryBudget*>(userData);
+			if (!budget->budgetActive) return;
+			if (budget->instructionsLeft > kHookInterval)
+			{
+				budget->instructionsLeft -= kHookInterval;
+				return;
+			}
+			budget->instructionsLeft = 0; // stays spent, so a coroutine caller cannot swallow the error and carry on
+			luaL_error(L, "instruction budget exceeded");
+		}
+
 		// Appends a Lua traceback to the error message.
 		int AddTraceback(lua_State* L)
 		{
@@ -23,7 +62,31 @@ namespace engine::scripting
 		}
 	} // namespace
 
-	ScriptState::ScriptState()
+	ScriptState::BudgetScope::BudgetScope(ScriptState& state) : owner(state)
+	{
+		if (owner.callDepth++ == 0 && owner.instructionBudget > 0)
+		{
+			owner.memory.budgetActive = true;
+			owner.memory.instructionsLeft = owner.instructionBudget;
+		}
+	}
+
+	ScriptState::BudgetScope::~BudgetScope()
+	{
+		--owner.callDepth;
+		if (owner.callDepth == 0) owner.memory.budgetActive = false;
+	}
+
+	void ScriptState::SetInstructionBudget(std::uint64_t instructions) noexcept
+	{
+		instructionBudget = instructions;
+		if (instructions > 0)
+			lua_sethook(lua.lua_state(), BudgetHook, LUA_MASKCOUNT, static_cast<int>(kHookInterval));
+		else
+			lua_sethook(lua.lua_state(), nullptr, 0, 0);
+	}
+
+	ScriptState::ScriptState() : lua(sol::default_at_panic, &LimitedAlloc, &memory)
 	{
 		lua.open_libraries(sol::lib::base, sol::lib::coroutine, sol::lib::math, sol::lib::string, sol::lib::table);
 		// The base library includes filesystem helpers even when io and package are closed.
@@ -52,6 +115,7 @@ namespace engine::scripting
 		}
 		const sol::function compiled = loaded.get<sol::function>();
 		sol::protected_function chunk(compiled, tracebackHandler);
+		const BudgetScope budget(*this);
 		sol::protected_function_result result = chunk();
 		if (!result.valid())
 		{
@@ -81,6 +145,7 @@ namespace engine::scripting
 		}
 		const sol::function compiled = loaded.get<sol::function>();
 		sol::protected_function chunk(compiled, tracebackHandler);
+		const BudgetScope budget(*this);
 		const sol::protected_function_result result = chunk();
 		if (result.valid()) return true;
 		const sol::error failure = result;

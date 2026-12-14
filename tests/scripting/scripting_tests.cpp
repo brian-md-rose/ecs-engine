@@ -780,3 +780,97 @@ TEST_CASE("SaveState limits: deep nesting, shared sub-tables and many tables are
 	CHECK(rig.Manager().CaptureState(fine).has_value());
 	CHECK_FALSE(rig.Manager().CaptureState(dag).has_value());
 }
+
+TEST_CASE("An instruction budget stops a runaway script and the engine goes on", "[scripting]")
+{
+	Rig rig;
+	rig.Manager().State().SetInstructionBudget(10000);
+	rig.source.Put("loop.lua", "local L = {} function L:OnFixedUpdate() while true do end end return L");
+	rig.source.Put("fine.lua", "local F = {} function F:OnFixedUpdate() ticks = (ticks or 0) + 1 end return F");
+	rig.Spawn("loop.lua");
+	rig.Spawn("fine.lua");
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Global("ticks") == 2); // the other script kept running; the loop's instance was disabled
+}
+
+TEST_CASE("The instruction budget applies to ExecuteString and Call", "[scripting]")
+{
+	ScriptState state;
+	state.SetInstructionBudget(10000);
+	CHECK_FALSE(state.ExecuteString("while true do end"));
+	CHECK(state.ExecuteString("x = 1")); // the budget is disarmed after the failed call
+	std::string error;
+	REQUIRE(state.ExecuteString("function spin() while true do end end"));
+	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("spin"), error));
+	CHECK(error.find("instruction budget exceeded") != std::string::npos);
+	state.SetInstructionBudget(0); // off: a finite loop of any length is fine
+	CHECK(state.ExecuteString("local n = 0; for i = 1, 100000 do n = n + 1 end"));
+}
+
+TEST_CASE("The instruction budget covers script loading and nested calls", "[scripting]")
+{
+	test::MemorySource source;
+	const core::ScopedAssetSource scoped(source);
+	source.Put("scripts/loop.lua", "while true do end");
+	ScriptState state;
+	state.SetInstructionBudget(10000);
+	std::string error;
+	CHECK_FALSE(state.Evaluate("scripts/loop.lua", error).has_value());
+	CHECK(error.find("instruction budget exceeded") != std::string::npos);
+	// A call made from inside a call shares the outer budget instead of getting a fresh one.
+	REQUIRE(state.ExecuteString("function inner() local n = 0 for i = 1, 2000 do n = n + 1 end end"));
+	REQUIRE(state.ExecuteString("function outer() inner() inner() inner() end"));
+	CHECK(state.Call(state.Lua().get<sol::object>("inner"), error));       // one call fits the budget alone
+	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("outer"), error)); // three together do not
+}
+
+TEST_CASE("The instruction budget covers coroutines", "[scripting]")
+{
+	ScriptState state;
+	state.SetInstructionBudget(10000); // before the coroutines exist, so they copy the hook
+	REQUIRE(state.ExecuteString("co = coroutine.create(function() while true do end end)"));
+	REQUIRE(state.ExecuteString("co2 = coroutine.wrap(function() for i = 1, 5000 do end return 1 end)"));
+	CHECK_FALSE(state.ExecuteString("assert(coroutine.resume(co))"));
+	// With the budget off, a coroutine that still carries the hook runs normally.
+	state.SetInstructionBudget(0);
+	CHECK(state.ExecuteString("assert(co2() == 1)"));
+	// A script cannot swallow the error with resume and carry on.
+	state.SetInstructionBudget(10000);
+	CHECK_FALSE(state.ExecuteString(
+	    "local c = coroutine.create(function() while true do end end) coroutine.resume(c) while true do end"));
+	CHECK(state.ExecuteString("y = 2"));
+}
+
+TEST_CASE("A memory limit turns a runaway allocation into a script error", "[scripting]")
+{
+	ScriptState state;
+	const std::size_t baseline = state.MemoryUsed();
+	CHECK(baseline > 0);
+	state.SetMemoryLimit(baseline + 256 * 1024);
+	CHECK_FALSE(state.ExecuteString("local t = {}; for i = 1, 10000000 do t[i] = {i} end"));
+	CHECK(state.MemoryUsed() < baseline + 256 * 1024 + 64 * 1024);
+	CHECK(state.ExecuteString("small = 1")); // still usable
+	state.SetMemoryLimit(0);
+	CHECK(state.ExecuteString("local t = {}; for i = 1, 20000 do t[i] = {i} end"));
+}
+
+TEST_CASE("Scripts declaring a newer API version are refused", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("new.lua", "local N = { ApiVersion = 99 } function N:OnFixedUpdate() ran = true end return N");
+	rig.source.Put("text.lua", "local T = { ApiVersion = \"2\" } function T:OnFixedUpdate() text = true end return T");
+	rig.source.Put("nan.lua", "local T = { ApiVersion = 0/0 } function T:OnFixedUpdate() nan = true end return T");
+	rig.Spawn("text.lua");
+	rig.Spawn("nan.lua");
+	rig.source.Put("current.lua",
+	               "local C = { ApiVersion = Script.ApiVersion } function C:OnFixedUpdate() ok = true end return C");
+	rig.Spawn("new.lua");
+	rig.Spawn("current.lua");
+	rig.Update();
+	CHECK(rig.Manager().State().Lua().get<sol::object>("ran").get_type() == sol::type::lua_nil);
+	CHECK(rig.Manager().State().Lua()["ok"].get<bool>());
+	CHECK(rig.Manager().State().Lua().get<sol::object>("text").get_type() == sol::type::lua_nil);
+	CHECK(rig.Manager().State().Lua().get<sol::object>("nan").get_type() == sol::type::lua_nil);
+	CHECK(rig.Manager().State().Lua()["Script"]["ApiVersion"].get<int>() == scripting::kScriptApiVersion);
+}
