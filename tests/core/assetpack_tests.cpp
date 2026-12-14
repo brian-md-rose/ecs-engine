@@ -518,6 +518,15 @@ TEST_CASE("AddFolderToPack can leave files out and reports what it can't pack", 
 	REQUIRE(AddFolderToPack(writer, folder.path, error, [](std::string_view path) { return !path.starts_with("skip/"); }));
 	CHECK(writer.Count() == 1);
 
+#ifndef _WIN32 // a colon is a fine name on Linux and not a valid file name on Windows
+	WriteTestFile(folder.path / "skip" / "bad:name.txt", "x");
+	PackWriter filtered;
+	CHECK(AddFolderToPack(filtered, folder.path, error, [](std::string_view path) { return !path.starts_with("skip/"); }));
+	PackWriter unfiltered;
+	CHECK_FALSE(AddFolderToPack(unfiltered, folder.path, error));
+	CHECK(Contains(error, "can't go in a pack"));
+#endif
+
 	PackWriter none;
 	CHECK_FALSE(AddFolderToPack(none, folder.path / "missing", error));
 	CHECK(Contains(error, "can't read the folder"));

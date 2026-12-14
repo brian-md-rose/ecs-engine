@@ -245,12 +245,12 @@ namespace engine::core
 				continue;
 			}
 			const std::string relative = Utf8Of(it->path().lexically_relative(folder));
+			if (include && !include(relative)) continue; // a file left out is never checked
 			if (!IsValidPackPath(relative))
 			{
 				error = Utf8Of(it->path()) + ": its name can't go in a pack (no colons, backslashes or control characters)";
 				return false;
 			}
-			if (include && !include(relative)) continue;
 			BytesResult read = disk.ReadBytes(it->path(), kNoByteLimit);
 			if (!read.bytes)
 			{
