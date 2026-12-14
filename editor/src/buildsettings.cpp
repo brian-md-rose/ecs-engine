@@ -390,11 +390,14 @@ namespace engine::editor
 		// manifest of the last package never lists files that are gone.
 		if (!core::WriteJson(output / kManifestName, core::JsonValue::Object().Set("incomplete", true)))
 			return fail(std::string("Could not write ") + kManifestName);
-		fs::remove_all(packageAssets, error);
-		if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
-		// Whichever form the last package had, the other is gone: the game prefers assets.pak when it finds one.
-		fs::remove(packFile, error);
-		if (error) return fail("Could not clear " + packFile.string() + ": " + error.message());
+		// Copying clears the old assets/ first, as it always has. Packing leaves the old assets.pak and assets/ alone
+		// until the new pack is written (the write itself replaces the old file in one step), so a failed package
+		// doesn't take the last good one with it.
+		if (!settings.packAssets)
+		{
+			fs::remove_all(packageAssets, error);
+			if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
+		}
 
 		std::vector<std::string> files;
 		core::PackWriter pack;
@@ -428,11 +431,19 @@ namespace engine::editor
 		}
 		if (error) return fail("Could not read " + config.assetFolder.string() + ": " + error.message());
 
+		// Whichever form the last package had, the other is gone: the game prefers assets.pak when it finds one.
 		if (settings.packAssets)
 		{
 			std::string packError;
 			if (!pack.WriteFile(packFile, packError)) return fail("Could not write " + packFile.string() + ": " + packError);
 			files.emplace_back(kPackName);
+			fs::remove_all(packageAssets, error);
+			if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
+		}
+		else
+		{
+			fs::remove(packFile, error);
+			if (error) return fail("Could not clear " + packFile.string() + ": " + error.message());
 		}
 
 		fs::copy_file(exeSource, exeTarget, fs::copy_options::overwrite_existing, error);

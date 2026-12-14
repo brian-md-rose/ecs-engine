@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <string>
+#include <system_error>
 
 #include "application/application.hpp"
 #include "core/assetpack.hpp"
@@ -28,7 +29,8 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 	// A packaged game keeps its assets in assets.pak next to the executable; without one (a development build) they are
 	// loose files in assets/. With a pack, nothing is read from assets/.
 	const std::filesystem::path exeFolder = engine::core::ExecutableDirectory();
-	if (std::filesystem::exists(exeFolder / "assets.pak"))
+	std::error_code packStatus;
+	if (std::filesystem::exists(exeFolder / "assets.pak", packStatus))
 	{
 		std::string packError;
 		if (!engine::core::UseAssetPack(exeFolder / "assets.pak", exeFolder / "assets", packError))

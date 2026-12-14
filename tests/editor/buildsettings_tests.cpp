@@ -315,3 +315,24 @@ TEST_CASE("The pack setting is saved and defaults to on", "[buildsettings][pack]
 	Write(box.root / "old.json", R"({ "scenes": ["title"], "gameExe": "g", "outputFolder": "o" })"); // before the setting
 	CHECK(LoadBuildSettings(box.root / "old.json").packAssets);
 }
+
+TEST_CASE("A package that fails while packing keeps the last package's pack", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	const fs::path pak = box.root / "out" / "assets.pak";
+	const auto before = fs::file_size(pak);
+
+	fs::remove(box.root / "bin" / "game.exe"); // a missing exe is refused up front
+	CHECK_FALSE(PackageGame(box.Config(), settings).ok);
+	CHECK(fs::exists(pak));
+
+	settings.gameExe = (box.root / "bin" / "game.exe").string();
+	Write(box.root / "bin" / "game.exe", "exe");
+	fs::remove_all(box.root / "assets"); // nothing to pack from: refused before any old file is touched
+	CHECK_FALSE(PackageGame(box.Config(), settings).ok);
+	CHECK(fs::exists(pak));
+	CHECK(fs::file_size(pak) == before);
+}
