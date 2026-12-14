@@ -219,10 +219,9 @@ namespace engine::editor
 				if (ImGui::IsItemHovered())
 					ImGui::SetTooltip("Encrypts assets.pak. Make one with engine_pack --make-key; the game must be built "
 					                  "with the same key (ENGINE_PACK_KEY_FILE). Keep it out of git.");
-				int keyId = static_cast<int>(state.settings.keyId);
-				ImGui::InputInt("Key id", &keyId);
+				int keyId = static_cast<int>(state.settings.keyId); // ids are kept within int's range (see LoadBuildSettings)
+				if (ImGui::InputInt("Key id", &keyId)) state.settings.keyId = keyId < 1 ? 1U : static_cast<std::uint32_t>(keyId);
 				changed |= ImGui::IsItemDeactivatedAfterEdit();
-				state.settings.keyId = keyId < 1 ? 1U : static_cast<std::uint32_t>(keyId);
 			}
 			if (changed) Save(state);
 
@@ -305,7 +304,7 @@ namespace engine::editor
 		if (const core::JsonValue* id = root.Find("keyId"); id != nullptr && id->AsDouble())
 		{
 			const double number = *id->AsDouble();
-			if (number >= 1.0 && number <= 4294967295.0) settings.keyId = static_cast<std::uint32_t>(number);
+			if (number >= 1.0 && number <= 2147483647.0) settings.keyId = static_cast<std::uint32_t>(number);
 		}
 		return settings;
 	}
@@ -428,7 +427,7 @@ namespace engine::editor
 			const std::optional<core::PackKey> key =
 			    core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError);
 			if (!key) return fail(keyError);
-			pack.SetKey(*key);
+			if (!pack.SetKey(*key)) return fail("The key id must be 1 or more.");
 		}
 		const core::LooseFolderSource disk; // the source assets are plain files, whatever the editor itself reads from
 		const std::vector<std::string> sceneFiles = SelectedSceneFiles(settings);

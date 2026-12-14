@@ -380,4 +380,6 @@ TEST_CASE("The key file and id are saved with the settings", "[buildsettings][pa
 	CHECK(loaded.keyId == 7);
 	Write(box.root / "old.json", R"({ "scenes": ["title"], "keyId": 0 })");
 	CHECK(LoadBuildSettings(box.root / "old.json").keyId == 1); // 0 isn't a key id
+	Write(box.root / "big.json", R"({ "scenes": ["title"], "keyId": 4000000000 })");
+	CHECK(LoadBuildSettings(box.root / "big.json").keyId == 1); // the panel's number box is an int
 }
