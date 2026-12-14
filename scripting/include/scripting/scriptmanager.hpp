@@ -97,7 +97,14 @@ namespace engine::scripting
 		double slowCallbackSeconds = 0; // warn once per callback slower than this; 0: off
 		std::unordered_map<std::string, CallbackStats> callbackStats;
 		std::unordered_set<std::string> warnedSlow;
-		std::unordered_set<std::string> brokenAssets; // scripts that failed to load; not retried
+		struct Watch
+		{
+			std::optional<std::int64_t> stamp;
+			std::optional<std::int64_t> pendingStamp;
+		};
+		std::unordered_map<std::string, Watch>
+		    brokenAssets; // scripts that failed to load; not retried until they change
+		void MarkBroken(const std::string& asset);
 		collision::ColliderSet colliders;
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;

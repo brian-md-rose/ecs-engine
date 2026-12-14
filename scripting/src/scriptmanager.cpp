@@ -206,13 +206,13 @@ namespace engine::scripting
 		const std::optional<sol::object> value = state.Evaluate(asset, error);
 		if (!value)
 		{
-			brokenAssets.insert(asset); // already logged; don't read and fail again for every entity
+			MarkBroken(asset); // already logged; don't read and fail again for every entity
 			return nullptr;
 		}
 		if (!value->is<sol::table>())
 		{
 			core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
-			brokenAssets.insert(asset);
+			MarkBroken(asset);
 			return nullptr;
 		}
 		auto [it, inserted] = definitions.emplace(
@@ -511,22 +511,34 @@ namespace engine::scripting
 		reloadClock = 0;
 	}
 
+	void ScriptManager::MarkBroken(const std::string& asset)
+	{
+		brokenAssets[asset] = Watch{core::Assets().Stamp(asset), std::nullopt};
+	}
+
 	std::size_t ScriptManager::ReloadChanged()
 	{
 		std::vector<std::string> changed;
-		for (auto& [asset, definition] : definitions)
+		// A changed stamp that is then seen unchanged on the next check means the write has finished.
+		auto look = [&changed](const std::string& asset, std::optional<std::int64_t>& stamp,
+		                       std::optional<std::int64_t>& pending)
 		{
 			const std::optional<std::int64_t> now = core::Assets().Stamp(asset);
-			if (now == definition.stamp)
+			if (now == stamp)
 			{
-				definition.pendingStamp.reset();
-				continue;
+				pending.reset();
+				return;
 			}
-			if (definition.pendingStamp == now)
-				changed.push_back(asset); // seen twice in a row, so the write has finished
+			if (pending == now)
+				changed.push_back(asset);
 			else
-				definition.pendingStamp = now;
-		}
+				pending = now;
+		};
+		for (auto& [asset, definition] : definitions)
+			look(asset, definition.stamp, definition.pendingStamp);
+		// Scripts that failed to load are watched too: fix the typo, save, and the entities using it start working.
+		for (auto& [asset, watch] : brokenAssets)
+			look(asset, watch.stamp, watch.pendingStamp);
 		std::size_t reloaded = 0;
 		for (const std::string& asset : changed)
 			if (Reload(asset)) ++reloaded;
@@ -628,6 +640,8 @@ namespace engine::scripting
 			core::LogError("[LUA] Reload of " + asset + " failed; the old version keeps running");
 			if (const auto it = definitions.find(asset); it != definitions.end())
 				it->second.stamp = core::Assets().Stamp(asset); // don't retry until the file changes again
+			else
+				MarkBroken(asset);
 			return false;
 		}
 		definitions[asset] = CachedScript{value->as<sol::table>(), core::Assets().Stamp(asset), std::nullopt};

@@ -684,3 +684,29 @@ TEST_CASE("Reloading one global script leaves another's subscriptions and timers
 	REQUIRE(rig.Manager().State().ExecuteString("Events.Publish('e')"));
 	CHECK(rig.Global("hits") == 102);
 }
+
+TEST_CASE("Hot reload picks up a script that failed to load once the file is fixed", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("typo.lua", "local T = {} function T:OnFixedUpdate() ran = (ran or 0) + 1 end return T end");
+	rig.Spawn("typo.lua");
+	rig.Update();
+	CHECK(rig.Manager().State().Lua().get<sol::object>("ran").get_type() == sol::type::lua_nil);
+	rig.source.Put("typo.lua", "local T = {} function T:OnFixedUpdate() ran = (ran or 0) + 1 end return T");
+	CHECK(rig.Manager().ReloadChanged() == 0); // seen once
+	CHECK(rig.Manager().ReloadChanged() == 1); // stable: reloaded
+	rig.Update();
+	CHECK(rig.Global("ran") == 1);
+}
+
+TEST_CASE("A script file that appears later is picked up", "[scripting]")
+{
+	Rig rig;
+	rig.Spawn("late.lua"); // not there yet
+	rig.Update();
+	rig.source.Put("late.lua", "local L = {} function L:OnFixedUpdate() ran = true end return L");
+	CHECK(rig.Manager().ReloadChanged() == 0);
+	CHECK(rig.Manager().ReloadChanged() == 1);
+	rig.Update();
+	CHECK(rig.Manager().State().Lua()["ran"].get<bool>());
+}
