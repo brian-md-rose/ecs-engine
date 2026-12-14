@@ -1,7 +1,9 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -45,7 +47,29 @@ namespace engine::scripting
 
 		ecs::World* world;
 		ScriptState state;
+		struct Subscription
+		{
+			std::uint64_t id = 0;
+			ecs::Entity owner = ecs::Entity::Null;
+			std::string event;
+			sol::object handler;
+		};
+		struct Timer
+		{
+			std::uint64_t id = 0;
+			ecs::Entity owner = ecs::Entity::Null;
+			double remaining = 0;
+			double interval = 0; // 0: fires once
+			sol::object callback;
+		};
+
 		std::unordered_map<ecs::Entity, Instance> instances;
+		std::vector<std::unique_ptr<Instance>> globals; // scripts not attached to an entity
+		std::vector<Subscription> subscriptions;
+		std::vector<Timer> timers;
+		std::uint64_t nextId = 1;
+		ecs::Entity currentOwner =
+		    ecs::Entity::Null; // whose callback is running, so subscriptions and timers it makes belong to it
 		std::unordered_map<std::string, sol::table> definitions;
 		std::unordered_set<std::string> brokenAssets; // scripts that failed to load; not retried
 		collision::ColliderSet colliders;
@@ -60,6 +84,10 @@ namespace engine::scripting
 		void Invoke(ecs::Entity entity, Instance& instance, std::string_view callback, const Args&... args);
 		void AttachBroken(ecs::Entity entity, const ScriptComponent& component);
 		void DeliverCollisions();
+		void RemoveOwned(ecs::Entity owner);
+		void TickTimers(double dt);
+		void Publish(const std::string& event, sol::variadic_args args);
+		std::optional<Instance> MakeInstance(const std::string& asset, ecs::Entity entity);
 		void Update(const ecs::FrameContext& context);
 		void BindApi();
 
@@ -77,6 +105,13 @@ namespace engine::scripting
 
 		[[nodiscard]] ScriptState& State() noexcept { return state; }
 		[[nodiscard]] std::size_t InstanceCount() const noexcept { return instances.size(); }
+		[[nodiscard]] std::size_t SubscriptionCount() const noexcept { return subscriptions.size(); }
+		[[nodiscard]] std::size_t TimerCount() const noexcept { return timers.size(); }
+
+		// Loads a script that is not attached to an entity (quest rules, game mode). It gets OnCreate, OnStart and
+		// OnFixedUpdate like an entity script, with an invalid `self.entity`. Returns false (logged) if it fails to
+		// load.
+		bool AddGlobalScript(const std::string& asset);
 	};
 
 	// Registers the serializable script asset reference. Runtime instance state is never saved.

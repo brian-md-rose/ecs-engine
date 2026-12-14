@@ -4,6 +4,7 @@
 
 #include "collision/colliders.hpp"
 #include "core/assetsource.hpp"
+#include "ecs/name.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
@@ -302,4 +303,132 @@ TEST_CASE("Remaining scripts get OnDestroy when the world goes away", "[scriptin
 		CHECK(destroyed == 0);
 	}
 	CHECK(destroyed == 1); // OnDestroy ran at shutdown, and its Destroy() call was ignored without a crash
+}
+
+TEST_CASE("Events reach subscribers and are cleaned up with their script", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("listener.lua", R"(
+		local L = {}
+		function L:OnCreate()
+			self.sub = Events.Subscribe("coin", function(amount, who) total = (total or 0) + amount end)
+		end
+		return L)");
+	const ecs::Entity listener = rig.Spawn("listener.lua");
+	ScriptState& state = rig.Manager().State();
+	CHECK(rig.Manager().SubscriptionCount() == 1);
+	REQUIRE(
+	    state.ExecuteString("Events.Publish('coin', 5, 'x'); Events.Publish('coin', 7); Events.Publish('none', 1)"));
+	CHECK(rig.Global("total") == 12);
+	rig.world.registry.Destroy(listener);
+	CHECK(rig.Manager().SubscriptionCount() == 0);
+	REQUIRE(state.ExecuteString("Events.Publish('coin', 100)"));
+	CHECK(rig.Global("total") == 12);
+}
+
+TEST_CASE("Events can be unsubscribed, and a failing handler doesn't stop the others", "[scripting]")
+{
+	ScriptState probe; // only to show the API shape is per-manager: a bare state has no Events table
+	CHECK(probe.Lua().get<sol::object>("Events").get_type() == sol::type::lua_nil);
+
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString(R"(
+		hits = 0
+		id = Events.Subscribe("e", function() hits = hits + 1 end)
+		Events.Subscribe("e", function() error("bad handler") end)
+		Events.Subscribe("e", function() hits = hits + 10 end)
+		Events.Publish("e")
+		Events.Unsubscribe(id)
+		Events.Publish("e"))"));
+	CHECK(rig.Global("hits") == 21); // 1+10, then 10 only
+}
+
+TEST_CASE("Timers fire on game time, repeat, cancel, and die with their script", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("timed.lua", R"(
+		local T = {}
+		function T:OnCreate() Timer.Every(0.5, function() ticks = (ticks or 0) + 1 end) end
+		return T)");
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString(R"(
+		once = 0
+		Timer.After(1.0, function() once = once + 1 end)
+		local c = Timer.After(0.5, function() cancelled = true end)
+		Timer.Cancel(c))"));
+	const ecs::Entity timed = rig.Spawn("timed.lua");
+	CHECK(rig.Manager().TimerCount() == 2); // the cancelled one is gone
+	rig.Update();                           // dt 0.5: the repeater fires; the 1.0 one has 0.5 left
+	CHECK(rig.Global("ticks") == 1);
+	CHECK(rig.Global("once") == 0);
+	rig.Update(); // 1.0 total: repeater again, one-shot fires
+	CHECK(rig.Global("ticks") == 2);
+	CHECK(rig.Global("once") == 1);
+	CHECK(rig.Manager().TimerCount() == 1);
+	rig.world.registry.Destroy(timed);
+	CHECK(rig.Manager().TimerCount() == 0);
+	rig.Update();
+	CHECK(rig.Global("ticks") == 2);
+	CHECK(state.Lua().get<sol::object>("cancelled").get_type() == sol::type::lua_nil);
+}
+
+TEST_CASE("Invalid timer arguments are refused", "[scripting]")
+{
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString("a = Timer.Every(0, function() end); b = Timer.After(-1, function() end); "
+	                            "c = Timer.After(1, 'not a function')"));
+	CHECK(rig.Manager().TimerCount() == 0);
+	for (const char* name : {"a", "b", "c"})
+		CHECK(state.Lua().get<sol::object>(name).get_type() == sol::type::lua_nil);
+}
+
+TEST_CASE("World.Find returns a named entity", "[scripting]")
+{
+	Rig rig;
+	const ecs::Entity target = rig.world.registry.Create();
+	rig.world.registry.Add<graphics::Transform>(target);
+	rig.world.registry.Add<ecs::Name>(target, ecs::Name{"hero"});
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString("h = World.Find('hero'); ok = h:IsValid(); nobody = World.Find('nobody'); "
+	                            "h:SetPosition(4, 5)"));
+	CHECK(state.Lua()["ok"].get<bool>());
+	CHECK(state.Lua().get<sol::object>("nobody").get_type() == sol::type::lua_nil);
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(target).position.x == 4.0f);
+}
+
+TEST_CASE("Global scripts run without an entity", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("rules.lua", R"(
+		log = ""
+		local R = {}
+		function R:OnCreate() log = log .. "C"; Events.Subscribe("won", function() won = true end) end
+		function R:OnStart() log = log .. "S" end
+		function R:OnFixedUpdate(dt) log = log .. "U"; valid = self.entity:IsValid() end
+		return R)");
+	CHECK(rig.Manager().AddGlobalScript("rules.lua"));
+	CHECK_FALSE(rig.Manager().AddGlobalScript("missing.lua"));
+	rig.Update();
+	rig.Update();
+	ScriptState& state = rig.Manager().State();
+	CHECK(state.Lua()["log"].get<std::string>() == "CSUU");
+	CHECK_FALSE(state.Lua()["valid"].get<bool>());
+	REQUIRE(state.ExecuteString("Events.Publish('won')"));
+	CHECK(state.Lua()["won"].get<bool>());
+}
+
+TEST_CASE("Removing and re-adding a ScriptComponent swaps the instance", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("one.lua", "local O = {} function O:OnDestroy() ended = (ended or 0) + 1 end return O");
+	rig.source.Put("two.lua", "local T = {} function T:OnCreate() created2 = true end return T");
+	const ecs::Entity entity = rig.Spawn("one.lua");
+	rig.world.registry.Remove<ScriptComponent>(entity);
+	CHECK(rig.Manager().InstanceCount() == 0);
+	rig.world.registry.Add<ScriptComponent>(entity, std::string("two.lua"));
+	CHECK(rig.Manager().InstanceCount() == 1);
+	CHECK(rig.Global("ended") == 1);
+	CHECK(rig.Manager().State().Lua()["created2"].get<bool>());
 }

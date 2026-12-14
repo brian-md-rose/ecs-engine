@@ -65,5 +65,17 @@ contains only the serializable asset path and enabled flag. It can therefore par
 and closures remain runtime-only. The manager uses the normal registry add/remove hooks and runs scripts on the main
 thread.
 
-The initial module deliberately does not provide hot reload, state persistence, event subscriptions, timers, mod isolation,
+## Events, timers, lookup and global scripts
+
+`Events.Subscribe(name, fn)` returns an id; `Events.Publish(name, ...)` calls every handler subscribed at that moment, immediately and in subscription order, passing the extra arguments; `Events.Unsubscribe(id)` removes one. A handler that errors is logged and the rest still run. Subscriptions and timers belong to the script that made them (the entity script running, or the global script) and are removed when that script is destroyed.
+
+`Timer.After(seconds, fn)` and `Timer.Every(seconds, fn)` return an id; `Timer.Cancel(id)` removes one. Time is game time (it advances with the fixed update, so it stops when updates are paused). A repeating timer that falls behind fires once, not once per missed interval, and a timer whose callback errors is cancelled.
+
+`World.Find(name)` returns the first entity whose `Name` matches, or nil.
+
+`ScriptManager::AddGlobalScript(asset)` loads a script that is not attached to an entity (quest rules, game mode). It gets `OnCreate`, `OnStart` and `OnFixedUpdate` like an entity script; `self.entity` is an invalid handle.
+
+Not included: spawning entities from scripts (the engine's command buffer can add and destroy but not create, so it needs its own design), and physics, audio and animation bindings, which wait for a game that needs them.
+
+The module deliberately does not provide hot reload, state persistence, mod isolation,
 or instruction and memory budgets. Add those only with a defined game need and policy.

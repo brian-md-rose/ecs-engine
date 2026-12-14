@@ -1,11 +1,13 @@
 #include "scripting/scriptmanager.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "collision/shapes.hpp"
 #include "core/log.hpp"
+#include "ecs/name.hpp"
 #include "ecs/registry.hpp"
 #include "graphics/transform.hpp"
 #include "input/input.hpp"
@@ -75,6 +77,8 @@ namespace engine::scripting
 		closing = true;
 		for (auto& [entity, instance] : instances)
 			Invoke(entity, instance, "OnDestroy");
+		for (auto& global : globals)
+			Invoke(ecs::Entity::Null, *global, "OnDestroy");
 	}
 
 	void ScriptManager::BindApi()
@@ -123,6 +127,68 @@ namespace engine::scripting
 			return currentInput != nullptr && key && currentInput->keyboard.WasPressed(*key);
 		});
 		lua["Input"] = std::move(keys);
+
+		// Events: named, delivered immediately, in subscription order, to everyone subscribed when Publish was
+		// called. A subscription belongs to the script that made it and goes when that script is destroyed.
+		sol::table events = lua.create_table();
+		events.set_function("Subscribe", [this](const std::string& name, sol::object handler) -> sol::optional<double>
+		{
+			if (!handler.is<sol::function>()) return sol::nullopt;
+			const std::uint64_t id = nextId++;
+			subscriptions.push_back({id, currentOwner, name, std::move(handler)});
+			return static_cast<double>(id);
+		});
+		events.set_function("Unsubscribe", [this](double id)
+		{
+			std::erase_if(subscriptions, [id](const Subscription& s)
+			{
+				return static_cast<double>(s.id) == id;
+			});
+		});
+		events.set_function("Publish", [this](const std::string& name, sol::variadic_args args)
+		{
+			Publish(name, args);
+		});
+		lua["Events"] = std::move(events);
+
+		// Timers: seconds of game time (they stop with the fixed update), owned like subscriptions.
+		sol::table timer = lua.create_table();
+		auto addTimer = [this](double seconds, sol::object callback, double interval) -> sol::optional<double>
+		{
+			if (!callback.is<sol::function>() || !(seconds >= 0)) return sol::nullopt;
+			const std::uint64_t id = nextId++;
+			timers.push_back({id, currentOwner, seconds, interval, std::move(callback)});
+			return static_cast<double>(id);
+		};
+		timer.set_function("After", [addTimer](double seconds, sol::object callback)
+		{
+			return addTimer(seconds, std::move(callback), 0);
+		});
+		timer.set_function("Every", [addTimer](double seconds, sol::object callback) -> sol::optional<double>
+		{
+			if (!(seconds > 0)) return sol::nullopt;
+			return addTimer(seconds, std::move(callback), seconds);
+		});
+		timer.set_function("Cancel", [this](double id)
+		{
+			std::erase_if(timers, [id](const Timer& t)
+			{
+				return static_cast<double>(t.id) == id;
+			});
+		});
+		lua["Timer"] = std::move(timer);
+
+		sol::table worldApi = lua.create_table();
+		worldApi.set_function("Find", [this](const std::string& name) -> sol::optional<EntityRef>
+		{
+			sol::optional<EntityRef> found;
+			world->registry.Each<ecs::Name>([&](ecs::Entity entity, const ecs::Name& value)
+			{
+				if (!found && value.value == name) found = EntityRef{world, entity, &closing};
+			});
+			return found;
+		});
+		lua["World"] = std::move(worldApi);
 	}
 
 	sol::table* ScriptManager::Definition(const std::string& asset)
@@ -160,27 +226,42 @@ namespace engine::scripting
 	void ScriptManager::Attach(ecs::Entity entity, const ScriptComponent& component)
 	{
 		if (!component.enabled || component.asset.empty() || instances.contains(entity)) return;
-		sol::table* definition = Definition(component.asset);
-		if (definition == nullptr)
+		std::optional<Instance> entry = MakeInstance(component.asset, entity);
+		if (!entry)
 		{
 			AttachBroken(entity, component);
 			return;
 		}
-
-		sol::state& lua = state.Lua();
-		sol::table instance = lua.create_table();
-		sol::table metatable = lua.create_table();
-		metatable["__index"] = *definition;
-		instance[sol::metatable_key] = std::move(metatable);
-		instance["entity"] = EntityRef{world, entity, &closing};
-		Instance entry;
-		entry.table = std::move(instance);
-		entry.asset = component.asset;
-		const sol::object collision = entry.table.get<sol::object>("OnCollision");
-		entry.collides = collision.is<sol::function>();
-		const auto [placed, inserted] = instances.emplace(entity, std::move(entry));
+		const auto [placed, inserted] = instances.emplace(entity, std::move(*entry));
 		(void)inserted;
 		Invoke(entity, placed->second, "OnCreate");
+	}
+
+	std::optional<ScriptManager::Instance> ScriptManager::MakeInstance(const std::string& asset, ecs::Entity entity)
+	{
+		sol::table* definition = Definition(asset);
+		if (definition == nullptr) return std::nullopt;
+		sol::state& lua = state.Lua();
+		sol::table table = lua.create_table();
+		sol::table metatable = lua.create_table();
+		metatable["__index"] = *definition;
+		table[sol::metatable_key] = std::move(metatable);
+		table["entity"] = EntityRef{world, entity, &closing};
+		Instance entry;
+		entry.table = std::move(table);
+		entry.asset = asset;
+		const sol::object collision = entry.table.get<sol::object>("OnCollision");
+		entry.collides = collision.is<sol::function>();
+		return entry;
+	}
+
+	bool ScriptManager::AddGlobalScript(const std::string& asset)
+	{
+		std::optional<Instance> entry = MakeInstance(asset, ecs::Entity::Null);
+		if (!entry) return false;
+		globals.push_back(std::make_unique<Instance>(std::move(*entry)));
+		Invoke(ecs::Entity::Null, *globals.back(), "OnCreate");
+		return true;
 	}
 
 	void ScriptManager::Detach(ecs::Entity entity)
@@ -189,6 +270,7 @@ namespace engine::scripting
 		if (found == instances.end()) return;
 		Invoke(entity, found->second, "OnDestroy");
 		instances.erase(found);
+		RemoveOwned(entity);
 	}
 
 	template <typename... Args>
@@ -196,7 +278,7 @@ namespace engine::scripting
 	{
 		if (!instance.table.valid()) return;
 		if (instance.failed && callback != "OnDestroy") return;
-		const sol::object member = instance.table.get<sol::object>(std::string(callback));
+		const sol::object member = instance.table.get<sol::object>(callback);
 		if (!member.valid() || member == sol::lua_nil) return;
 		if (!member.is<sol::function>())
 		{
@@ -205,8 +287,12 @@ namespace engine::scripting
 			return;
 		}
 
+		const ecs::Entity previousOwner = currentOwner;
+		currentOwner = entity;
 		std::string error;
-		if (!state.Call(member, error, instance.table, args...))
+		const bool ok = state.Call(member, error, instance.table, args...);
+		currentOwner = previousOwner;
+		if (!ok)
 		{
 			LogScriptError(instance.asset, entity, callback, error);
 			instance.failed = true;
@@ -217,6 +303,17 @@ namespace engine::scripting
 	{
 		deltaSeconds = context.dt;
 		currentInput = context.input;
+		TickTimers(context.dt);
+		for (auto& global : globals)
+		{
+			if (global->failed) continue;
+			if (!global->started)
+			{
+				Invoke(ecs::Entity::Null, *global, "OnStart");
+				global->started = true;
+			}
+			Invoke(ecs::Entity::Null, *global, "OnFixedUpdate", context.dt);
+		}
 		world->registry.Each<ScriptComponent>([&](ecs::Entity entity, ScriptComponent& component)
 		{
 			if (!component.enabled)
@@ -272,6 +369,74 @@ namespace engine::scripting
 			notify(a, b);
 			notify(b, a);
 		});
+	}
+
+	void ScriptManager::RemoveOwned(ecs::Entity owner)
+	{
+		std::erase_if(subscriptions, [owner](const Subscription& s)
+		{
+			return s.owner == owner;
+		});
+		std::erase_if(timers, [owner](const Timer& t)
+		{
+			return t.owner == owner;
+		});
+	}
+
+	void ScriptManager::Publish(const std::string& event, sol::variadic_args args)
+	{
+		// Copy the matching handlers first: a handler may subscribe, unsubscribe or publish.
+		std::vector<std::pair<std::uint64_t, sol::object>> targets;
+		for (const Subscription& subscription : subscriptions)
+			if (subscription.event == event) targets.emplace_back(subscription.id, subscription.handler);
+		std::vector<sol::object> values(args.begin(), args.end());
+		for (const auto& [subscriptionId, handler] : targets)
+		{
+			const bool stillThere =
+			    std::any_of(subscriptions.begin(), subscriptions.end(), [target = subscriptionId](const Subscription& s)
+			{
+				return s.id == target;
+			});
+			if (!stillThere) continue; // unsubscribed (or its script destroyed) by an earlier handler
+			std::string error;
+			if (!state.Call(handler, error, sol::as_args(values)))
+				core::LogError("[LUA ERROR] Event \"" + event + "\" handler: " + error);
+		}
+	}
+
+	void ScriptManager::TickTimers(double dt)
+	{
+		std::vector<std::uint64_t> due;
+		for (Timer& timer : timers)
+		{
+			timer.remaining -= dt;
+			if (timer.remaining <= 0) due.push_back(timer.id);
+		}
+		for (const std::uint64_t id : due)
+		{
+			const auto found = std::find_if(timers.begin(), timers.end(), [id](const Timer& t)
+			{
+				return t.id == id;
+			});
+			if (found == timers.end()) continue; // cancelled by an earlier timer's callback
+			const sol::object callback = found->callback;
+			const ecs::Entity owner = found->owner;
+			if (found->interval > 0)
+				found->remaining = found->interval; // a long stall fires once, not once per missed interval
+			else
+				timers.erase(found);
+			const ecs::Entity previousOwner = currentOwner;
+			currentOwner = owner;
+			std::string error;
+			const bool ok = state.Call(callback, error);
+			currentOwner = previousOwner;
+			if (ok) continue;
+			core::LogError("[LUA ERROR] Timer callback: " + error);
+			std::erase_if(timers, [id](const Timer& t)
+			{
+				return t.id == id;
+			}); // don't repeat a failing timer
+		}
 	}
 
 	void ScriptSystem(ecs::World& world, const ecs::FrameContext& context)
