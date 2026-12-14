@@ -1,11 +1,13 @@
 #include "scripting/scriptmanager.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <string>
 #include <utility>
 
 #include "collision/shapes.hpp"
+#include "core/assetsource.hpp"
 #include "core/log.hpp"
 #include "ecs/name.hpp"
 #include "ecs/registry.hpp"
@@ -197,7 +199,7 @@ namespace engine::scripting
 
 	sol::table* ScriptManager::Definition(const std::string& asset)
 	{
-		if (const auto found = definitions.find(asset); found != definitions.end()) return &found->second;
+		if (const auto found = definitions.find(asset); found != definitions.end()) return &found->second.table;
 		if (brokenAssets.contains(asset)) return nullptr;
 
 		std::string error;
@@ -213,9 +215,10 @@ namespace engine::scripting
 			brokenAssets.insert(asset);
 			return nullptr;
 		}
-		auto [it, inserted] = definitions.emplace(asset, value->as<sol::table>());
+		auto [it, inserted] = definitions.emplace(
+		    asset, CachedScript{value->as<sol::table>(), core::Assets().Stamp(asset), std::nullopt});
 		(void)inserted;
-		return &it->second;
+		return &it->second.table;
 	}
 
 	void ScriptManager::AttachBroken(ecs::Entity entity, const ScriptComponent& component)
@@ -291,11 +294,16 @@ namespace engine::scripting
 			return;
 		}
 
+		const bool timed = profiling;
+		const auto started = timed ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
 		const ecs::Entity previousOwner = currentOwner;
 		currentOwner = entity;
 		std::string error;
 		const bool ok = state.Call(member, error, instance.table, args...);
 		currentOwner = previousOwner;
+		if (timed)
+			RecordCallback(instance.asset, callback,
+			               std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
 		if (!ok)
 		{
 			LogScriptError(instance.asset, entity, callback, error);
@@ -305,6 +313,15 @@ namespace engine::scripting
 
 	void ScriptManager::Update(const ecs::FrameContext& context)
 	{
+		if (reloadInterval > 0)
+		{
+			reloadClock += context.dt;
+			if (reloadClock >= reloadInterval)
+			{
+				reloadClock = 0;
+				ReloadChanged();
+			}
+		}
 		deltaSeconds = context.dt;
 		currentInput = context.input;
 		TickTimers(context.dt);
@@ -452,6 +469,169 @@ namespace engine::scripting
 				return t.id == id;
 			}); // don't repeat a failing timer
 		}
+	}
+
+	void ScriptManager::RecordCallback(const std::string& asset, std::string_view callback, double seconds)
+	{
+		const std::string key = asset + ":" + std::string(callback);
+		CallbackStats& entry = callbackStats[key];
+		if (entry.calls == 0)
+		{
+			entry.asset = asset;
+			entry.callback = std::string(callback);
+		}
+		++entry.calls;
+		entry.totalSeconds += seconds;
+		entry.maxSeconds = std::max(entry.maxSeconds, seconds);
+		if (slowCallbackSeconds > 0 && seconds > slowCallbackSeconds && warnedSlow.insert(key).second)
+			core::LogWarning("[LUA SLOW] " + key + " took " + std::to_string(seconds * 1000) + " ms (limit " +
+			                 std::to_string(slowCallbackSeconds * 1000) + " ms); not reported again for this callback");
+	}
+
+	std::vector<ScriptManager::CallbackStats> ScriptManager::Profile() const
+	{
+		std::vector<CallbackStats> result;
+		result.reserve(callbackStats.size());
+		for (const auto& [key, entry] : callbackStats)
+			result.push_back(entry);
+		std::sort(result.begin(), result.end(), [](const CallbackStats& a, const CallbackStats& b)
+		{
+			return a.totalSeconds > b.totalSeconds;
+		});
+		return result;
+	}
+
+	void ScriptManager::EnableHotReload(double intervalSeconds) noexcept
+	{
+		reloadInterval = intervalSeconds > 0 ? intervalSeconds : 0.5;
+		reloadClock = 0;
+	}
+
+	std::size_t ScriptManager::ReloadChanged()
+	{
+		std::vector<std::string> changed;
+		for (auto& [asset, definition] : definitions)
+		{
+			const std::optional<std::int64_t> now = core::Assets().Stamp(asset);
+			if (now == definition.stamp)
+			{
+				definition.pendingStamp.reset();
+				continue;
+			}
+			if (definition.pendingStamp == now)
+				changed.push_back(asset); // seen twice in a row, so the write has finished
+			else
+				definition.pendingStamp = now;
+		}
+		std::size_t reloaded = 0;
+		for (const std::string& asset : changed)
+			if (Reload(asset)) ++reloaded;
+		return reloaded;
+	}
+
+	// Plain data only: booleans, numbers, strings, and tables of them (so it can go into a save file). Depth-limited,
+	// which also rejects a table that contains itself.
+	bool ScriptManager::IsPlainData(const sol::object& value, int depth)
+	{
+		switch (value.get_type())
+		{
+		case sol::type::lua_nil:
+		case sol::type::boolean:
+		case sol::type::number:
+		case sol::type::string:
+			return true;
+		case sol::type::table:
+		{
+			if (depth > 16) return false;
+			const sol::table table = value.as<sol::table>();
+			bool ok = true;
+			table.for_each([&](const sol::object& key, const sol::object& item)
+			{
+				const sol::type keyType = key.get_type();
+				if (keyType != sol::type::string && keyType != sol::type::number) ok = false;
+				if (ok && !IsPlainData(item, depth + 1)) ok = false;
+			});
+			return ok;
+		}
+		default:
+			return false;
+		}
+	}
+
+	std::optional<sol::table> ScriptManager::CaptureState(ecs::Entity entity)
+	{
+		const auto found = instances.find(entity);
+		if (found == instances.end() || found->second.failed) return std::nullopt;
+		Instance& instance = found->second;
+		return SaveInstanceState(entity, instance);
+	}
+
+	std::optional<sol::table> ScriptManager::SaveInstanceState(ecs::Entity entity, Instance& instance)
+	{
+		const sol::object save = instance.table.get<sol::object>("SaveState");
+		if (!save.is<sol::function>()) return std::nullopt;
+		std::string error;
+		const std::optional<sol::object> value = state.CallReturning(save, error, instance.table);
+		if (!value)
+		{
+			LogScriptError(instance.asset, entity, "SaveState", error);
+			return std::nullopt;
+		}
+		if (!value->is<sol::table>() || !IsPlainData(*value, 0))
+		{
+			LogScriptError(
+			    instance.asset, entity, "SaveState",
+			    "must return a table of booleans, numbers, strings and tables (no functions, entities or cycles)");
+			return std::nullopt;
+		}
+		return value->as<sol::table>();
+	}
+
+	bool ScriptManager::RestoreState(ecs::Entity entity, const sol::table& saved)
+	{
+		const auto found = instances.find(entity);
+		if (found == instances.end() || found->second.failed) return false;
+		Invoke(entity, found->second, "LoadState", saved);
+		return !found->second.failed;
+	}
+
+	// Replaces an instance's table with a new one made from the (already reloaded) definition.
+	void ScriptManager::Rebuild(ecs::Entity entity, Instance& instance)
+	{
+		std::optional<sol::table> saved;
+		if (!instance.failed && instance.table.valid()) saved = SaveInstanceState(entity, instance);
+		RemoveOwned(entity);
+		const bool wasStarted = instance.started && !instance.failed;
+		const bool wasActive = instance.active;
+		std::optional<Instance> fresh = MakeInstance(instance.asset, entity);
+		if (!fresh) return; // can't happen: the definition was just stored
+		instance = std::move(*fresh);
+		instance.started = wasStarted;
+		instance.active = wasActive;
+		Invoke(entity, instance, "OnCreate");
+		if (saved && !instance.failed) Invoke(entity, instance, "LoadState", *saved);
+	}
+
+	bool ScriptManager::Reload(const std::string& asset)
+	{
+		std::string error;
+		const std::optional<sol::object> value = state.Evaluate(asset, error);
+		if (!value || !value->is<sol::table>())
+		{
+			if (value) core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
+			core::LogError("[LUA] Reload of " + asset + " failed; the old version keeps running");
+			if (const auto it = definitions.find(asset); it != definitions.end())
+				it->second.stamp = core::Assets().Stamp(asset); // don't retry until the file changes again
+			return false;
+		}
+		definitions[asset] = CachedScript{value->as<sol::table>(), core::Assets().Stamp(asset), std::nullopt};
+		brokenAssets.erase(asset);
+		core::LogInfo("[LUA] Reloaded " + asset);
+		for (auto& [entity, instance] : instances)
+			if (instance.asset == asset) Rebuild(entity, instance);
+		for (auto& global : globals)
+			if (global->asset == asset) Rebuild(ecs::Entity::Null, *global);
+		return true;
 	}
 
 	void ScriptSystem(ecs::World& world, const ecs::FrameContext& context)

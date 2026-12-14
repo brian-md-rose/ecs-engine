@@ -464,3 +464,202 @@ TEST_CASE("Bad ids passed to Unsubscribe and Cancel are ignored", "[scripting]")
 	REQUIRE(
 	    state.ExecuteString("Events.Unsubscribe(-5); Events.Unsubscribe(0/0); Timer.Cancel(1e300); Timer.Cancel(0)"));
 }
+
+TEST_CASE("Reload swaps the script, keeping saved state", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("counter.lua", R"(
+		local C = {}
+		function C:OnCreate() self.n = 0; created = (created or 0) + 1 end
+		function C:OnStart() started = (started or 0) + 1 end
+		function C:OnFixedUpdate(dt) self.n = self.n + 1; n = self.n end
+		function C:SaveState() return { n = self.n } end
+		function C:LoadState(data) self.n = data.n end
+		return C)");
+	rig.Spawn("counter.lua");
+	rig.Update();
+	rig.Update();
+	REQUIRE(rig.Global("n") == 2);
+	rig.source.Put("counter.lua", R"(
+		local C = {}
+		function C:OnCreate() self.n = 0; created = (created or 0) + 1 end
+		function C:OnStart() started = (started or 0) + 1 end
+		function C:OnFixedUpdate(dt) self.n = self.n + 100; n = self.n end
+		function C:SaveState() return { n = self.n } end
+		function C:LoadState(data) self.n = data.n end
+		return C)");
+	REQUIRE(rig.Manager().Reload("counter.lua"));
+	rig.Update();
+	CHECK(rig.Global("n") == 102); // state carried over (2), then the new behaviour
+	CHECK(rig.Global("created") == 2);
+	CHECK(rig.Global("started") == 1); // a started instance isn't started again
+}
+
+TEST_CASE("A failed reload keeps the old script running", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("a.lua", "local A = {} function A:OnFixedUpdate(dt) ticks = (ticks or 0) + 1 end return A");
+	rig.Spawn("a.lua");
+	rig.Update();
+	rig.source.Put("a.lua", "return {");
+	CHECK_FALSE(rig.Manager().Reload("a.lua"));
+	rig.Update();
+	CHECK(rig.Global("ticks") == 2);
+	CHECK(rig.Manager().InstanceCount() == 1);
+}
+
+TEST_CASE("Reload fixes a script that failed at runtime", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("flaky.lua",
+	               "local F = {} function F:OnStart() error('bad') end function F:OnFixedUpdate() x = 1 end return F");
+	rig.Spawn("flaky.lua");
+	rig.Update();
+	CHECK(rig.Manager().State().Lua().get<sol::object>("x").get_type() == sol::type::lua_nil);
+	rig.source.Put(
+	    "flaky.lua",
+	    "local F = {} function F:OnStart() started = true end function F:OnFixedUpdate() x = 1 end return F");
+	REQUIRE(rig.Manager().Reload("flaky.lua"));
+	rig.Update();
+	CHECK(rig.Global("x") == 1);
+	CHECK(rig.Manager().State().Lua()["started"].get<bool>());
+}
+
+TEST_CASE("Reload drops the old subscriptions and timers", "[scripting]")
+{
+	Rig rig;
+	const std::string body = R"(
+		local S = {}
+		function S:OnCreate()
+			Events.Subscribe("e", function() calls = (calls or 0) + 1 end)
+			Timer.Every(1, function() end)
+		end
+		return S)";
+	rig.source.Put("s.lua", body);
+	rig.Spawn("s.lua");
+	REQUIRE(rig.Manager().SubscriptionCount() == 1);
+	rig.source.Put("s.lua", body);
+	REQUIRE(rig.Manager().Reload("s.lua"));
+	CHECK(rig.Manager().SubscriptionCount() == 1);
+	CHECK(rig.Manager().TimerCount() == 1);
+}
+
+TEST_CASE("Hot reload waits for a changed file to settle", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("h.lua", "local H = {} function H:OnFixedUpdate() v = 1 end return H");
+	rig.Spawn("h.lua");
+	rig.Update();
+	CHECK(rig.Manager().ReloadChanged() == 0); // nothing changed
+	rig.source.Put("h.lua", "local H = {} function H:OnFixedUpdate() v = 2 end return H");
+	CHECK(rig.Manager().ReloadChanged() == 0); // seen once
+	rig.source.Put("h.lua", "local H = {} function H:OnFixedUpdate() v = 3 end return H");
+	CHECK(rig.Manager().ReloadChanged() == 0); // changed again while we looked: still settling
+	CHECK(rig.Manager().ReloadChanged() == 1); // stable on the second look
+	rig.Update();
+	CHECK(rig.Global("v") == 3);
+	CHECK(rig.Manager().ReloadChanged() == 0);
+}
+
+TEST_CASE("Hot reload runs on its own while enabled", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("auto.lua", "local A = {} function A:OnFixedUpdate() v = 1 end return A");
+	rig.Spawn("auto.lua");
+	rig.Manager().EnableHotReload(0.5); // each Update in this rig is 0.5 s
+	rig.Update();
+	rig.source.Put("auto.lua", "local A = {} function A:OnFixedUpdate() v = 2 end return A");
+	rig.Update(); // sees the change
+	rig.Update(); // sees it unchanged: reloads, and this update runs the new script
+	rig.Update();
+	CHECK(rig.Global("v") == 2);
+}
+
+TEST_CASE("SaveState must return plain data", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("bad.lua", R"(
+		local B = {}
+		function B:SaveState() return { fn = function() end } end
+		return B)");
+	rig.source.Put("good.lua", R"(
+		local G = {}
+		function G:SaveState() return { hp = 5, name = "x", nested = { 1, 2, true } } end
+		return G)");
+	rig.source.Put("self.lua", R"(
+		local S = {}
+		function S:SaveState() local t = {}; t.me = t; return t end
+		return S)");
+	const ecs::Entity bad = rig.Spawn("bad.lua");
+	const ecs::Entity good = rig.Spawn("good.lua");
+	const ecs::Entity cyclic = rig.Spawn("self.lua");
+	CHECK_FALSE(rig.Manager().CaptureState(bad).has_value());
+	CHECK_FALSE(rig.Manager().CaptureState(cyclic).has_value());
+	const auto saved = rig.Manager().CaptureState(good);
+	REQUIRE(saved.has_value());
+	CHECK((*saved)["hp"].get<int>() == 5);
+}
+
+TEST_CASE("Profiling counts callbacks and warns once on slow ones", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("slow.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate() local x = 0; for i = 1, 200000 do x = x + i end end
+		return S)");
+	rig.Spawn("slow.lua");
+	rig.Update();
+	CHECK(rig.Manager().Profile().empty()); // off by default
+	rig.Manager().EnableProfiling(0.0000001);
+	rig.Update();
+	rig.Update();
+	const auto profile = rig.Manager().Profile();
+	REQUIRE_FALSE(profile.empty());
+	CHECK(profile.front().callback == "OnFixedUpdate");
+	CHECK(profile.front().calls == 2);
+	CHECK(profile.front().totalSeconds > 0);
+	rig.Manager().ResetProfile();
+	CHECK(rig.Manager().Profile().empty());
+}
+
+TEST_CASE("A timer whose callback errors is cancelled", "[scripting]")
+{
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString("n = 0; Timer.Every(0.5, function() n = n + 1; error('x') end)"));
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Global("n") == 1);
+	CHECK(rig.Manager().TimerCount() == 0);
+}
+
+TEST_CASE("A handler can unsubscribe a later one during Publish", "[scripting]")
+{
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString(R"(
+		calls = ""
+		Events.Subscribe("e", function() calls = calls .. "a"; Events.Unsubscribe(second) end)
+		second = Events.Subscribe("e", function() calls = calls .. "b" end)
+		Events.Publish("e"))"));
+	CHECK(state.Lua()["calls"].get<std::string>() == "a");
+}
+
+TEST_CASE("A repeating timer fires once after a long stall", "[scripting]")
+{
+	Rig rig;
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString("n = 0; Timer.Every(0.1, function() n = n + 1 end)"));
+	rig.Update(); // 0.5 s passes in one step
+	CHECK(rig.Global("n") == 1);
+}
+
+TEST_CASE("A global script that errors stops running", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("g.lua", "local G = {} function G:OnFixedUpdate() runs = (runs or 0) + 1; error('x') end return G");
+	REQUIRE(rig.Manager().AddGlobalScript("g.lua"));
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Global("runs") == 1);
+}

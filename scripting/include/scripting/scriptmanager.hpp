@@ -35,6 +35,18 @@ namespace engine::scripting
 	// component storage and are removed by ScriptComponent's Registry hooks.
 	class ScriptManager final
 	{
+	public:
+		// How long one callback of one script has taken, over the calls counted.
+		struct CallbackStats
+		{
+			std::string asset;
+			std::string callback;
+			std::uint64_t calls = 0;
+			double totalSeconds = 0;
+			double maxSeconds = 0;
+		};
+
+	private:
 		struct Instance
 		{
 			sol::table table;
@@ -70,7 +82,19 @@ namespace engine::scripting
 		std::uint64_t nextId = 1;
 		ecs::Entity currentOwner =
 		    ecs::Entity::Null; // whose callback is running, so subscriptions and timers it makes belong to it
-		std::unordered_map<std::string, sol::table> definitions;
+		struct CachedScript
+		{
+			sol::table table;
+			std::optional<std::int64_t> stamp;        // AssetSource::Stamp when it was loaded
+			std::optional<std::int64_t> pendingStamp; // a newer stamp seen once, waiting to be seen unchanged again
+		};
+		std::unordered_map<std::string, CachedScript> definitions;
+		double reloadInterval = 0; // seconds between checks; 0: hot reload off
+		double reloadClock = 0;
+		bool profiling = false;
+		double slowCallbackSeconds = 0; // warn once per callback slower than this; 0: off
+		std::unordered_map<std::string, CallbackStats> callbackStats;
+		std::unordered_set<std::string> warnedSlow;
 		std::unordered_set<std::string> brokenAssets; // scripts that failed to load; not retried
 		collision::ColliderSet colliders;
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
@@ -85,6 +109,10 @@ namespace engine::scripting
 		void AttachBroken(ecs::Entity entity, const ScriptComponent& component);
 		void DeliverCollisions();
 		void RemoveOwned(ecs::Entity owner);
+		void Rebuild(ecs::Entity entity, Instance& instance);
+		void RecordCallback(const std::string& asset, std::string_view callback, double seconds);
+		static bool IsPlainData(const sol::object& value, int depth);
+		std::optional<sol::table> SaveInstanceState(ecs::Entity entity, Instance& instance);
 		void TickTimers(double dt);
 		void Publish(const std::string& event, sol::variadic_args args);
 		std::optional<Instance> MakeInstance(const std::string& asset, ecs::Entity entity);
@@ -112,6 +140,36 @@ namespace engine::scripting
 		// OnFixedUpdate like an entity script, with an invalid `self.entity`. Returns false (logged) if it fails to
 		// load.
 		bool AddGlobalScript(const std::string& asset);
+
+		// Hot reload. With it on, every `intervalSeconds` of game time the manager checks whether the AssetSource says
+		// a loaded script changed (a changed stamp, seen unchanged on two checks in a row, so a half-written file is
+		// not loaded) and reloads it. Meant for development.
+		void EnableHotReload(double intervalSeconds = 0.5) noexcept;
+		void DisableHotReload() noexcept { reloadInterval = 0; }
+
+		// One check now; returns how many scripts were reloaded.
+		std::size_t ReloadChanged();
+
+		// Reloads `asset` now. If the new file fails to load, the old version keeps running and false is returned.
+		// Every instance using it is rebuilt: SaveState (if defined) is captured, the old subscriptions and timers are
+		// dropped (OnDestroy is not called), a new instance gets OnCreate, then LoadState(saved) if there was saved
+		// state. An instance that had started does not get OnStart again; one that had failed starts fresh.
+		bool Reload(const std::string& asset);
+
+		// The plain-data state of an entity script, from its SaveState(); nullopt if it has none or it is invalid
+		// (booleans, numbers, strings and tables of them only).
+		[[nodiscard]] std::optional<sol::table> CaptureState(ecs::Entity entity);
+		bool RestoreState(ecs::Entity entity, const sol::table& saved);
+
+		// Callback timing, off by default. A callback slower than `warnSeconds` is logged once (0: no warnings).
+		void EnableProfiling(double warnSeconds = 0) noexcept
+		{
+			profiling = true;
+			slowCallbackSeconds = warnSeconds;
+		}
+		void DisableProfiling() noexcept { profiling = false; }
+		[[nodiscard]] std::vector<CallbackStats> Profile() const; // slowest total first
+		void ResetProfile() { callbackStats.clear(); }
 	};
 
 	// Registers the serializable script asset reference. Runtime instance state is never saved.
