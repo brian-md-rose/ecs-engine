@@ -724,3 +724,20 @@ TEST_CASE("UseAssetPack opens a sealed pack with the game's key", "[core][pack][
 	CHECK(ReadAssetText(root / "data" / "greeting.txt") == "sealed hello");
 	ReleaseAssetPack();
 }
+
+TEST_CASE("The built-in pack key seals a pack, and a key file can't claim its id", "[core][pack][crypto]")
+{
+	const PackKey builtIn = DefaultPackKey();
+	CHECK(builtIn.id == kDefaultPackKeyId);
+	CHECK(SealedPack(builtIn) == SealedPack(DefaultPackKey())); // always the same key
+	std::string error;
+	CHECK(AssetPack::OpenMemory(SealedPack(builtIn), error, &builtIn) != nullptr);
+	const PackKey other = MakeKey(3, 1);
+	CHECK(Contains(OpenErrorKey(SealedPack(builtIn), &other), "another key"));
+
+	const std::string hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+	const TempFolder folder("builtinkey");
+	WriteTestFile(folder.path / "k", hex);
+	CHECK(ReadPackKeyFile(folder.path / "k", 5, error).has_value());
+	CHECK_FALSE(ReadPackKeyFile(folder.path / "k", kDefaultPackKeyId, error).has_value());
+}

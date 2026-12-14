@@ -1,11 +1,12 @@
 // engine_pack: packs a folder of game assets into one pack file (core/assetpack.hpp).
 //
-//   engine_pack [--key <key file> --key-id <n>] <assets folder> <output.pak>
+//   engine_pack [--key <key file> --key-id <n> | --no-encrypt] <assets folder> <output.pak>
 //   engine_pack --make-key <key file>
 //
 // Every file below the folder goes in, under its path relative to the folder. The same folder (and key) always gives
-// the same bytes. With --key the file names and contents are encrypted and tamper-proofed with that key; the game
-// needs the same key (docs/asset-packs.md). --make-key writes a new random key file (64 hexadecimal digits) and
+// the same bytes. The file names and contents are encrypted and tamper-proofed: with the key from --key, or else with
+// the engine's built-in key (not a secret, but the pack isn't readable in a text editor). --no-encrypt writes a plain
+// pack. The game needs the same key (docs/asset-packs.md). --make-key writes a new random key file (64 hexadecimal digits) and
 // refuses to overwrite one. Exit code 0 on success, 1 if the folder can't be packed or a file can't be written, 2 for a
 // wrong command line.
 #include <cstdint>
@@ -25,7 +26,7 @@ namespace
 {
 	int Usage()
 	{
-		std::fputs("usage: engine_pack [--key <key file> --key-id <n>] <assets folder> <output.pak>\n"
+		std::fputs("usage: engine_pack [--key <key file> --key-id <n> | --no-encrypt] <assets folder> <output.pak>\n"
 		           "       engine_pack --make-key <key file>\n",
 		           stderr);
 		return 2;
@@ -72,9 +73,15 @@ int main(int argc, char** argv)
 	std::optional<std::filesystem::path> keyFile;
 	std::optional<std::filesystem::path> makeKey;
 	std::uint32_t keyId = 0;
+	bool noEncrypt = false;
 	for (int i = 1; i < argc; ++i)
 	{
 		const std::string arg = argv[i];
+		if (arg == "--no-encrypt")
+		{
+			noEncrypt = true;
+			continue;
+		}
 		if (arg == "--key" || arg == "--key-id" || arg == "--make-key")
 		{
 			if (i + 1 >= argc) return Usage();
@@ -85,9 +92,9 @@ int main(int argc, char** argv)
 			{
 				char* end = nullptr;
 				const unsigned long long parsed = std::strtoull(value.c_str(), &end, 10);
-				if (value.empty() || *end != '\0' || parsed == 0 || parsed > 0xFFFFFFFFULL || value[0] == '-')
+				if (value.empty() || *end != '\0' || parsed == 0 || parsed >= engine::core::kDefaultPackKeyId || value[0] == '-')
 				{
-					std::fputs("engine_pack: --key-id must be a whole number from 1 to 4294967295\n", stderr);
+					std::fputs("engine_pack: --key-id must be a whole number from 1 to 4294967294\n", stderr);
 					return 2;
 				}
 				keyId = static_cast<std::uint32_t>(parsed);
@@ -100,6 +107,11 @@ int main(int argc, char** argv)
 	{
 		if (!positional.empty() || keyFile || keyId != 0) return Usage();
 		return MakeKey(*makeKey);
+	}
+	if (noEncrypt && keyFile)
+	{
+		std::fputs("engine_pack: --no-encrypt and --key don't go together\n", stderr);
+		return 2;
 	}
 	if (positional.size() != 2 || keyFile.has_value() != (keyId != 0))
 	{
@@ -128,6 +140,10 @@ int main(int argc, char** argv)
 		}
 		writer.SetKey(*key);
 	}
+	else if (!noEncrypt)
+	{
+		writer.SetKey(engine::core::DefaultPackKey());
+	}
 	if (!engine::core::AddFolderToPack(writer, folder, error))
 	{
 		std::fprintf(stderr, "engine_pack: %s\n", error.c_str());
@@ -138,6 +154,6 @@ int main(int argc, char** argv)
 		std::fprintf(stderr, "engine_pack: %s: %s\n", positional[1].c_str(), error.c_str());
 		return 1;
 	}
-	std::printf("engine_pack: %zu files into %s%s\n", writer.Count(), positional[1].c_str(), keyFile ? " (encrypted)" : "");
+	std::printf("engine_pack: %zu files into %s%s\n", writer.Count(), positional[1].c_str(), noEncrypt ? "" : keyFile ? " (encrypted)" : " (encrypted, built-in key)");
 	return 0;
 }

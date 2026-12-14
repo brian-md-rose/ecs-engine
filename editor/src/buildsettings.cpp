@@ -214,6 +214,14 @@ namespace engine::editor
 				ImGui::SetTooltip("One file instead of an assets folder; the game reads it when it sits next to the exe");
 			if (state.settings.packAssets)
 			{
+				changed |= ImGui::Checkbox("Encrypt assets.pak", &state.settings.encryptPack);
+				if (ImGui::IsItemHovered())
+					ImGui::SetTooltip("Hides the file names and contents so the pack isn't readable in a text editor, and "
+					                  "refuses a changed pack. Without a key file the engine's built-in key is used "
+					                  "(not a secret).");
+			}
+			if (state.settings.packAssets && state.settings.encryptPack)
+			{
 				ImGui::InputText("Key file (optional)", &state.settings.keyFile);
 				changed |= ImGui::IsItemDeactivatedAfterEdit();
 				if (ImGui::IsItemHovered())
@@ -300,6 +308,8 @@ namespace engine::editor
 		settings.outputFolder = text("outputFolder");
 		if (const core::JsonValue* pack = root.Find("packAssets"); pack != nullptr && pack->AsBool())
 			settings.packAssets = *pack->AsBool();
+		if (const core::JsonValue* encrypt = root.Find("encryptPack"); encrypt != nullptr && encrypt->AsBool())
+			settings.encryptPack = *encrypt->AsBool();
 		settings.keyFile = text("keyFile");
 		if (const core::JsonValue* id = root.Find("keyId"); id != nullptr && id->AsDouble())
 		{
@@ -320,6 +330,7 @@ namespace engine::editor
 		root.Set("gameExe", settings.gameExe);
 		root.Set("outputFolder", settings.outputFolder);
 		root.Set("packAssets", settings.packAssets);
+		root.Set("encryptPack", settings.encryptPack);
 		root.Set("keyFile", settings.keyFile);
 		root.Set("keyId", static_cast<double>(settings.keyId));
 		return core::WriteJson(file, root);
@@ -421,13 +432,17 @@ namespace engine::editor
 
 		std::vector<std::string> files;
 		core::PackWriter pack;
-		if (settings.packAssets && !settings.keyFile.empty())
+		if (settings.packAssets && settings.encryptPack && !settings.keyFile.empty())
 		{
 			std::string keyError;
 			const std::optional<core::PackKey> key =
 			    core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError);
 			if (!key) return fail(keyError);
 			if (!pack.SetKey(*key)) return fail("The key id must be 1 or more.");
+		}
+		else if (settings.packAssets && settings.encryptPack)
+		{
+			pack.SetKey(core::DefaultPackKey()); // no key of your own: the built-in one, so the pack isn't readable as text
 		}
 		const core::LooseFolderSource disk; // the source assets are plain files, whatever the editor itself reads from
 		const std::vector<std::string> sceneFiles = SelectedSceneFiles(settings);

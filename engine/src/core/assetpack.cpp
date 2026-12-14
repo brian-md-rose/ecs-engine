@@ -255,11 +255,20 @@ namespace engine::core
 		return key;
 	}
 
+	PackKey DefaultPackKey()
+	{
+		static constexpr char kSeed[] = "ecs-engine default asset pack key v1 (public: obscures, does not protect)";
+		PackKey key;
+		key.id = kDefaultPackKeyId;
+		crypto_blake2b(key.bytes.data(), key.bytes.size(), reinterpret_cast<const std::uint8_t*>(kSeed), sizeof(kSeed) - 1);
+		return key;
+	}
+
 	std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id, std::string& error)
 	{
-		if (id == 0)
+		if (id == 0 || id == kDefaultPackKeyId)
 		{
-			error = "the key id must be 1 or more";
+			error = "the key id must be 1 or more, and not 4294967295 (the built-in key)";
 			return std::nullopt;
 		}
 		std::ifstream in(file, std::ios::binary);

@@ -64,6 +64,12 @@ Compression is reserved for later; a pack that sets it is refused. Flags bit 0 m
 
 ## Encrypting a pack
 
+Packs are encrypted by default, so opening one in a text editor shows only noise: `engine_pack` and the editor's Package
+use a key built into the engine (`core::DefaultPackKey()`), and the sample game opens packs sealed with it. That key is
+the same in every game and is **not a secret**, so this hides the files and catches damage but won't stop someone
+who looks at the engine's source. For a key of your own (below), use a key file. `engine_pack --no-encrypt` and
+the Build settings **Encrypt assets.pak** checkbox (off) write a plain, readable pack instead.
+
 1. Make a key file once: `engine_pack --make-key game.packkey` (64 hexadecimal digits; it won't overwrite a file).
    Keep it secret and out of git (`*.packkey` is ignored; the sample game also passes it to the compiler, so it shows up in the CMake cache, `compile_commands.json` and verbose build logs: don't publish those). Lose it and you can't repack the same game.
 2. Pack with it: `engine_pack --key game.packkey --key-id 1 assets assets.pak`, or `KEY_FILE` and `KEY_ID` in
@@ -76,6 +82,6 @@ Compression is reserved for later; a pack that sets it is refused. Flags bit 0 m
 How it works: the index (with every file name) and each file are sealed with XChaCha20-Poly1305 from the vendored
 Monocypher (`thirdparty/monocypher`), 40 bytes added per piece. A file is bound to its path, so a sealed file copied
 under another name fails to open, and the header can't be altered. The same files and key give the same bytes. A game
-**with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in. A game
-**without** a key opens only plain packs. Tamper detection, not signatures: someone who has the key can make a pack the
+**with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in.
+`UseAssetPack` with no key opens only plain packs; the sample game passes the built-in key unless built with its own. Tamper detection, not signatures: someone who has the key can make a pack the
 game accepts, and a user can still edit the executable itself. Signed packs are a possible later step.

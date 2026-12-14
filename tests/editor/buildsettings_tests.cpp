@@ -3,6 +3,7 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 #include "core/assetpack.hpp"
@@ -253,7 +254,9 @@ TEST_CASE("Packing writes one assets.pak with the picked scenes and no assets fo
 	CHECK_FALSE(fs::exists(out / "assets"));
 
 	std::string error;
-	const auto pack = engine::core::AssetPack::OpenFile(out / "assets.pak", error);
+	CHECK(engine::core::AssetPack::OpenFile(out / "assets.pak", error) == nullptr); // encrypted by default: needs a key
+	const engine::core::PackKey builtIn = engine::core::DefaultPackKey();
+	const auto pack = engine::core::AssetPack::OpenFile(out / "assets.pak", error, &builtIn);
 	INFO(error);
 	REQUIRE(pack != nullptr);
 	CHECK(pack->Find("scenes/title.json") != nullptr);
@@ -382,4 +385,34 @@ TEST_CASE("The key file and id are saved with the settings", "[buildsettings][pa
 	CHECK(LoadBuildSettings(box.root / "old.json").keyId == 1); // 0 isn't a key id
 	Write(box.root / "big.json", R"({ "scenes": ["title"], "keyId": 4000000000 })");
 	CHECK(LoadBuildSettings(box.root / "big.json").keyId == 1); // the panel's number box is an int
+}
+
+TEST_CASE("Encrypt assets.pak is on by default; off writes a plain, readable pack", "[buildsettings][pack][crypto]")
+{
+	const Sandbox box;
+	BuildSettings settings = box.Settings();
+	CHECK(settings.encryptPack);
+	settings.packAssets = true;
+	const fs::path pak = box.root / "out" / "assets.pak";
+	const auto contents = [&]
+	{
+		std::ifstream in(pak, std::ios::binary);
+		return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+	};
+
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	CHECK(contents().find("title.json") == std::string::npos); // names hidden
+	CHECK(contents().find("scenes/") == std::string::npos);
+
+	settings.encryptPack = false;
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	CHECK(contents().find("scenes/title.json") != std::string::npos);
+	std::string error;
+	CHECK(engine::core::AssetPack::OpenFile(pak, error) != nullptr); // plain: opens with no key
+
+	const fs::path file = box.root / "settings.json";
+	REQUIRE(SaveBuildSettings(file, settings));
+	CHECK_FALSE(LoadBuildSettings(file).encryptPack);
+	Write(box.root / "old.json", R"({ "scenes": ["title"] })");
+	CHECK(LoadBuildSettings(box.root / "old.json").encryptPack); // settings from before the option
 }
