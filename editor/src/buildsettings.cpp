@@ -232,9 +232,8 @@ namespace engine::editor
 				{
 					// Next to the editor's settings, outside the project, so it isn't committed by accident.
 					const fs::path keyFile = state.config.settingsFile.parent_path() / "assets.packkey";
-					std::error_code exists;
 					std::string keyError;
-					if (fs::exists(keyFile, exists) || core::WritePackKeyFile(keyFile, keyError))
+					if (core::ReadPackKeyFile(keyFile, 1, keyError) || core::WritePackKeyFile(keyFile, keyError))
 					{
 						state.settings.keyFile = keyFile.string();
 						changed = true;
@@ -379,6 +378,12 @@ namespace engine::editor
 				problems.emplace_back("Encrypt assets.pak needs a key file: click Generate key, or untick Encrypt.");
 			else if (!fs::is_regular_file(settings.keyFile, error))
 				problems.push_back("No such key file: " + settings.keyFile);
+			else
+			{
+				std::string keyError;
+				if (!core::ReadPackKeyFile(fs::path(settings.keyFile), settings.keyId, keyError))
+					problems.push_back(keyError);
+			}
 		}
 		return problems;
 	}

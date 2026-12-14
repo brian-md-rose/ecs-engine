@@ -283,6 +283,8 @@ namespace engine::core
 		out.flush();
 		if (!out)
 		{
+			out.close();
+			std::filesystem::remove(file, code); // no empty or cut-off key left to be mistaken for one
 			error = "can't write " + file.string();
 			return false;
 		}
