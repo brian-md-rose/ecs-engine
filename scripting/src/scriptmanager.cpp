@@ -549,21 +549,43 @@ namespace engine::scripting
 	// which also rejects a table that contains itself.
 	bool ScriptManager::IsPlainData(const sol::object& value, int depth)
 	{
-		const sol::type type = value.get_type();
-		// An if-chain, not a switch: MSVC's /Wall (C4061) wants every sol::type listed in a switch.
-		if (type == sol::type::lua_nil || type == sol::type::boolean || type == sol::type::number ||
-		    type == sol::type::string)
-			return true;
-		if (type != sol::type::table || depth > 16) return false;
-		const sol::table table = value.as<sol::table>();
-		bool ok = true;
-		table.for_each([&](const sol::object& key, const sol::object& item)
+		// Checked with a work list, not recursion: each nested table would otherwise sit on the Lua stack (which has
+		// only a few free slots in a C function), and 16 levels overran it. Depth and node count are capped, which
+		// also rejects a table that contains itself and a shared sub-table that is expanded once per path.
+		constexpr int kMaxDepth = 16;
+		constexpr std::size_t kMaxTables = 10000;
+		auto scalar = [](const sol::object& item)
 		{
-			const sol::type keyType = key.get_type();
-			if (keyType != sol::type::string && keyType != sol::type::number) ok = false;
-			if (ok && !IsPlainData(item, depth + 1)) ok = false;
-		});
-		return ok;
+			const sol::type type = item.get_type();
+			return type == sol::type::lua_nil || type == sol::type::boolean || type == sol::type::number ||
+			       type == sol::type::string;
+		};
+		if (scalar(value)) return true;
+		if (value.get_type() != sol::type::table) return false;
+
+		std::vector<std::pair<sol::table, int>> pending;
+		pending.emplace_back(value.as<sol::table>(), depth);
+		std::size_t visited = 0;
+		while (!pending.empty())
+		{
+			const auto [table, level] = std::move(pending.back());
+			pending.pop_back();
+			if (level > kMaxDepth || ++visited > kMaxTables) return false;
+			bool ok = true;
+			table.for_each([&](const sol::object& key, const sol::object& item)
+			{
+				if (!ok) return;
+				const sol::type keyType = key.get_type();
+				if (keyType != sol::type::string && keyType != sol::type::number)
+					ok = false;
+				else if (item.get_type() == sol::type::table)
+					pending.emplace_back(item.as<sol::table>(), level + 1);
+				else if (!scalar(item))
+					ok = false;
+			});
+			if (!ok) return false;
+		}
+		return true;
 	}
 
 	std::optional<sol::table> ScriptManager::CaptureState(ecs::Entity entity)

@@ -753,3 +753,30 @@ TEST_CASE("CaptureState and RestoreState round-trip an entity script's state", "
 	CHECK(rig.Global("loaded") == 3);
 	CHECK_FALSE(rig.Manager().RestoreState(rig.world.registry.Create(), edited)); // no script on that entity
 }
+
+TEST_CASE("SaveState limits: deep nesting, shared sub-tables and many tables are rejected", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("deep.lua", R"(
+		local D = {}
+		function D:SaveState() local t = {}; local c = t; for i = 1, 40 do c.n = {}; c = c.n end; return t end
+		return D)");
+	rig.source.Put("ok.lua", R"(
+		local O = {}
+		function O:SaveState() local t = {}; local c = t; for i = 1, 10 do c.n = {}; c = c.n end; return t end
+		return O)");
+	rig.source.Put("dag.lua", R"(
+		local G = {}
+		function G:SaveState()
+			local t = {}
+			for i = 1, 16 do t = { a = t, b = t } end -- 2^16 paths to the same two tables
+			return t
+		end
+		return G)");
+	const ecs::Entity deep = rig.Spawn("deep.lua");
+	const ecs::Entity fine = rig.Spawn("ok.lua");
+	const ecs::Entity dag = rig.Spawn("dag.lua");
+	CHECK_FALSE(rig.Manager().CaptureState(deep).has_value());
+	CHECK(rig.Manager().CaptureState(fine).has_value());
+	CHECK_FALSE(rig.Manager().CaptureState(dag).has_value());
+}

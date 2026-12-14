@@ -45,6 +45,9 @@ set(LUA_SOURCES
 add_library(engine_lua STATIC ${LUA_SOURCES})
 add_library(engine::lua ALIAS engine_lua)
 target_include_directories(engine_lua SYSTEM PUBLIC ${lua_SOURCE_DIR})
+# Debug builds check every Lua C API call (stack space, valid indices), so a binding that overruns the Lua stack
+# fails loudly in tests on every platform instead of corrupting memory on one.
+target_compile_definitions(engine_lua PUBLIC $<$<CONFIG:Debug>:LUA_USE_APICHECK>)
 set_target_properties(engine_lua PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON FOLDER "ThirdParty")
 if(WIN32)
     target_compile_definitions(engine_lua PRIVATE LUA_USE_WINDOWS)
