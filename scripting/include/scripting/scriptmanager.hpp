@@ -87,8 +87,9 @@ namespace engine::scripting
 		struct CachedScript
 		{
 			sol::table table;
-			std::optional<std::int64_t> stamp;        // AssetSource::Stamp when it was loaded
-			std::optional<std::int64_t> pendingStamp; // a newer stamp seen once, waiting to be seen unchanged again
+			std::optional<std::int64_t> stamp; // AssetSource::Stamp when it was loaded
+			std::optional<std::optional<std::int64_t>>
+			    pendingStamp; // a newer stamp seen once, waiting to be seen unchanged again
 		};
 		std::unordered_map<std::string, CachedScript> definitions;
 		double reloadInterval = 0; // seconds between checks; 0: hot reload off
@@ -100,7 +101,7 @@ namespace engine::scripting
 		struct Watch
 		{
 			std::optional<std::int64_t> stamp;
-			std::optional<std::int64_t> pendingStamp;
+			std::optional<std::optional<std::int64_t>> pendingStamp; // outer empty: nothing pending yet
 		};
 		std::unordered_map<std::string, Watch>
 		    brokenAssets; // scripts that failed to load; not retried until they change
@@ -178,7 +179,11 @@ namespace engine::scripting
 		}
 		void DisableProfiling() noexcept { profiling = false; }
 		[[nodiscard]] std::vector<CallbackStats> Profile() const; // slowest total first
-		void ResetProfile() { callbackStats.clear(); }
+		void ResetProfile()
+		{
+			callbackStats.clear();
+			warnedSlow.clear();
+		}
 	};
 
 	// Registers the serializable script asset reference. Runtime instance state is never saved.

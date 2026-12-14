@@ -710,3 +710,15 @@ TEST_CASE("A script file that appears later is picked up", "[scripting]")
 	rig.Update();
 	CHECK(rig.Manager().State().Lua()["ran"].get<bool>());
 }
+
+TEST_CASE("A deleted script file is not reloaded on first sight", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("d.lua", "local D = {} function D:OnFixedUpdate() ticks = (ticks or 0) + 1 end return D");
+	rig.Spawn("d.lua");
+	rig.Update();
+	rig.source.Remove("d.lua");
+	CHECK(rig.Manager().ReloadChanged() == 0);
+	rig.Update();
+	CHECK(rig.Global("ticks") == 2); // the old version keeps running
+}

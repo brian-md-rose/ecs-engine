@@ -521,7 +521,7 @@ namespace engine::scripting
 		std::vector<std::string> changed;
 		// A changed stamp that is then seen unchanged on the next check means the write has finished.
 		auto look = [&changed](const std::string& asset, std::optional<std::int64_t>& stamp,
-		                       std::optional<std::int64_t>& pending)
+		                       std::optional<std::optional<std::int64_t>>& pending)
 		{
 			const std::optional<std::int64_t> now = core::Assets().Stamp(asset);
 			if (now == stamp)
