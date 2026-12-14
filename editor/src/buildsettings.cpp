@@ -10,6 +10,8 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
+#include "core/assetpack.hpp"
+#include "core/assetsource.hpp"
 #include "core/log.hpp"
 
 namespace engine::editor
@@ -19,6 +21,7 @@ namespace engine::editor
 		namespace fs = std::filesystem;
 
 		constexpr const char* kManifestName = "build.json";
+		constexpr const char* kPackName = "assets.pak"; // the game looks for this name next to its executable
 
 		bool Contains(const std::vector<std::string>& list, const std::string& name)
 		{
@@ -205,6 +208,9 @@ namespace engine::editor
 			changed |= ImGui::IsItemDeactivatedAfterEdit(); // saved when the box is left, not per key
 			ImGui::InputText("Output folder", &state.settings.outputFolder);
 			changed |= ImGui::IsItemDeactivatedAfterEdit();
+			changed |= ImGui::Checkbox("Pack assets into assets.pak", &state.settings.packAssets);
+			if (ImGui::IsItemHovered())
+				ImGui::SetTooltip("One file instead of an assets folder; the game reads it when it sits next to the exe");
 			if (changed) Save(state);
 
 			const double now = ImGui::GetTime();
@@ -280,6 +286,8 @@ namespace engine::editor
 		settings.startupScene = text("startupScene");
 		settings.gameExe = text("gameExe");
 		settings.outputFolder = text("outputFolder");
+		if (const core::JsonValue* pack = root.Find("packAssets"); pack != nullptr && pack->AsBool())
+			settings.packAssets = *pack->AsBool();
 		return settings;
 	}
 
@@ -293,6 +301,7 @@ namespace engine::editor
 		root.Set("startupScene", settings.startupScene);
 		root.Set("gameExe", settings.gameExe);
 		root.Set("outputFolder", settings.outputFolder);
+		root.Set("packAssets", settings.packAssets);
 		return core::WriteJson(file, root);
 	}
 
@@ -370,19 +379,29 @@ namespace engine::editor
 		std::error_code error;
 		if (!fs::is_directory(config.assetFolder, error))
 			return fail("No such assets folder: " + config.assetFolder.string());
-		// Only a folder an earlier package made (it has build.json) is replaced; someone else's assets are not deleted.
-		if (fs::exists(packageAssets, error) && !fs::exists(output / kManifestName, error))
-			return fail(packageAssets.string() + " exists and is not from a package. Pick another folder.");
+		// Only what an earlier package made (it has build.json) is replaced; someone else's assets are not deleted.
+		const fs::path packFile = output / kPackName;
+		if ((fs::exists(packageAssets, error) || fs::exists(packFile, error)) && !fs::exists(output / kManifestName, error))
+			return fail(output.string() + " has " + (fs::exists(packFile, error) ? kPackName : "an assets folder") +
+			            " that is not from a package. Pick another folder.");
 		fs::create_directories(output, error);
 		if (error) return fail("Could not make " + output.string() + ": " + error.message());
 		// A marker first, so a package that fails part way is still seen as ours (and replaced) next time, and the
 		// manifest of the last package never lists files that are gone.
 		if (!core::WriteJson(output / kManifestName, core::JsonValue::Object().Set("incomplete", true)))
 			return fail(std::string("Could not write ") + kManifestName);
-		fs::remove_all(packageAssets, error);
-		if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
+		// Copying clears the old assets/ first, as it always has. Packing leaves the old assets.pak and assets/ alone
+		// until the new pack is written (the write itself replaces the old file in one step), so a failed package
+		// doesn't take the last good one with it.
+		if (!settings.packAssets)
+		{
+			fs::remove_all(packageAssets, error);
+			if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
+		}
 
 		std::vector<std::string> files;
+		core::PackWriter pack;
+		const core::LooseFolderSource disk; // the source assets are plain files, whatever the editor itself reads from
 		const std::vector<std::string> sceneFiles = SelectedSceneFiles(settings);
 		for (fs::recursive_directory_iterator it(assetRoot, error), end; !error && it != end; it.increment(error))
 		{
@@ -391,6 +410,17 @@ namespace engine::editor
 			const fs::path relative = it->path().lexically_relative(assetRoot);
 			if (IsPackagedScene(relative, sceneRelative) && !Contains(sceneFiles, relative.filename().generic_string()))
 				continue;
+			if (settings.packAssets)
+			{
+				core::BytesResult read = disk.ReadBytes(it->path(), core::kNoByteLimit);
+				if (!read.bytes) return fail("Could not read " + relative.generic_string() + ": " + read.error);
+				const std::u8string packPath = relative.generic_u8string(); // UTF-8 whatever the system code page
+				std::string addError;
+				if (!pack.Add(std::string(reinterpret_cast<const char*>(packPath.data()), packPath.size()), *read.bytes,
+				              addError))
+					return fail(addError);
+				continue;
+			}
 			const fs::path target = packageAssets / relative;
 			fs::create_directories(target.parent_path(), entryError);
 			if (entryError)
@@ -400,6 +430,21 @@ namespace engine::editor
 			files.push_back("assets/" + relative.generic_string());
 		}
 		if (error) return fail("Could not read " + config.assetFolder.string() + ": " + error.message());
+
+		// Whichever form the last package had, the other is gone: the game prefers assets.pak when it finds one.
+		if (settings.packAssets)
+		{
+			std::string packError;
+			if (!pack.WriteFile(packFile, packError)) return fail("Could not write " + packFile.string() + ": " + packError);
+			files.emplace_back(kPackName);
+			fs::remove_all(packageAssets, error);
+			if (error) return fail("Could not clear " + packageAssets.string() + ": " + error.message());
+		}
+		else
+		{
+			fs::remove(packFile, error);
+			if (error) return fail("Could not clear " + packFile.string() + ": " + error.message());
+		}
 
 		fs::copy_file(exeSource, exeTarget, fs::copy_options::overwrite_existing, error);
 		if (error) return fail("Could not copy " + exeSource.string() + ": " + error.message());

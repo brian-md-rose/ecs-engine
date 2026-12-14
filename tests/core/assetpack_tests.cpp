@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "core/assetpack.hpp"
@@ -110,7 +111,11 @@ namespace
 			std::filesystem::remove_all(path);
 			std::filesystem::create_directories(path);
 		}
-		~TempFolder() { std::filesystem::remove_all(path); }
+		~TempFolder()
+		{
+			std::error_code ignored; // a destructor must not throw
+			std::filesystem::remove_all(path, ignored);
+		}
 		TempFolder(const TempFolder&) = delete;
 		TempFolder& operator=(const TempFolder&) = delete;
 	};
@@ -470,4 +475,87 @@ TEST_CASE("The loaders read from a pack once it is the asset source", "[core][pa
 	CHECK(json.value->Find("name")->AsString() == "title");
 	CHECK(ReadAssetText(root / "levels.txt") == "1 2 3");
 	CHECK_FALSE(LoadAssetJson(root / "scenes" / "missing.json").value.has_value());
+}
+
+namespace
+{
+	void WriteTestFile(const std::filesystem::path& file, const std::string& text)
+	{
+		std::filesystem::create_directories(file.parent_path());
+		std::ofstream(file, std::ios::binary) << text;
+	}
+} // namespace
+
+TEST_CASE("AddFolderToPack packs every file below a folder under its relative path", "[core][pack][packer]")
+{
+	const TempFolder folder("addfolder");
+	WriteTestFile(folder.path / "a.txt", "A");
+	WriteTestFile(folder.path / "scenes" / "title.json", "{}");
+	WriteTestFile(folder.path / "scenes" / "deep" / "x.bin", "XX");
+	std::filesystem::create_directories(folder.path / "empty folder"); // no file, nothing to pack
+
+	PackWriter writer;
+	std::string error;
+	REQUIRE(AddFolderToPack(writer, folder.path, error));
+	CHECK(writer.Count() == 3);
+
+	const auto pack = AssetPack::OpenMemory(writer.Build(), error);
+	REQUIRE(pack != nullptr);
+	CHECK(Text(*pack->Read("a.txt", kNoByteLimit).bytes) == "A");
+	CHECK(Text(*pack->Read("scenes/deep/x.bin", kNoByteLimit).bytes) == "XX");
+	CHECK(pack->Find("scenes") == nullptr);
+
+	// The same folder always gives the same pack.
+	PackWriter again;
+	REQUIRE(AddFolderToPack(again, folder.path, error));
+	CHECK(again.Build() == writer.Build());
+}
+
+TEST_CASE("AddFolderToPack can leave files out and reports what it can't pack", "[core][pack][packer]")
+{
+	const TempFolder folder("addfolder_filter");
+	WriteTestFile(folder.path / "keep.txt", "k");
+	WriteTestFile(folder.path / "skip" / "no.txt", "n");
+
+	PackWriter writer;
+	std::string error;
+	REQUIRE(AddFolderToPack(writer, folder.path, error, [](std::string_view path) { return !path.starts_with("skip/"); }));
+	CHECK(writer.Count() == 1);
+
+#ifndef _WIN32 // a colon is a fine name on Linux and not a valid file name on Windows
+	WriteTestFile(folder.path / "skip" / "bad:name.txt", "x");
+	PackWriter filtered;
+	CHECK(AddFolderToPack(filtered, folder.path, error, [](std::string_view path) { return !path.starts_with("skip/"); }));
+	PackWriter unfiltered;
+	CHECK_FALSE(AddFolderToPack(unfiltered, folder.path, error));
+	CHECK(Contains(error, "can't go in a pack"));
+#endif
+
+	PackWriter none;
+	CHECK_FALSE(AddFolderToPack(none, folder.path / "missing", error));
+	CHECK(Contains(error, "can't read the folder"));
+}
+
+TEST_CASE("UseAssetPack makes a pack file the asset source, and a bad pack changes nothing", "[core][pack][packer]")
+{
+	const TempFolder folder("useassetpack");
+	PackWriter writer;
+	std::string error;
+	const std::string text = "hello from the pack";
+	REQUIRE(writer.Add("data/greeting.txt", Bytes(text), error));
+	const std::filesystem::path pak = folder.path / "assets.pak";
+	REQUIRE(writer.WriteFile(pak, error));
+
+	const std::filesystem::path root = folder.path / "assets"; // does not exist on disk
+	REQUIRE(UseAssetPack(pak, root, error));
+	CHECK(ReadAssetText(root / "data" / "greeting.txt") == text);
+	CHECK(Assets().Exists(root / "data" / "greeting.txt"));
+
+	WriteTestFile(folder.path / "bad.pak", "this is not a pack at all, not even close, not at all..");
+	CHECK_FALSE(UseAssetPack(folder.path / "bad.pak", root, error));
+	CHECK_FALSE(error.empty());
+	CHECK(ReadAssetText(root / "data" / "greeting.txt") == text); // still the good one
+
+	ReleaseAssetPack(); // the default again for the other tests, and the file closed (Windows can't delete an open one)
+	CHECK_FALSE(ReadAssetText(root / "data" / "greeting.txt").has_value());
 }

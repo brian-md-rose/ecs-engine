@@ -5,6 +5,7 @@
 #include <fstream>
 #include <string>
 
+#include "core/assetpack.hpp"
 #include "core/json.hpp"
 #include "editor/buildsettings.hpp"
 
@@ -60,6 +61,7 @@ namespace
 			settings.startupScene = "title";
 			settings.gameExe = (root / "bin" / "game.exe").string();
 			settings.outputFolder = (root / "out").string();
+			settings.packAssets = false; // most tests look at the copied files; the pack tests turn it on
 			return settings;
 		}
 	};
@@ -235,4 +237,102 @@ TEST_CASE("Unpicked scenes are left out when the scene folder is the assets fold
 	CHECK(fs::exists(box.root / "out" / "assets" / "a.json"));
 	CHECK_FALSE(fs::exists(box.root / "out" / "assets" / "b.json"));
 	CHECK(fs::exists(box.root / "out" / "assets" / "keep.txt"));
+}
+
+TEST_CASE("Packing writes one assets.pak with the picked scenes and no assets folder", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	const PackageResult result = PackageGame(box.Config(), settings);
+	INFO(result.message);
+	REQUIRE(result.ok);
+	const fs::path out = box.root / "out";
+	CHECK(fs::exists(out / "game.exe"));
+	CHECK(fs::exists(out / "assets.pak"));
+	CHECK_FALSE(fs::exists(out / "assets"));
+
+	std::string error;
+	const auto pack = engine::core::AssetPack::OpenFile(out / "assets.pak", error);
+	INFO(error);
+	REQUIRE(pack != nullptr);
+	CHECK(pack->Find("scenes/title.json") != nullptr);
+	CHECK(pack->Find("scenes/level1.json") != nullptr);
+	CHECK(pack->Find("scenes/extra.json") == nullptr); // not picked
+	CHECK(pack->Find("sprites/a.sheet") != nullptr);
+	CHECK(pack->Entries().size() == 3);
+
+	const auto manifest = engine::core::LoadJson(out / "build.json");
+	REQUIRE(manifest.value.has_value());
+	CHECK(manifest.value->Find("files")->AsArray()->size() == result.files);
+	bool listed = false;
+	for (const auto& file : *manifest.value->Find("files")->AsArray()) listed |= file.AsString() == "assets.pak";
+	CHECK(listed);
+}
+
+TEST_CASE("Switching between a pack and a folder removes the other form", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	const fs::path out = box.root / "out";
+	BuildSettings loose = box.Settings();
+	BuildSettings packed = loose;
+	packed.packAssets = true;
+
+	REQUIRE(PackageGame(box.Config(), loose).ok);
+	CHECK(fs::exists(out / "assets" / "scenes" / "title.json"));
+	REQUIRE(PackageGame(box.Config(), packed).ok);
+	CHECK(fs::exists(out / "assets.pak"));
+	CHECK_FALSE(fs::exists(out / "assets")); // the game would otherwise have two places to look
+	REQUIRE(PackageGame(box.Config(), loose).ok);
+	CHECK_FALSE(fs::exists(out / "assets.pak")); // a stale pack would win over the fresh folder
+	CHECK(fs::exists(out / "assets" / "scenes" / "title.json"));
+}
+
+TEST_CASE("Packing leaves alone an assets.pak it did not make", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	Write(box.root / "out" / "assets.pak", "someone else's");
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	const PackageResult result = PackageGame(box.Config(), settings);
+	CHECK_FALSE(result.ok);
+	CHECK(fs::exists(box.root / "out" / "assets.pak"));
+	CHECK(result.message.find("not from a package") != std::string::npos);
+}
+
+TEST_CASE("The pack setting is saved and defaults to on", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	const fs::path file = box.root / "settings.json";
+	BuildSettings settings = box.Settings();
+	CHECK_FALSE(settings.packAssets);
+	REQUIRE(SaveBuildSettings(file, settings));
+	CHECK_FALSE(LoadBuildSettings(file).packAssets);
+	settings.packAssets = true;
+	REQUIRE(SaveBuildSettings(file, settings));
+	CHECK(LoadBuildSettings(file).packAssets);
+
+	Write(box.root / "old.json", R"({ "scenes": ["title"], "gameExe": "g", "outputFolder": "o" })"); // before the setting
+	CHECK(LoadBuildSettings(box.root / "old.json").packAssets);
+}
+
+TEST_CASE("A package that fails while packing keeps the last package's pack", "[buildsettings][pack]")
+{
+	const Sandbox box;
+	BuildSettings settings = box.Settings();
+	settings.packAssets = true;
+	REQUIRE(PackageGame(box.Config(), settings).ok);
+	const fs::path pak = box.root / "out" / "assets.pak";
+	const auto before = fs::file_size(pak);
+
+	fs::remove(box.root / "bin" / "game.exe"); // a missing exe is refused up front
+	CHECK_FALSE(PackageGame(box.Config(), settings).ok);
+	CHECK(fs::exists(pak));
+
+	settings.gameExe = (box.root / "bin" / "game.exe").string();
+	Write(box.root / "bin" / "game.exe", "exe");
+	fs::remove_all(box.root / "assets"); // nothing to pack from: refused before any old file is touched
+	CHECK_FALSE(PackageGame(box.Config(), settings).ok);
+	CHECK(fs::exists(pak));
+	CHECK(fs::file_size(pak) == before);
 }
