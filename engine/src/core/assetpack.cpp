@@ -5,6 +5,7 @@
 #include <cstring>
 #include <fstream>
 #include <limits>
+#include <random>
 #include <system_error>
 #include <utility>
 
@@ -255,20 +256,44 @@ namespace engine::core
 		return key;
 	}
 
-	PackKey DefaultPackKey()
+	bool WritePackKeyFile(const std::filesystem::path& file, std::string& error)
 	{
-		static constexpr char kSeed[] = "ecs-engine default asset pack key v1 (public: obscures, does not protect)";
-		PackKey key;
-		key.id = kDefaultPackKeyId;
-		crypto_blake2b(key.bytes.data(), key.bytes.size(), reinterpret_cast<const std::uint8_t*>(kSeed), sizeof(kSeed) - 1);
-		return key;
+		std::error_code code;
+		if (std::filesystem::exists(file, code))
+		{
+			error = file.string() + " already exists; not overwriting a key";
+			return false;
+		}
+		std::random_device random;
+		std::string hex;
+		for (int i = 0; i < 32; ++i)
+		{
+			static constexpr char digits[] = "0123456789abcdef";
+			const unsigned byte = random() & 0xFFU;
+			hex += digits[byte >> 4];
+			hex += digits[byte & 0xFU];
+		}
+		{
+			std::ofstream create(file, std::ios::binary); // made empty first so it can be limited to the owner before the key goes in
+		}
+		std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+		                             std::filesystem::perm_options::replace, code);
+		std::ofstream out(file, std::ios::binary | std::ios::trunc);
+		out << hex << '\n';
+		out.flush();
+		if (!out)
+		{
+			error = "can't write " + file.string();
+			return false;
+		}
+		return true;
 	}
 
 	std::optional<PackKey> ReadPackKeyFile(const std::filesystem::path& file, std::uint32_t id, std::string& error)
 	{
-		if (id == 0 || id == kDefaultPackKeyId)
+		if (id == 0)
 		{
-			error = "the key id must be 1 or more, and not 4294967295 (the built-in key)";
+			error = "the key id must be 1 or more";
 			return std::nullopt;
 		}
 		std::ifstream in(file, std::ios::binary);

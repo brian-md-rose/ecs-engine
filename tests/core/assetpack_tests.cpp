@@ -725,19 +725,20 @@ TEST_CASE("UseAssetPack opens a sealed pack with the game's key", "[core][pack][
 	ReleaseAssetPack();
 }
 
-TEST_CASE("The built-in pack key seals a pack, and a key file can't claim its id", "[core][pack][crypto]")
+TEST_CASE("WritePackKeyFile writes a fresh random key and never overwrites one", "[core][pack][crypto]")
 {
-	const PackKey builtIn = DefaultPackKey();
-	CHECK(builtIn.id == kDefaultPackKeyId);
-	CHECK(SealedPack(builtIn) == SealedPack(DefaultPackKey())); // always the same key
+	const TempFolder folder("writekey");
 	std::string error;
-	CHECK(AssetPack::OpenMemory(SealedPack(builtIn), error, &builtIn) != nullptr);
-	const PackKey other = MakeKey(3, 1);
-	CHECK(Contains(OpenErrorKey(SealedPack(builtIn), &other), "another key"));
+	REQUIRE(WritePackKeyFile(folder.path / "a.packkey", error));
+	REQUIRE(WritePackKeyFile(folder.path / "b.packkey", error));
+	const auto a = ReadPackKeyFile(folder.path / "a.packkey", 1, error);
+	const auto b = ReadPackKeyFile(folder.path / "b.packkey", 1, error);
+	REQUIRE(a.has_value());
+	REQUIRE(b.has_value());
+	CHECK(a->bytes != b->bytes); // not the same key twice
 
-	const std::string hex = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
-	const TempFolder folder("builtinkey");
-	WriteTestFile(folder.path / "k", hex);
-	CHECK(ReadPackKeyFile(folder.path / "k", 5, error).has_value());
-	CHECK_FALSE(ReadPackKeyFile(folder.path / "k", kDefaultPackKeyId, error).has_value());
+	CHECK_FALSE(WritePackKeyFile(folder.path / "a.packkey", error));
+	CHECK(Contains(error, "already exists"));
+	CHECK(ReadPackKeyFile(folder.path / "a.packkey", 1, error)->bytes == a->bytes); // untouched
+	CHECK_FALSE(WritePackKeyFile(folder.path / "no-such-folder" / "k", error));
 }

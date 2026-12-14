@@ -115,5 +115,5 @@ endif()
 # The packer tool runs on the game's real assets (and writes the pack where the build puts it).
 if(TARGET engine_pack AND DEFINED PROJECT_SOURCE_DIR)
     add_test(NAME engine_pack_game_assets
-        COMMAND engine_pack ${PROJECT_SOURCE_DIR}/game/assets ${CMAKE_CURRENT_BINARY_DIR}/engine_pack_test.pak)
+        COMMAND engine_pack --no-encrypt ${PROJECT_SOURCE_DIR}/game/assets ${CMAKE_CURRENT_BINARY_DIR}/engine_pack_test.pak)
 endif()

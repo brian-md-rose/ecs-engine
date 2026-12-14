@@ -55,16 +55,12 @@ namespace engine::core
 		std::array<unsigned char, 32> bytes{};
 	};
 
-	// The key id of DefaultPackKey(); a key file can't use it.
-	inline constexpr std::uint32_t kDefaultPackKeyId = 0xFFFFFFFFU;
-
-	// A key built into the engine, the same in every game. It is NOT a secret: it only makes a pack unreadable in a
-	// text editor and catches damage, which is what `engine_pack` and the editor's Package use when you give no key of
-	// your own. A game that wants a secret key of its own makes one with `engine_pack --make-key`.
-	[[nodiscard]] PackKey DefaultPackKey();
-
 	// A key from 64 hexadecimal digits (surrounding whitespace is ignored). Nothing if the text isn't that or `id` is 0.
 	[[nodiscard]] std::optional<PackKey> ParsePackKey(std::string_view hex, std::uint32_t id);
+
+	// Writes a new random key (64 hexadecimal digits and a newline) to `file`, limited to its owner where the system
+	// has such permissions. Refuses to overwrite a file. False, with the reason in `error`, if it can't.
+	bool WritePackKeyFile(const std::filesystem::path& file, std::string& error);
 
 	// Reads a key file (64 hex digits, see ParsePackKey) from disk, as a plain file, not an asset. Nothing, with the
 	// reason in `error`, if it can't be read or isn't a key.
