@@ -15,7 +15,7 @@ use. Save files, settings and screenshots are not assets and stay plain files.
 
 ## Making a pack
 
-- **From the command line:** `engine_pack <assets folder> <output.pak>`. Every file below the folder goes in under its
+- **From the command line:** `engine_pack <assets folder> <output.pak>` (on Windows, `scripts\pack-assets.bat` finds the built tool and fills in the defaults). Every file below the folder goes in under its
   path relative to the folder; the same folder always gives the same bytes.
 - **From CMake** (a game that pulls the engine with `FetchContent`):
 
