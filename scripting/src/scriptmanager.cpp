@@ -80,7 +80,7 @@ namespace engine::scripting
 		for (auto& [entity, instance] : instances)
 			Invoke(entity, instance, "OnDestroy");
 		for (auto& global : globals)
-			Invoke(ecs::Entity::Null, *global, "OnDestroy");
+			Invoke(global->key, *global, "OnDestroy");
 	}
 
 	void ScriptManager::BindApi()
@@ -266,8 +266,12 @@ namespace engine::scripting
 	{
 		std::optional<Instance> entry = MakeInstance(asset, ecs::Entity::Null);
 		if (!entry) return false;
+		// Each global script owns its subscriptions and timers under a key of its own (no real entity has this
+		// generation), so reloading or removing one never touches another's.
+		entry->global = true;
+		entry->key = ecs::Entity{static_cast<std::uint32_t>(globals.size()), 0xFFFFFFFEu};
 		globals.push_back(std::make_unique<Instance>(std::move(*entry)));
-		Invoke(ecs::Entity::Null, *globals.back(), "OnCreate");
+		Invoke(globals.back()->key, *globals.back(), "OnCreate");
 		return true;
 	}
 
@@ -330,10 +334,10 @@ namespace engine::scripting
 			if (global->failed) continue;
 			if (!global->started)
 			{
-				Invoke(ecs::Entity::Null, *global, "OnStart");
+				Invoke(global->key, *global, "OnStart");
 				global->started = true;
 			}
-			Invoke(ecs::Entity::Null, *global, "OnFixedUpdate", context.dt);
+			Invoke(global->key, *global, "OnFixedUpdate", context.dt);
 		}
 		world->registry.Each<ScriptComponent>([&](ecs::Entity entity, ScriptComponent& component)
 		{
@@ -603,8 +607,10 @@ namespace engine::scripting
 		RemoveOwned(entity);
 		const bool wasStarted = instance.started && !instance.failed;
 		const bool wasActive = instance.active;
-		std::optional<Instance> fresh = MakeInstance(instance.asset, entity);
+		std::optional<Instance> fresh = MakeInstance(instance.asset, instance.global ? ecs::Entity::Null : entity);
 		if (!fresh) return; // can't happen: the definition was just stored
+		fresh->global = instance.global;
+		fresh->key = instance.key;
 		instance = std::move(*fresh);
 		instance.started = wasStarted;
 		instance.active = wasActive;
@@ -630,7 +636,7 @@ namespace engine::scripting
 		for (auto& [entity, instance] : instances)
 			if (instance.asset == asset) Rebuild(entity, instance);
 		for (auto& global : globals)
-			if (global->asset == asset) Rebuild(ecs::Entity::Null, *global);
+			if (global->asset == asset) Rebuild(global->key, *global);
 		return true;
 	}
 

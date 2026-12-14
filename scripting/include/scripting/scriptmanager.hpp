@@ -54,7 +54,9 @@ namespace engine::scripting
 			bool started = false;
 			bool failed = false;
 			bool active = true;
-			bool collides = false; // the script defines OnCollision
+			bool collides = false;               // the script defines OnCollision
+			bool global = false;                 // not attached to an entity
+			ecs::Entity key = ecs::Entity::Null; // global scripts: the owner of their subscriptions and timers
 		};
 
 		ecs::World* world;

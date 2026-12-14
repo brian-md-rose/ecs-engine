@@ -663,3 +663,24 @@ TEST_CASE("A global script that errors stops running", "[scripting]")
 	rig.Update();
 	CHECK(rig.Global("runs") == 1);
 }
+
+TEST_CASE("Reloading one global script leaves another's subscriptions and timers alone", "[scripting]")
+{
+	Rig rig;
+	const std::string body = R"(
+		local G = {}
+		function G:OnCreate() Events.Subscribe("e", function() hits = (hits or 0) + 1 end); Timer.Every(1, function() end) end
+		return G)";
+	rig.source.Put("g1.lua", body);
+	rig.source.Put("g2.lua", body);
+	REQUIRE(rig.Manager().AddGlobalScript("g1.lua"));
+	REQUIRE(rig.Manager().AddGlobalScript("g2.lua"));
+	REQUIRE(rig.Manager().State().ExecuteString("Events.Subscribe('e', function() hits = (hits or 0) + 100 end)"));
+	CHECK(rig.Manager().SubscriptionCount() == 3);
+	rig.source.Put("g1.lua", body);
+	REQUIRE(rig.Manager().Reload("g1.lua"));
+	CHECK(rig.Manager().SubscriptionCount() == 3); // g1 resubscribed; g2 and the string's are untouched
+	CHECK(rig.Manager().TimerCount() == 2);
+	REQUIRE(rig.Manager().State().ExecuteString("Events.Publish('e')"));
+	CHECK(rig.Global("hits") == 102);
+}
