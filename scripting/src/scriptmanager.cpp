@@ -529,7 +529,7 @@ namespace engine::scripting
 				pending.reset();
 				return;
 			}
-			if (pending == now)
+			if (pending.has_value() && *pending == now)
 				changed.push_back(asset);
 			else
 				pending = now;

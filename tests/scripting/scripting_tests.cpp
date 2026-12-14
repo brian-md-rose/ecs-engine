@@ -722,3 +722,15 @@ TEST_CASE("A deleted script file is not reloaded on first sight", "[scripting]")
 	rig.Update();
 	CHECK(rig.Global("ticks") == 2); // the old version keeps running
 }
+
+TEST_CASE("A deleted script file waits one more check before the reload is tried", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("gone.lua", "local G = {} return G");
+	rig.Spawn("gone.lua");
+	rig.Update();
+	rig.source.Remove("gone.lua");
+	CHECK(rig.Manager().ReloadChanged() == 0); // seen once
+	CHECK(rig.Manager().ReloadChanged() == 0); // settled, but a missing file can't be reloaded
+	CHECK(rig.Manager().InstanceCount() == 1);
+}
