@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <string>
 #include <vector>
 
 #include "components.hpp"
@@ -15,6 +16,7 @@
 #include "gamestates.hpp"
 #include "luarules.hpp"
 #include "scoring.hpp"
+#include "scripting/scriptmanager.hpp"
 #include "systems.hpp"
 #include "tilemap.hpp"
 
@@ -189,4 +191,16 @@ TEST_CASE("Without a player nothing is eaten", "[game][collision]")
 	f.Run();
 	CHECK(f.world.registry.IsAlive(pellet));
 	CHECK(f.Events().caught == 0);
+}
+
+TEST_CASE("The Game bindings ignore a stale or made-up enemy id", "[game][collision][lua]")
+{
+	Fixture f;
+	const Entity enemy = f.Enemy(kThere);
+	f.world.registry.Destroy(enemy); // its id is stale now
+	auto& scripts = f.world.resources.Get<engine::scripting::ScriptManager>();
+	CHECK(scripts.State().ExecuteString("Game.SendEnemyHome(" + std::to_string(enemy.id) + ")"));
+	CHECK(scripts.State().ExecuteString("Game.SendEnemyHome(123456789012)"));
+	CHECK(scripts.State().ExecuteString("Game.SendEnemyHome(-1)"));
+	f.Run(); // and the world is still fine
 }

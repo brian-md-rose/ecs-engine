@@ -156,7 +156,10 @@ namespace engine::scripting
 		// Lua. For C++ code that wants scripts to react (game events, state changes). Handler errors are logged.
 		template <typename... Args> void Emit(const std::string& event, const Args&... args)
 		{
-			const sol::object publish = state.Lua().get<sol::table>("Events").get<sol::object>("Publish");
+			const sol::object events = state.Lua().get<sol::object>("Events");
+			if (events.get_type() != sol::type::table)
+				return; // the API is bound in the constructor; a script replaced it
+			const sol::object publish = events.as<sol::table>().get<sol::object>("Publish");
 			std::string error;
 			(void)state.Call(publish, error, event, args...); // a failure is logged by the call
 		}
