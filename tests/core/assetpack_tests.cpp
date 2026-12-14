@@ -694,7 +694,8 @@ TEST_CASE("A sealed file can't be moved to another path", "[core][pack][crypto]"
 	REQUIRE(pack != nullptr);
 	const AssetPack::Entry* a = pack->Find("a.txt");
 	const AssetPack::Entry* b = pack->Find("b.txt");
-	REQUIRE((a != nullptr && b != nullptr));
+	REQUIRE(a != nullptr);
+	REQUIRE(b != nullptr);
 	const std::size_t stored = static_cast<std::size_t>(a->size) + kPackSealOverhead;
 	// Overwrite b's sealed blob with a's: the blob is valid for a.txt only.
 	std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(a->offset), stored,
