@@ -794,7 +794,7 @@ TEST_CASE("An instruction budget stops a runaway script and the engine goes on",
 	CHECK(rig.Global("ticks") == 2); // the other script kept running; the loop's instance was disabled
 }
 
-TEST_CASE("The instruction budget applies to loading, strings, and timers", "[scripting]")
+TEST_CASE("The instruction budget applies to ExecuteString and Call", "[scripting]")
 {
 	ScriptState state;
 	state.SetInstructionBudget(10000);
@@ -806,6 +806,22 @@ TEST_CASE("The instruction budget applies to loading, strings, and timers", "[sc
 	CHECK(error.find("instruction budget exceeded") != std::string::npos);
 	state.SetInstructionBudget(0); // off: a finite loop of any length is fine
 	CHECK(state.ExecuteString("local n = 0; for i = 1, 100000 do n = n + 1 end"));
+}
+
+TEST_CASE("The instruction budget covers script loading and nested calls", "[scripting]")
+{
+	test::MemorySource source;
+	const core::ScopedAssetSource scoped(source);
+	source.Put("scripts/loop.lua", "while true do end");
+	ScriptState state;
+	state.SetInstructionBudget(10000);
+	std::string error;
+	CHECK_FALSE(state.Evaluate("scripts/loop.lua", error).has_value());
+	CHECK(error.find("instruction budget exceeded") != std::string::npos);
+	// A call made from inside a call shares the outer budget instead of getting a fresh one.
+	REQUIRE(state.ExecuteString("function inner() local n = 0 for i = 1, 6000 do n = n + 1 end end"));
+	REQUIRE(state.ExecuteString("function outer() inner() inner() end"));
+	CHECK_FALSE(state.Call(state.Lua().get<sol::object>("outer"), error));
 }
 
 TEST_CASE("The instruction budget covers coroutines", "[scripting]")
