@@ -58,7 +58,7 @@ set(SOL2_TESTS OFF CACHE BOOL "Build sol2 tests" FORCE)
 set(SOL2_ENABLE_INSTALL OFF CACHE BOOL "Install sol2 from this subproject" FORCE)
 FetchContent_Declare(sol2
     GIT_REPOSITORY https://github.com/ThePhD/sol2.git
-    GIT_TAG        v3.3.1
+    GIT_TAG        v3.5.0
     GIT_SHALLOW    TRUE)
 FetchContent_MakeAvailable(sol2)
 

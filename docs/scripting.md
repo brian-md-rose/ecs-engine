@@ -2,7 +2,7 @@
 
 Lua scripting is an optional module. Configure with `-DENGINE_BUILD_SCRIPTING=ON` and link a game or tool to
 `engine::scripting` (which brings in `engine::core`). The feature is off by default and does not add Lua or sol2 to
-ordinary engine builds. Lua 5.4.8 and sol2 3.3.1 are pinned in `scripting/CMakeLists.txt`.
+ordinary engine builds. Lua 5.4.8 and sol2 3.5.0 are pinned in `scripting/CMakeLists.txt`.
 
 The module creates one Lua VM on the game thread. It opens the base, coroutine, math, string and table libraries;
 filesystem, operating-system and native module loading libraries remain closed. This is intended for trusted project
