@@ -18,6 +18,7 @@ namespace engine::editor
 		std::string startupScene;        // one of scenes, or empty
 		std::string gameExe;             // the game executable to copy (a path, as typed)
 		std::string outputFolder;        // the folder the package is written to (a path, as typed)
+		bool packAssets = true;          // write the assets as one assets.pak (core/assetpack.hpp) instead of an assets/ folder
 
 		friend bool operator==(const BuildSettings&, const BuildSettings&) = default;
 	};
@@ -60,8 +61,10 @@ namespace engine::editor
 	[[nodiscard]] core::JsonValue BuildManifest(const BuildSettingsConfig& config, const BuildSettings& settings,
 	                                            const std::vector<std::string>& files);
 
-	// Writes the package: the executable, `assets/` (every file but the scenes that are not picked), and
-	// `build.json`. The package's own `assets/` is replaced; nothing else in the output folder is touched.
+	// Writes the package: the executable, the assets (every file but the scenes that are not picked) and `build.json`.
+	// The assets are one `assets.pak` when settings.packAssets is set (the game reads it in place of `assets/`), else
+	// an `assets/` folder of copies. The package's own `assets/` and `assets.pak` are replaced; nothing else in the
+	// output folder is touched.
 	// Refuses (and says why) when the settings have problems, or when the output would overwrite the source assets
 	// or the executable it copies.
 	[[nodiscard]] PackageResult PackageGame(const BuildSettingsConfig& config, const BuildSettings& settings);

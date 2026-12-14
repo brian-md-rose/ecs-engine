@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -67,6 +68,13 @@ namespace engine::core
 		std::map<std::string, ByteBuffer, std::less<>> files; // sorted by path
 	};
 
+	// Adds every file below `folder`, at any depth, to `writer` under its path relative to `folder`. Reads plain files
+	// whatever the current AssetSource is. `include`, if given, is asked with each relative path and leaves out the file
+	// when it says false. False, with the reason (naming the file) in `error`, if a file can't be read or its path can't
+	// go in a pack; the writer may then hold some of the files.
+	bool AddFolderToPack(PackWriter& writer, const std::filesystem::path& folder, std::string& error,
+	                     const std::function<bool(std::string_view)>& include = {});
+
 	// An opened pack: the index in memory, the files read on request.
 	class AssetPack
 	{
@@ -128,4 +136,13 @@ namespace engine::core
 		std::unique_ptr<AssetPack> pack;
 		std::filesystem::path root;
 	};
+} // namespace engine::core
+
+namespace engine::core
+{
+	// Opens `pakFile` and makes it the asset source (see SetAssetSource), with `root` the folder the loaders' paths start
+	// with (for a game: its assets folder next to the executable). The pack stays open for the rest of the run; calling
+	// this again replaces it. False, with the reason in `error`, if the file isn't a good pack; the asset source is then
+	// unchanged. Call it once at start-up, before anything loads (not thread-safe).
+	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error);
 } // namespace engine::core

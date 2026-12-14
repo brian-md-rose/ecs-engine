@@ -27,15 +27,25 @@ endif()
 # Mirror the folder layout as IDE filters: include/ and src/.
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${GAME_SOURCES} ${GAME_HEADERS})
 
-# Copy assets/ next to the executable, for every generator and config. The game finds them
-# there (engine::core::ExecutableDirectory), so it doesn't depend on the working directory.
-# A custom target with no outputs runs on every build, so an edited asset is copied even when
-# the game itself is up to date; a POST_BUILD step would only run when the game relinks.
-add_custom_target(game_assets
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:game>/assets
-    COMMENT "Copying game assets next to the executable"
-    VERBATIM)
+# Where the game finds its assets. By default assets/ is copied next to the executable, for every generator and config;
+# the game finds them there (engine::core::ExecutableDirectory), so it doesn't depend on the working directory. A custom
+# target with no outputs runs on every build, so an edited asset is copied even when the game itself is up to date; a
+# POST_BUILD step would only run when the game relinks.
+#
+# With -DENGINE_PACK_GAME_ASSETS=ON the assets are packed into assets.pak next to the executable instead, and the
+# game reads them from that (docs/asset-packs.md). A stale assets/ folder from an earlier build is left alone but unused.
+option(ENGINE_PACK_GAME_ASSETS "Pack the game's assets into assets.pak instead of copying the folder" OFF)
+if(ENGINE_PACK_GAME_ASSETS AND ENGINE_BUILD_PACKER)
+    engine_add_pack(game_assets
+        FOLDER ${CMAKE_CURRENT_SOURCE_DIR}/assets
+        OUTPUT $<TARGET_FILE_DIR:game>/assets.pak)
+else()
+    add_custom_target(game_assets
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:game>/assets
+        COMMENT "Copying game assets next to the executable"
+        VERBATIM)
+endif()
 add_dependencies(game game_assets)
 
 # For game_tests (tests/CMakeLists.txt): the game sources minus main.cpp, compiled

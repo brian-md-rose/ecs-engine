@@ -220,6 +220,58 @@ namespace engine::core
 		return true;
 	}
 
+	bool AddFolderToPack(PackWriter& writer, const std::filesystem::path& folder, std::string& error,
+	                     const std::function<bool(std::string_view)>& include)
+	{
+		const LooseFolderSource disk;
+		std::error_code code;
+		std::filesystem::recursive_directory_iterator it(folder, code);
+		if (code)
+		{
+			error = Utf8Of(folder) + ": can't read the folder (" + code.message() + ")";
+			return false;
+		}
+		for (const std::filesystem::recursive_directory_iterator end; it != end; it.increment(code))
+		{
+			if (code) break;
+			std::error_code statusError;
+			if (!it->is_regular_file(statusError))
+			{
+				if (statusError)
+				{
+					error = Utf8Of(it->path()) + ": can't tell what this is (" + statusError.message() + ")";
+					return false;
+				}
+				continue;
+			}
+			const std::string relative = Utf8Of(it->path().lexically_relative(folder));
+			if (!IsValidPackPath(relative))
+			{
+				error = Utf8Of(it->path()) + ": its name can't go in a pack (no colons, backslashes or control characters)";
+				return false;
+			}
+			if (include && !include(relative)) continue;
+			BytesResult read = disk.ReadBytes(it->path(), kNoByteLimit);
+			if (!read.bytes)
+			{
+				error = Utf8Of(it->path()) + ": " + read.error;
+				return false;
+			}
+			std::string addError;
+			if (!writer.Add(relative, *read.bytes, addError))
+			{
+				error = Utf8Of(it->path()) + ": " + addError;
+				return false;
+			}
+		}
+		if (code)
+		{
+			error = Utf8Of(folder) + ": can't read the folder (" + code.message() + ")";
+			return false;
+		}
+		return true;
+	}
+
 	// ---- AssetPack ----
 
 	std::unique_ptr<AssetPack> AssetPack::OpenMemory(ByteBuffer bytes, std::string& error)
@@ -473,5 +525,23 @@ namespace engine::core
 		const AssetPack::Entry* entry = pack->Find(*path);
 		if (entry == nullptr) return std::nullopt;
 		return static_cast<std::int64_t>(entry->crc);
+	}
+} // namespace engine::core
+
+namespace engine::core
+{
+	namespace
+	{
+		std::unique_ptr<PackSource> usedPack; // alive for the rest of the run
+	} // namespace
+
+	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error)
+	{
+		std::unique_ptr<AssetPack> pack = AssetPack::OpenFile(pakFile, error);
+		if (!pack) return false;
+		auto source = std::make_unique<PackSource>(std::move(pack), root);
+		SetAssetSource(source.get());
+		usedPack = std::move(source); // the old pack is closed only now that nothing points at it
+		return true;
 	}
 } // namespace engine::core

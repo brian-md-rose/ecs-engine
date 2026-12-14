@@ -1,8 +1,8 @@
 #include "startup.hpp"
 
 #include <optional>
+#include <system_error>
 
-#include "core/assetsource.hpp"
 #include "core/json.hpp"
 #include "core/log.hpp"
 #include "core/text.hpp"
@@ -11,9 +11,12 @@ namespace game
 {
 	std::string ReadStartupScene(const std::filesystem::path& manifest)
 	{
-		if (!engine::core::Assets().Exists(manifest)) return {};
+		// A plain file next to the executable (the packager's record of the build), not an asset: it is read from disk
+		// even when the assets come from a pack.
+		std::error_code error;
+		if (!std::filesystem::exists(manifest, error)) return {};
 
-		const engine::core::JsonResult parsed = engine::core::LoadAssetJson(manifest);
+		const engine::core::JsonResult parsed = engine::core::LoadJson(manifest);
 		if (!parsed.value || !parsed.value->IsObject())
 		{
 			engine::core::LogWarning(engine::core::PathText(manifest) + " could not be read; ignoring it.");
