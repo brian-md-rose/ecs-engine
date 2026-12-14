@@ -33,7 +33,7 @@ namespace engine::scripting
 
 		// Runs every kHookInterval instructions on any thread (coroutines copy the hook from their creator). Spends the
 		// shared budget while one is armed, and raises a Lua error when it is gone.
-		void BudgetHook(lua_State* L, lua_Debug*)
+		extern "C" void BudgetHook(lua_State* L, lua_Debug*)
 		{
 			void* userData = nullptr;
 			lua_getallocf(L, &userData);
