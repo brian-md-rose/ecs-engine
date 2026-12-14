@@ -5,9 +5,12 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include <sol/sol.hpp>
 
+#include "collision/colliders.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
@@ -37,23 +40,31 @@ namespace engine::scripting
 			bool started = false;
 			bool failed = false;
 			bool active = true;
+			bool collides = false; // the script defines OnCollision
 		};
 
 		ecs::World* world;
 		ScriptState state;
 		std::unordered_map<ecs::Entity, Instance> instances;
 		std::unordered_map<std::string, sol::table> definitions;
+		std::unordered_set<std::string> brokenAssets; // scripts that failed to load; not retried
+		collision::ColliderSet colliders;
+		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
 
 		[[nodiscard]] sol::table* Definition(const std::string& asset);
 		void Attach(ecs::Entity entity, const ScriptComponent& component);
 		void Detach(ecs::Entity entity);
-		void Invoke(ecs::Entity entity, Instance& instance, std::string_view callback, double dt = 0);
+		template <typename... Args>
+		void Invoke(ecs::Entity entity, Instance& instance, std::string_view callback, const Args&... args);
+		void AttachBroken(ecs::Entity entity, const ScriptComponent& component);
+		void DeliverCollisions();
 		void Update(const ecs::FrameContext& context);
 		void BindApi();
 
 		friend void ScriptSystem(ecs::World&, const ecs::FrameContext&);
+		friend void ScriptCollisionSystem(ecs::World&, const ecs::FrameContext&);
 		friend void AddScripting(ecs::World&, ecs::Scheduler&);
 
 	public:

@@ -13,6 +13,8 @@ file(GLOB_RECURSE EDITOR_TEST_SOURCES CONFIGURE_DEPENDS editor/*_tests.cpp)
 list(REMOVE_ITEM ENGINE_TEST_SOURCES ${EDITOR_TEST_SOURCES})
 file(GLOB_RECURSE DEVUI_TEST_SOURCES CONFIGURE_DEPENDS devui/*_tests.cpp)
 list(REMOVE_ITEM ENGINE_TEST_SOURCES ${DEVUI_TEST_SOURCES})
+file(GLOB_RECURSE SCRIPTING_TEST_SOURCES CONFIGURE_DEPENDS scripting/*_tests.cpp)
+list(REMOVE_ITEM ENGINE_TEST_SOURCES ${SCRIPTING_TEST_SOURCES})
 
 # Tests of the platform library (paths: SDL_GetBasePath; debug panel: the renderer; sheet
 # manifests: image files).
@@ -69,6 +71,17 @@ if(TARGET engine_devui)
         target_compile_options(devui_tests PRIVATE /wd4868)
     endif()
     catch_discover_tests(devui_tests)
+endif()
+
+# The Lua scripting tests, only when scripting is built (ENGINE_BUILD_SCRIPTING).
+if(TARGET engine_scripting)
+    add_executable(scripting_tests ${SCRIPTING_TEST_SOURCES} ${TEST_HEADERS})
+    target_link_libraries(scripting_tests PRIVATE engine::scripting engine::warnings Catch2::Catch2WithMain)
+    target_include_directories(scripting_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+    if(MSVC)
+        target_compile_options(scripting_tests PRIVATE /wd4868)
+    endif()
+    catch_discover_tests(scripting_tests)
 endif()
 
 # The editor overlay's smoke tests, only when the editor is built (ENGINE_BUILD_EDITOR).

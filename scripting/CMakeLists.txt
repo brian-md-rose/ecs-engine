@@ -1,5 +1,7 @@
 # Optional dependencies are fetched only when scripting is explicitly enabled. Exact tags keep
 # the source revisions reproducible across Windows and Linux.
+enable_language(C) # Lua is C; the top-level project only enables C++, and SDL enables C in its own scope.
+
 include(FetchContent)
 FetchContent_Declare(lua
     GIT_REPOSITORY https://github.com/lua/lua.git

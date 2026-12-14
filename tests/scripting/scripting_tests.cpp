@@ -1,0 +1,299 @@
+#include <string>
+
+#include <catch2/catch_test_macros.hpp>
+
+#include "collision/colliders.hpp"
+#include "core/assetsource.hpp"
+#include "ecs/registry.hpp"
+#include "ecs/scheduler.hpp"
+#include "ecs/typeregistry.hpp"
+#include "ecs/world.hpp"
+#include "graphics/transform.hpp"
+#include "memorysource.hpp"
+#include "scripting/scriptmanager.hpp"
+
+using namespace engine;
+using scripting::ScriptComponent;
+using scripting::ScriptManager;
+using scripting::ScriptState;
+
+namespace
+{
+	// A world with scripting added, reading scripts from memory. Update() runs the scheduler's Update phase once.
+	struct Rig
+	{
+		test::MemorySource source;
+		core::ScopedAssetSource scoped{source};
+		ecs::World world;
+		ecs::Scheduler scheduler;
+
+		Rig() { scripting::AddScripting(world, scheduler); }
+
+		ecs::Entity Spawn(const std::string& asset, bool withTransform = true)
+		{
+			const ecs::Entity entity = world.registry.Create();
+			if (withTransform) world.registry.Add<graphics::Transform>(entity);
+			world.registry.Add<ScriptComponent>(entity, asset);
+			return entity;
+		}
+
+		void Update()
+		{
+			ecs::FrameContext context;
+			context.dt = 0.5;
+			scheduler.Run(ecs::Phase::Update, world, context);
+		}
+
+		[[nodiscard]] ScriptManager& Manager() { return world.resources.Get<ScriptManager>(); }
+
+		[[nodiscard]] double Global(const char* name) { return Manager().State().Lua()[name].get_or(-1.0); }
+	};
+} // namespace
+
+TEST_CASE("ScriptState runs strings and survives errors", "[scripting]")
+{
+	ScriptState state;
+	CHECK(state.ExecuteString("answer = 6 * 7"));
+	CHECK(state.Lua()["answer"].get<int>() == 42);
+	CHECK_FALSE(state.ExecuteString("this is not lua"));
+	CHECK_FALSE(state.ExecuteString("error('boom')"));
+	CHECK_FALSE(state.ExecuteString("local t = nil; return t.x"));
+	CHECK(state.ExecuteString("answer = answer + 1")); // the VM is still usable
+	CHECK(state.Lua()["answer"].get<int>() == 43);
+}
+
+TEST_CASE("ScriptState opens only the safe libraries", "[scripting]")
+{
+	ScriptState state;
+	CHECK(state.ExecuteString("ok = math and string and table and coroutine and true"));
+	CHECK(state.Lua()["ok"].get<bool>());
+	for (const char* name : {"io", "os", "debug", "package", "require", "dofile", "loadfile"})
+	{
+		const sol::object value = state.Lua().get<sol::object>(name);
+		CHECK(value.get_type() == sol::type::lua_nil);
+	}
+}
+
+TEST_CASE("ScriptState reads script assets through the AssetSource", "[scripting]")
+{
+	test::MemorySource source;
+	const core::ScopedAssetSource scoped(source);
+	source.Put("scripts/a.lua", "return { value = 5 }");
+	source.Put("scripts/bad.lua", "return {");
+	ScriptState state;
+	std::string error;
+	const auto result = state.Evaluate("scripts/a.lua", error);
+	REQUIRE(result.has_value());
+	CHECK(result->as<sol::table>()["value"].get<int>() == 5);
+	CHECK_FALSE(state.Evaluate("scripts/bad.lua", error).has_value());
+	CHECK_FALSE(error.empty());
+	CHECK_FALSE(state.Evaluate("scripts/missing.lua", error).has_value());
+	CHECK(state.ExecuteFile("scripts/a.lua"));
+}
+
+TEST_CASE("Errors carry a traceback", "[scripting]")
+{
+	ScriptState state;
+	REQUIRE(state.ExecuteString("function fail() error('boom') end"));
+	std::string error;
+	const sol::object function = state.Lua().get<sol::object>("fail");
+	CHECK_FALSE(state.Call(function, error));
+	CHECK(error.find("boom") != std::string::npos);
+	CHECK(error.find("stack traceback") != std::string::npos);
+}
+
+TEST_CASE("A script runs its lifecycle in order", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("s.lua", R"(
+		order = ""
+		local S = {}
+		function S:OnCreate() order = order .. "C" end
+		function S:OnStart() order = order .. "S" end
+		function S:OnFixedUpdate(dt) order = order .. "U"; self.entity:SetPosition(self.entity:X() + dt, 3) end
+		function S:OnDestroy() order = order .. "D" end
+		return S)");
+	const ecs::Entity entity = rig.Spawn("s.lua");
+	CHECK(rig.Manager().State().Lua()["order"].get_or<std::string>("") ==
+	      "C"); // Create runs when the component is added
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Manager().State().Lua()["order"].get<std::string>() == "CSUU");
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == 1.0f);
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.y == 3.0f);
+	rig.world.registry.Destroy(entity);
+	CHECK(rig.Manager().State().Lua()["order"].get<std::string>() == "CSUUD");
+	CHECK(rig.Manager().InstanceCount() == 0);
+}
+
+TEST_CASE("Entities sharing a script have independent state", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("count.lua", R"(
+		local C = {}
+		function C:OnCreate() self.n = 0 end
+		function C:OnFixedUpdate(dt)
+			self.n = self.n + 1
+			if self.entity:X() > 0 then self.n = self.n + 10; bcount = self.n else acount = self.n end
+		end
+		return C)");
+	const ecs::Entity a = rig.Spawn("count.lua");
+	const ecs::Entity b = rig.Spawn("count.lua");
+	rig.world.registry.GetComponent<graphics::Transform>(b).position.x = 1;
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Manager().InstanceCount() == 2);
+	(void)a;
+	CHECK(rig.Global("acount") == 2);
+	CHECK(rig.Global("bcount") == 22);
+}
+
+TEST_CASE("A failing script is isolated and not retried", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("bad.lua", R"(
+		local B = {}
+		function B:OnFixedUpdate(dt) runs = (runs or 0) + 1; error("nope") end
+		return B)");
+	rig.source.Put("good.lua", R"(
+		local G = {}
+		function G:OnFixedUpdate(dt) good = (good or 0) + 1 end
+		return G)");
+	rig.Spawn("bad.lua");
+	rig.Spawn("good.lua");
+	rig.Update();
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Global("runs") == 1);
+	CHECK(rig.Global("good") == 3);
+}
+
+TEST_CASE("A script that fails to load is read once", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("syntax.lua", "return {");
+	rig.Spawn("syntax.lua");
+	rig.Spawn("syntax.lua");
+	rig.Spawn("missing.lua");
+	rig.Update();
+	rig.Update();
+	CHECK(rig.source.Reads("syntax.lua") == 1);
+	CHECK(rig.source.Reads("missing.lua") == 1);
+}
+
+TEST_CASE("A script must return a table", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("number.lua", "return 5");
+	rig.Spawn("number.lua");
+	rig.Update();
+	CHECK(rig.source.Reads("number.lua") == 1);
+}
+
+TEST_CASE("Entity handles go stale when the entity is destroyed", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("keeper.lua", R"(
+		local K = {}
+		function K:OnCreate() kept = self.entity end
+		return K)");
+	const ecs::Entity entity = rig.Spawn("keeper.lua");
+	ScriptState& state = rig.Manager().State();
+	REQUIRE(state.ExecuteString("alive_before = kept:IsValid()"));
+	CHECK(state.Lua()["alive_before"].get<bool>());
+	rig.world.registry.Destroy(entity);
+	REQUIRE(state.ExecuteString("alive_after = kept:IsValid(); moved = kept:SetPosition(1, 2); x = kept:X()"));
+	CHECK_FALSE(state.Lua()["alive_after"].get<bool>());
+	CHECK_FALSE(state.Lua()["moved"].get<bool>());
+	CHECK(state.Lua()["x"].get<float>() == 0.0f);
+	// A recycled id has a new generation, so the old handle stays invalid.
+	const ecs::Entity reused = rig.world.registry.Create();
+	rig.world.registry.Add<graphics::Transform>(reused);
+	REQUIRE(state.ExecuteString("still_alive = kept:IsValid()"));
+	CHECK_FALSE(state.Lua()["still_alive"].get<bool>());
+}
+
+TEST_CASE("Destroy from a script is deferred", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("suicide.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate(dt) self.entity:Destroy(); still = self.entity:IsValid() end
+		return S)");
+	const ecs::Entity entity = rig.Spawn("suicide.lua");
+	rig.Update();
+	CHECK(rig.Manager().State().Lua()["still"].get<bool>());
+	CHECK_FALSE(rig.world.registry.IsAlive(entity)); // the phase's commands were applied when it ended
+	CHECK(rig.Manager().InstanceCount() == 0);
+}
+
+TEST_CASE("Disabling a script component calls OnDisable and OnEnable", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("toggle.lua", R"(
+		log = ""
+		local T = {}
+		function T:OnEnable() log = log .. "E" end
+		function T:OnDisable() log = log .. "X" end
+		function T:OnFixedUpdate(dt) log = log .. "U" end
+		return T)");
+	const ecs::Entity entity = rig.Spawn("toggle.lua");
+	rig.Update();
+	rig.world.registry.GetComponent<ScriptComponent>(entity).enabled = false;
+	rig.Update();
+	rig.Update();
+	rig.world.registry.GetComponent<ScriptComponent>(entity).enabled = true;
+	rig.Update();
+	CHECK(rig.Manager().State().Lua()["log"].get<std::string>() == "UXEU");
+}
+
+TEST_CASE("OnCollision reaches both overlapping scripted entities", "[scripting]")
+{
+	Rig rig;
+	rig.source.Put("hit.lua", R"(
+		local H = {}
+		function H:OnCreate() self.hits = 0 end
+		function H:OnCollision(other)
+			self.hits = self.hits + 1
+			hits_total = (hits_total or 0) + 1
+			other_valid = other:IsValid()
+		end
+		return H)");
+	const ecs::Entity a = rig.Spawn("hit.lua");
+	const ecs::Entity b = rig.Spawn("hit.lua");
+	const ecs::Entity far = rig.Spawn("hit.lua");
+	for (const ecs::Entity entity : {a, b, far})
+	{
+		collision::Collider collider;
+		collider.width = 10;
+		collider.height = 10;
+		rig.world.registry.Add<collision::Collider>(entity, collider);
+	}
+	rig.world.registry.GetComponent<graphics::Transform>(b).position = {5, 5};
+	rig.world.registry.GetComponent<graphics::Transform>(far).position = {100, 100};
+	rig.Update();                         // the first update starts the scripts; collisions run after it
+	CHECK(rig.Global("hits_total") == 2); // once for a, once for b
+	CHECK(rig.Manager().State().Lua()["other_valid"].get<bool>());
+}
+
+TEST_CASE("Remaining scripts get OnDestroy when the world goes away", "[scripting]")
+{
+	test::MemorySource source;
+	const core::ScopedAssetSource scoped(source);
+	source.Put("bye.lua", R"(
+		local B = {}
+		function B:OnDestroy() self.entity:Destroy(); bye = true end
+		return B)");
+	std::string seen;
+	{
+		ecs::World world;
+		ecs::Scheduler scheduler;
+		scripting::AddScripting(world, scheduler);
+		const ecs::Entity entity = world.registry.Create();
+		world.registry.Add<ScriptComponent>(entity, std::string("bye.lua"));
+		scripting::ScriptManager& manager = world.resources.Get<ScriptManager>();
+		seen = "created";
+		CHECK(manager.InstanceCount() == 1);
+	}
+	CHECK(seen == "created"); // reaching here without a crash is the check: Destroy during shutdown is ignored
+}

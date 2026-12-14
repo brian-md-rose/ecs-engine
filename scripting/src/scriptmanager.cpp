@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "collision/shapes.hpp"
 #include "core/log.hpp"
 #include "ecs/registry.hpp"
 #include "graphics/transform.hpp"
@@ -14,15 +15,19 @@ namespace engine::scripting
 {
 	namespace
 	{
+		// What Lua sees of an entity: a generation-checked handle. It never owns the entity, and every
+		// call checks that the entity is still alive, so a stale reference fails safely.
 		struct EntityRef
 		{
 			ecs::World* world = nullptr;
 			ecs::Entity entity = ecs::Entity::Null;
+			const bool* closing = nullptr; // the owning manager's shutdown flag
 
 			[[nodiscard]] bool IsValid() const { return world != nullptr && world->registry.IsAlive(entity); }
 			void Destroy() const
 			{
-				if (IsValid()) world->commands.Destroy(entity);
+				// Deferred: the entity goes when the phase's commands are applied, not mid-callback.
+				if (IsValid() && !*closing) world->commands.Destroy(entity);
 			}
 			[[nodiscard]] bool HasTransform() const
 			{
@@ -45,6 +50,10 @@ namespace engine::scripting
 				transform.position = {x, y};
 				return true;
 			}
+			[[nodiscard]] bool Equals(const EntityRef& other) const
+			{
+				return entity.id == other.entity.id && entity.generation == other.entity.generation;
+			}
 		};
 
 		void LogScriptError(const std::string& asset, ecs::Entity entity, std::string_view callback,
@@ -63,6 +72,7 @@ namespace engine::scripting
 
 	ScriptManager::~ScriptManager()
 	{
+		closing = true;
 		for (auto& [entity, instance] : instances)
 			Invoke(entity, instance, "OnDestroy");
 	}
@@ -70,9 +80,10 @@ namespace engine::scripting
 	void ScriptManager::BindApi()
 	{
 		sol::state& lua = state.Lua();
-		lua.new_usertype<EntityRef>("Entity", "IsValid", &EntityRef::IsValid, "Destroy", &EntityRef::Destroy,
-		                            "HasTransform", &EntityRef::HasTransform, "X", &EntityRef::X, "Y", &EntityRef::Y,
-		                            "SetPosition", &EntityRef::SetPosition);
+		lua.new_usertype<EntityRef>("Entity", sol::no_constructor, "IsValid", &EntityRef::IsValid, "Destroy",
+		                            &EntityRef::Destroy, "HasTransform", &EntityRef::HasTransform, "X", &EntityRef::X,
+		                            "Y", &EntityRef::Y, "SetPosition", &EntityRef::SetPosition,
+		                            sol::meta_function::equal_to, &EntityRef::Equals);
 
 		sol::table log = lua.create_table();
 		log.set_function("Debug", [](std::string_view message)
@@ -117,40 +128,59 @@ namespace engine::scripting
 	sol::table* ScriptManager::Definition(const std::string& asset)
 	{
 		if (const auto found = definitions.find(asset); found != definitions.end()) return &found->second;
+		if (brokenAssets.contains(asset)) return nullptr;
 
-		sol::protected_function_result result = state.Lua().safe_script_file(asset);
-		if (!result.valid())
+		std::string error;
+		const std::optional<sol::object> value = state.Evaluate(asset, error);
+		if (!value)
 		{
-			const sol::error error = result;
-			core::LogError("[LUA ERROR] Script " + asset + " failed to load: " + error.what());
+			brokenAssets.insert(asset); // already logged; don't read and fail again for every entity
 			return nullptr;
 		}
-		const sol::object value = result.get<sol::object>();
-		if (!value.is<sol::table>())
+		if (!value->is<sol::table>())
 		{
 			core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
+			brokenAssets.insert(asset);
 			return nullptr;
 		}
-		auto [it, inserted] = definitions.emplace(asset, value.as<sol::table>());
+		auto [it, inserted] = definitions.emplace(asset, value->as<sol::table>());
 		(void)inserted;
 		return &it->second;
+	}
+
+	void ScriptManager::AttachBroken(ecs::Entity entity, const ScriptComponent& component)
+	{
+		// A script that failed to load still gets an entry, marked failed, so it isn't retried every update.
+		Instance broken;
+		broken.asset = component.asset;
+		broken.failed = true;
+		instances.emplace(entity, std::move(broken));
 	}
 
 	void ScriptManager::Attach(ecs::Entity entity, const ScriptComponent& component)
 	{
 		if (!component.enabled || component.asset.empty() || instances.contains(entity)) return;
 		sol::table* definition = Definition(component.asset);
-		if (definition == nullptr) return;
+		if (definition == nullptr)
+		{
+			AttachBroken(entity, component);
+			return;
+		}
 
 		sol::state& lua = state.Lua();
 		sol::table instance = lua.create_table();
 		sol::table metatable = lua.create_table();
 		metatable["__index"] = *definition;
 		instance[sol::metatable_key] = std::move(metatable);
-		instance["entity"] = EntityRef{world, entity};
-		const auto [entry, inserted] = instances.emplace(entity, Instance{std::move(instance), component.asset});
+		instance["entity"] = EntityRef{world, entity, &closing};
+		Instance entry;
+		entry.table = std::move(instance);
+		entry.asset = component.asset;
+		const sol::object collision = entry.table.get<sol::object>("OnCollision");
+		entry.collides = collision.is<sol::function>();
+		const auto [placed, inserted] = instances.emplace(entity, std::move(entry));
 		(void)inserted;
-		Invoke(entity, entry->second, "OnCreate");
+		Invoke(entity, placed->second, "OnCreate");
 	}
 
 	void ScriptManager::Detach(ecs::Entity entity)
@@ -161,25 +191,24 @@ namespace engine::scripting
 		instances.erase(found);
 	}
 
-	void ScriptManager::Invoke(ecs::Entity entity, Instance& instance, std::string_view callback, double dt)
+	template <typename... Args>
+	void ScriptManager::Invoke(ecs::Entity entity, Instance& instance, std::string_view callback, const Args&... args)
 	{
+		if (!instance.table.valid()) return;
 		if (instance.failed && callback != "OnDestroy") return;
-		const sol::object member = instance.table[std::string(callback)];
+		const sol::object member = instance.table.get<sol::object>(std::string(callback));
 		if (!member.valid() || member == sol::lua_nil) return;
-		if (!member.is<sol::protected_function>())
+		if (!member.is<sol::function>())
 		{
 			LogScriptError(instance.asset, entity, callback, "callback must be a function");
 			instance.failed = true;
 			return;
 		}
 
-		sol::protected_function function = member.as<sol::protected_function>();
-		const sol::protected_function_result result =
-		    callback == "OnFixedUpdate" ? function(instance.table, dt) : function(instance.table);
-		if (!result.valid())
+		std::string error;
+		if (!state.Call(member, error, instance.table, args...))
 		{
-			const sol::error error = result;
-			LogScriptError(instance.asset, entity, callback, error.what());
+			LogScriptError(instance.asset, entity, callback, error);
 			instance.failed = true;
 		}
 	}
@@ -220,9 +249,42 @@ namespace engine::scripting
 		deltaSeconds = 0;
 	}
 
+	void ScriptManager::DeliverCollisions()
+	{
+		bool anyListener = false;
+		for (const auto& [entity, instance] : instances)
+			anyListener = anyListener || (instance.collides && !instance.failed && instance.active && instance.started);
+		if (!anyListener) return;
+
+		colliders.Collect(world->registry);
+		colliders.SortByEntity(); // the same entities always report in the same order
+		collision::QueryStats stats;
+		auto notify = [&](ecs::Entity self, ecs::Entity other)
+		{
+			const auto found = instances.find(self);
+			if (found == instances.end()) return;
+			Instance& instance = found->second;
+			if (!instance.collides || instance.failed || !instance.active || !instance.started) return;
+			Invoke(self, instance, "OnCollision", EntityRef{world, other, &closing});
+		};
+		colliders.ForEachOverlap(collision::kAllLayers, collision::kAllLayers, stats, [&](ecs::Entity a, ecs::Entity b)
+		{
+			notify(a, b);
+			notify(b, a);
+		});
+	}
+
 	void ScriptSystem(ecs::World& world, const ecs::FrameContext& context)
 	{
 		world.resources.Get<ScriptManager>().Update(context);
+	}
+
+	void ScriptCollisionSystem(ecs::World& world, const ecs::FrameContext& context)
+	{
+		ScriptManager& manager = world.resources.Get<ScriptManager>();
+		manager.deltaSeconds = context.dt;
+		manager.DeliverCollisions();
+		manager.deltaSeconds = 0;
 	}
 
 	void RegisterScriptComponents(ecs::TypeRegistry& types)
@@ -244,5 +306,6 @@ namespace engine::scripting
 			manager.Detach(entity);
 		});
 		scheduler.Add(ecs::Phase::Update, "Scripts", ScriptSystem);
+		scheduler.Add(ecs::Phase::Update, "ScriptCollisions", ScriptCollisionSystem);
 	}
 } // namespace engine::scripting
