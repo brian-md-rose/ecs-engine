@@ -87,4 +87,14 @@ Reloading rebuilds every instance of that script. The sequence for each one is: 
 
 `EnableProfiling(warnSeconds)` times every callback. `Profile()` returns the calls, total and worst time for each script callback, slowest first, and a callback slower than `warnSeconds` is logged once.
 
-The module deliberately does not provide mod isolation or instruction and memory budgets yet.
+## Limits, API version and trust
+
+`ScriptState::SetInstructionBudget(n)` limits each outermost callback (or `ExecuteString`) to about `n` Lua VM instructions. A script that exceeds it gets an "instruction budget exceeded" error, which is handled like any callback error (that instance is disabled, the others keep running). `0` means no limit. The budget does not time native work: a single long call into C++ or a huge string operation is not interrupted.
+
+`SetMemoryLimit(bytes)` caps the Lua VM's heap. Past the limit allocation fails and the script gets an out-of-memory error instead of the process growing without bound. `MemoryUsed()` reports the current use. `0` means no limit.
+
+`kScriptApiVersion` (also `Script.ApiVersion` in Lua) is the version of the script API. A script may declare `ApiVersion = N` in its table; one that asks for a newer version than the engine provides is refused with a logged error. Scripts that declare nothing are accepted.
+
+Scripts are trusted code. The libraries opened are base, coroutine, math, string and table, and `dofile` and `loadfile` are removed, but there is no mod sandbox. Running untrusted mods would still need a separate state per mod, a restricted environment table, and bytecode loading (`string.dump`, binary chunks) disabled.
+
+Packaging: scripts are read only through the AssetSource, so they ship in the `.pak` like any other asset and need no special handling.

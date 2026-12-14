@@ -130,6 +130,10 @@ namespace engine::scripting
 		});
 		lua["Input"] = std::move(keys);
 
+		sol::table script = lua.create_table();
+		script["ApiVersion"] = kScriptApiVersion;
+		lua["Script"] = std::move(script);
+
 		// Events: named, delivered immediately, in subscription order, to everyone subscribed when Publish was
 		// called. A subscription belongs to the script that made it and goes when that script is destroyed.
 		sol::table events = lua.create_table();
@@ -197,6 +201,16 @@ namespace engine::scripting
 		lua["World"] = std::move(worldApi);
 	}
 
+	bool ScriptManager::AcceptsApiVersion(const std::string& asset, const sol::table& definition)
+	{
+		const sol::object declared = definition.get<sol::object>("ApiVersion");
+		if (!declared.is<double>() || declared.as<double>() <= kScriptApiVersion) return true;
+		core::LogError("[LUA ERROR] Script " + asset + " needs script API version " +
+		               std::to_string(declared.as<double>()) + "; this build provides " +
+		               std::to_string(kScriptApiVersion));
+		return false;
+	}
+
 	sol::table* ScriptManager::Definition(const std::string& asset)
 	{
 		if (const auto found = definitions.find(asset); found != definitions.end()) return &found->second.table;
@@ -212,6 +226,11 @@ namespace engine::scripting
 		if (!value->is<sol::table>())
 		{
 			core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
+			MarkBroken(asset);
+			return nullptr;
+		}
+		if (!AcceptsApiVersion(asset, value->as<sol::table>()))
+		{
 			MarkBroken(asset);
 			return nullptr;
 		}
@@ -655,9 +674,10 @@ namespace engine::scripting
 		const std::optional<std::int64_t> stampBefore = core::Assets().Stamp(asset);
 		std::string error;
 		const std::optional<sol::object> value = state.Evaluate(asset, error);
-		if (!value || !value->is<sol::table>())
+		if (!value || !value->is<sol::table>() || !AcceptsApiVersion(asset, value->as<sol::table>()))
 		{
-			if (value) core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
+			if (value && !value->is<sol::table>())
+				core::LogError("[LUA ERROR] Script " + asset + " must return a table of callbacks");
 			core::LogError("[LUA] Reload of " + asset + " failed; the old version keeps running");
 			if (const auto it = definitions.find(asset); it != definitions.end())
 				it->second.stamp = stampBefore; // don't retry until the file changes again

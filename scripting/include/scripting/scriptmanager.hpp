@@ -111,6 +111,7 @@ namespace engine::scripting
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
 
+		[[nodiscard]] static bool AcceptsApiVersion(const std::string& asset, const sol::table& definition);
 		[[nodiscard]] sol::table* Definition(const std::string& asset);
 		void Attach(ecs::Entity entity, const ScriptComponent& component);
 		void Detach(ecs::Entity entity);
