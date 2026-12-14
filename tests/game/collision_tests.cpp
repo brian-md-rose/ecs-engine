@@ -1,13 +1,19 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
 #include <vector>
 
 #include "components.hpp"
+#include "difficulty.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/world.hpp"
+#include "enemymodes.hpp"
 #include "events.hpp"
+#include "gameflow.hpp"
 #include "gamestate.hpp"
+#include "gamestates.hpp"
+#include "luarules.hpp"
 #include "scoring.hpp"
 #include "systems.hpp"
 #include "tilemap.hpp"
@@ -59,14 +65,17 @@ namespace
 		Fixture()
 		{
 			world.resources.Emplace<game::Score>();
+			// What the rules touch when a power pellet starts a fright.
+			world.resources.Emplace<game::ModeClock>();
+			world.resources.Emplace<game::GameFlow>();
+			game::AddGameStates(world, scheduler);
+			world.resources.Emplace<game::DifficultyTable>(game::FallbackDifficulty());
 			world.resources.Emplace<Seen>();
 			scheduler.Add(Phase::LateUpdate, game::CollisionSystem);
+			// The scoring and level-clear rules are the game's real ones, in Lua.
+			game::AddLuaRules(world, scheduler, std::filesystem::path(GAME_ASSETS_DIR) / "scripts" / "rules.lua");
 
-			world.events.Subscribe<game::PelletEaten>(game::AddPelletScore);
-			world.events.Subscribe<game::PelletEaten>(game::CheckLevelCleared<game::PelletEaten>);
 			world.events.Subscribe<game::PelletEaten>(SeePellet);
-			world.events.Subscribe<game::PowerPelletEaten>(game::AddPowerPelletScore);
-			world.events.Subscribe<game::PowerPelletEaten>(game::CheckLevelCleared<game::PowerPelletEaten>);
 			world.events.Subscribe<game::PowerPelletEaten>(SeePowerPellet);
 			world.events.Subscribe<game::PlayerCaught>(SeeCaught);
 			world.events.Subscribe<game::LevelCleared>(SeeCleared);

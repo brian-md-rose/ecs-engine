@@ -61,6 +61,7 @@ namespace game
 		SpriteClips clips;
 		DifficultyTable difficulty = FallbackDifficulty(); // assets/levels.txt once loaded
 		SceneFiles scenes;                                 // assets/scenes/*.json once loaded; empty if not
+		std::filesystem::path rules;                       // assets/scripts/rules.lua: the gameplay rules (luarules.hpp)
 	};
 
 	// The sprites the game needs that spriteSheet doesn't have.

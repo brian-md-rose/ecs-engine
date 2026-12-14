@@ -293,28 +293,18 @@ namespace game
 		});
 	}
 
-	void AddPelletScore(World& world, const PelletEaten&)
+	int PelletsLeft(World& world)
 	{
-		world.resources.Get<Score>().points += kPelletPoints;
-	}
-
-	void AddPowerPelletScore(World& world, const PowerPelletEaten&)
-	{
-		world.resources.Get<Score>().points += kPowerPelletPoints;
-	}
-
-	template <typename Eaten> void CheckLevelCleared(World& world, const Eaten&)
-	{
-		bool anyLeft = false;
-		world.registry.Each<Pellet>([&anyLeft](Entity, const Pellet&)
+		int left = 0;
+		world.registry.Each<Pellet>([&left](Entity, const Pellet&)
 		{
-			anyLeft = true;
+			++left;
 		});
-		world.registry.Each<PowerPellet>([&anyLeft](Entity, const PowerPellet&)
+		world.registry.Each<PowerPellet>([&left](Entity, const PowerPellet&)
 		{
-			anyLeft = true;
+			++left;
 		});
-		if (!anyLeft) world.events.Publish(LevelCleared{});
+		return left;
 	}
 
 	namespace
@@ -329,21 +319,19 @@ namespace game
 		}
 	} // namespace
 
-	void LoseLife(World& world, const PlayerCaught&)
+	void LoseLife(World& world)
 	{
 		if (!InState<Round::Active>(world) || AlreadyEnding(world)) return;
 		--world.resources.Get<GameFlow>().lives;
 		world.resources.Get<NextState<Round>>().Set(Round::Dying);
 	}
 
-	void CompleteLevel(World& world, const LevelCleared&)
+	void ClearLevel(World& world)
 	{
+		world.events.Publish(LevelCleared{});
 		if (!InState<Round::Active>(world) || AlreadyEnding(world)) return;
 		world.resources.Get<NextState<Screen>>().Set(Screen::LevelTransition);
 	}
-
-	template void CheckLevelCleared<PelletEaten>(World&, const PelletEaten&);
-	template void CheckLevelCleared<PowerPelletEaten>(World&, const PowerPelletEaten&);
 
 	void RenderSystem(World& world, const FrameContext& context)
 	{
