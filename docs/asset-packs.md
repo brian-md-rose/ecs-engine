@@ -78,4 +78,4 @@ Monocypher (`thirdparty/monocypher`), 40 bytes added per piece. A file is bound 
 under another name fails to open, and the header can't be altered. The same files and key give the same bytes. A game
 **with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in. A game
 **without** a key opens only plain packs. Tamper detection, not signatures: someone who has the key can make a pack the
-game accepts. Signed packs are a possible later step.
+game accepts, and a user can still edit the executable itself. Signed packs are a possible later step.

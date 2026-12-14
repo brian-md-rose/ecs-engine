@@ -31,6 +31,14 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 	// loose files in assets/. With a pack, nothing is read from assets/.
 	const std::filesystem::path exeFolder = engine::core::ExecutableDirectory();
 	std::error_code packStatus;
+#ifdef GAME_PACK_KEY_HEX
+	// A game built with a key never falls back to loose files: without its pack there is nothing to trust.
+	if (!std::filesystem::exists(exeFolder / "assets.pak", packStatus))
+	{
+		engine::core::LogError("assets.pak is missing");
+		return 1;
+	}
+#endif
 	if (std::filesystem::exists(exeFolder / "assets.pak", packStatus))
 	{
 		std::string packError;

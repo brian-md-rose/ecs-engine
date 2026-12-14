@@ -8,6 +8,7 @@
 // needs the same key (docs/asset-packs.md). --make-key writes a new random key file (64 hexadecimal digits) and
 // refuses to overwrite one. Exit code 0 on success, 1 if the folder can't be packed or a file can't be written, 2 for a
 // wrong command line.
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -47,7 +48,12 @@ namespace
 			hex += digits[byte >> 4];
 			hex += digits[byte & 0xFU];
 		}
-		std::ofstream out(file, std::ios::binary);
+		{
+			std::ofstream create(file, std::ios::binary); // made empty first so it can be limited to the owner before the key goes in
+		}
+		std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
+		                             std::filesystem::perm_options::replace, code);
+		std::ofstream out(file, std::ios::binary | std::ios::trunc);
 		out << hex << '\n';
 		out.flush();
 		if (!out)
