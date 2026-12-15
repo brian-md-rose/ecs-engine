@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- [docs/api-stability.md](docs/api-stability.md): a draft of what games can rely on (public targets, headers, options) and the versioning and deprecation policy. Nothing is enforced yet.
+
 ## [0.19.0] - 2026-12-14
 
 ### Breaking changes for game projects

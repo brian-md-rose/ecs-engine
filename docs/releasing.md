@@ -1,6 +1,6 @@
 # Releasing the engine
 
-Versions follow [Semantic Versioning](https://semver.org/). The single source of truth is
+Versions follow [Semantic Versioning](https://semver.org/) (what counts as breaking: [api-stability.md](api-stability.md)). The single source of truth is
 `project(EcsEngine VERSION x.y.z ...)` in the top-level `CMakeLists.txt`; the generated
 `<core/version.hpp>` and the git tag are checked against it.
 
