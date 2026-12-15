@@ -45,8 +45,7 @@ compatibility are **not** promised (the engine is a static library built with yo
 | `ENGINE_PACK_KEY_FILE`, `ENGINE_PACK_KEY_ID` | Internal | Options of the *sample game*, not of the engine. See 3.3. |
 
 ### 1.3 Headers
-
-Everything under `engine/include/<module>/` is shipped. This is the proposed tier per module. The
+Everything under `engine/include/<module>/` is shipped. Tiers per module are below; `grid/`, `maps/` and `content/` were decided Provisional on 2026-12-15.
 The tiers for `grid/`, `maps/` and `content/` were decided by Brian on 2026-12-15 (Provisional).
 
 | Module | Tier | Notes |
