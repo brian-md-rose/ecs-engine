@@ -82,21 +82,38 @@ namespace engine::ecs
 				return GetComponent(entity);
 			}
 
-			// resize sparse to handle more entities
+			// npos is the "no component" marker in sparse, so a slot index must never reach it.
+			ENGINE_VERIFY(components.size() < npos, "component pool is full (2^32 - 1 components)");
+
+			// resize sparse to handle more entities (entity.id < kNullId here, so id + 1 can't wrap)
 			if (entity.id >= sparse.size())
 			{
 				const std::uint32_t newSparseSize = entity.id + 1;
 				sparse.resize(newSparseSize, npos);
 			}
 
-			sparse[entity.id] = static_cast<std::uint32_t>(components.size());
+			// Strong guarantee: build the component first, because its constructor may throw. Only
+			// once it exists do the entity list and the sparse index change, so a throw leaves the
+			// pool exactly as it was (apart from spare capacity).
+			T& added = components.emplace_back(std::forward<Args>(args)...);
+			try
+			{
+				entities.push_back(entity);
+			}
+			catch (...)
+			{
+				components.pop_back();
+				throw;
+			}
+			sparse[entity.id] = static_cast<std::uint32_t>(components.size() - 1);
 
-			entities.push_back(entity);
-
-			return components.emplace_back(std::forward<Args>(args)...);
+			return added;
 		}
 
-		void Remove(Entity entity) override // swap-and-pop keeps the array packed
+		// Swap-and-pop keeps the array packed. If the move-assignment of the last component throws, the
+		// indexes are not touched yet, so the pool stays consistent and the entity keeps its component
+		// (whose value is then whatever the failed move left). Nothrow moves avoid even that.
+		void Remove(Entity entity) override
 		{
 			if (!HasComponent(entity)) return;
 

@@ -93,11 +93,6 @@ TEST_CASE("Registry::Each visits only entities with every component", "[ecs][reg
 
 TEST_CASE("Registry asserts on structural changes during Each", "[ecs][registry]")
 {
-	if constexpr (!engine::kAssertsEnabled)
-	{
-		SKIP("ENGINE_ASSERT is compiled out in this configuration");
-	}
-
 	using engine::test::AssertFailure;
 	const engine::test::AssertsThrow assertsThrow;
 
@@ -559,11 +554,6 @@ TEST_CASE("Registry hooks run when components are added and removed", "[ecs][reg
 
 TEST_CASE("Registry asserts on structural changes inside a hook", "[ecs][registry]")
 {
-	if constexpr (!engine::kAssertsEnabled)
-	{
-		SKIP("ENGINE_ASSERT is compiled out in this configuration");
-	}
-
 	using engine::test::AssertFailure;
 	const engine::test::AssertsThrow assertsThrow;
 

@@ -53,8 +53,8 @@ namespace engine::ecs
 		std::unordered_map<std::type_index, std::unique_ptr<IComponentPool>> pools;
 
 		// Number of Each() calls currently running (they can nest). While it is non-zero,
-		// structural changes (Add/Remove/Destroy) would invalidate the loop, so they assert.
-		// The count is a single increment per Each() call; only the check is Debug-only.
+		// structural changes (Add/Remove/Destroy) would invalidate the loop, so they abort.
+		// The count is a single increment per Each() call, and the check is on in every build (ENGINE_VERIFY).
 		std::uint32_t iterationDepth = 0;
 
 		// Increments iterationDepth for the lifetime of an Each() call, and decrements it
@@ -72,7 +72,7 @@ namespace engine::ecs
 
 		void AssertNotIterating() const
 		{
-			ENGINE_ASSERT(iterationDepth == 0,
+			ENGINE_VERIFY(iterationDepth == 0,
 			              "structural change during Registry::Each or a component hook; record it in a CommandBuffer "
 			              "instead");
 		}
