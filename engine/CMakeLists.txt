@@ -43,6 +43,17 @@ foreach(platform_source IN LISTS ENGINE_PLATFORM_SOURCES)
     endif()
 endforeach()
 
+# Guard against a platform file being left in the core list by mistake: engine::core has no SDL include
+# path, so an SDL include in a core source would otherwise only fail later, on a build. Fail at configure
+# time, with the fix, instead.
+foreach(core_source IN LISTS ENGINE_CORE_SOURCES)
+    file(STRINGS ${core_source} sdl_include REGEX "^[ \t]*#[ \t]*include[ \t]*[<\"]SDL3?[/_.]")
+    if(NOT "${sdl_include}" STREQUAL "")
+        message(FATAL_ERROR "${core_source} includes SDL, but is built into engine::core, which has no SDL. "
+                            "Add it to ENGINE_PLATFORM_SOURCE_NAMES in engine/CMakeLists.txt.")
+    endif()
+endforeach()
+
 # ---- engine::core ----
 add_library(engine_core STATIC ${ENGINE_CORE_SOURCES} ${ENGINE_HEADERS})
 add_library(engine::core ALIAS engine_core)
