@@ -47,7 +47,7 @@ compatibility are **not** promised (the engine is a static library built with yo
 ### 1.3 Headers
 
 Everything under `engine/include/<module>/` is shipped. This is the proposed tier per module. The
-**needs your call** rows are where the right answer depends on how Brian wants the engine to grow.
+The tiers for `grid/`, `maps/` and `content/` were decided by Brian on 2026-12-15 (Provisional).
 
 | Module | Tier | Notes |
 |---|---|---|
@@ -60,8 +60,8 @@ Everything under `engine/include/<module>/` is shipped. This is the proposed tie
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
 | `application/application.hpp`, `scheduledgame.hpp` | Stable | |
 | `application/editorhost.hpp` | Provisional | A seam for `engine::editor`, not for games. |
-| `grid/`, `maps/` | **needs your call** | Written for tile games (the monster RPG). General, but young. Suggest Provisional. |
-| `content/` (validator, sheetcheck) | **needs your call** | Suggest Provisional. |
+| `grid/`, `maps/` | Provisional | Written for tile games (the monster RPG). General, but young. |
+| `content/` (validator, sheetcheck) | Provisional | | |
 | `debug/debugpanel.hpp` | Provisional | |
 | `core/sdllog.hpp`, `core/typename.hpp` | Internal *once 3.1 is done* | Today `ecs/componentpool.hpp` (Stable) includes `typename.hpp`, and the sample game mains include `sdllog.hpp`, so treat them as Provisional until those includes are removed. |
 | `detail`/`internal` namespaces | Internal | Already present in `ecs/registry.hpp`, `ecs/typeregistry.hpp`, `ecs/states.hpp`, `ecs/scheduler.hpp`, `data/table.hpp`. |
@@ -135,8 +135,7 @@ minor release with a CHANGELOG entry.
   game's own CMake enable it), so the engine's default never depends on Tangle Run.
 - `ENGINE_PACK_KEY_FILE` / `ENGINE_PACK_KEY_ID` live in the game's CMake and are not engine options.
   Document them in `game/` rather than in the engine's option list.
-- **Needs your call:** whether Tangle Run should become a separate `examples/` project that consumes the engine
-  the way a game does. Strongest guard against sample-game creep, but more work.
+- Decided: Tangle Run stays in this repo (Brian, 2026-12-15); the two items above are how it is kept from shaping engine defaults.
 
 ### 3.4 Consumer test as the guard
 - Extend `tests/consumer` (added in #242) so it includes one header from each Stable module and calls one
@@ -159,13 +158,14 @@ For anything Stable:
 3. Not deprecated first (allowed, always with a Breaking entry): a Provisional item; a security or
    data-loss fix; a change the old form made impossible to keep (rare, and explained in the entry).
 
-Before 1.0 the same steps are the default, but a minor may skip step 1 if it says so in its Breaking entry.
+The one-release deprecation applies before 1.0 too (decided 2026-12-15). A minor may skip step 1 only if its Breaking entry says so and why.
 
-## 5. Open questions for Brian
+## 5. Decisions (Brian, 2026-12-15)
 
-1. **Tier for `grid/`, `maps/`, `content/`:** Provisional (suggested), or Stable now?
-2. **Sample game:** keep Tangle Run in the repo and just stop it from shaping defaults (3.3, first two
-   items), or split it into its own project?
-3. **Deprecation period before 1.0:** one release (suggested), or skip until 1.0 is near?
-4. **Does the Lua API follow the same rules,** or keep `kScriptApiVersion` as its own number? Suggested: both
-   — `kScriptApiVersion` bumps on a Lua-visible break, and that break is also in the CHANGELOG.
+1. `grid/`, `maps/` and `content/` are **Provisional**.
+2. Tangle Run **stays in the repo**; it must not shape engine defaults (3.3).
+3. **Deprecate for one release before removing, starting now**, not only near 1.0 (section 4). Chosen on the
+   recommendation that it builds the habit while the cost is small, and Critter, Cliff and Atlas already
+   depend on releases.
+4. **The Lua API follows the same rules**: `kScriptApiVersion` bumps on a Lua-visible break, and the break is
+   also in the CHANGELOG.
