@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "core/assert.hpp"
+
 #include "ecs/entity.hpp"
 
 namespace engine::ecs
@@ -14,6 +16,8 @@ namespace engine::ecs
 			freeEntities.pop_back();
 			return {id, generations[id]};
 		}
+		// The last id that fits is kNullId - 1, because kNullId is reserved for "no entity".
+		ENGINE_VERIFY(generations.size() < Entity::kNullId, "entity ids exhausted (2^32 - 1 live ids)");
 		generations.push_back(0);
 
 		// Returns new Entity with an id and generation

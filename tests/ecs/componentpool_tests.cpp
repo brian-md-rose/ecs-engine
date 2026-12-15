@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <stdexcept>
+
 #include "assert_guard.hpp"
 #include "core/assert.hpp"
 #include "ecs/componentpool.hpp"
@@ -135,4 +137,70 @@ TEST_CASE("ComponentPool::GetComponent asserts when the component is missing", "
 	CHECK_THROWS_AS(pool.GetComponent(Entity{1, 1}), AssertFailure);      // stale generation
 	CHECK_THROWS_AS(constPool.GetComponent(Entity{0, 0}), AssertFailure); // const overload
 	CHECK(pool.GetComponent(Entity{1, 0}).value == 10);
+}
+
+namespace
+{
+	// Throws from its constructor when asked, and counts move-assignments that throw on demand.
+	struct Fragile
+	{
+		static inline bool throwOnConstruct = false;
+		static inline bool throwOnMoveAssign = false;
+		int value = 0;
+
+		explicit Fragile(int v) : value(v)
+		{
+			if (throwOnConstruct) throw std::runtime_error("construct");
+		}
+		Fragile(Fragile&&) noexcept = default;
+		Fragile& operator=(Fragile&& other)
+		{
+			if (throwOnMoveAssign) throw std::runtime_error("move");
+			value = other.value;
+			return *this;
+		}
+	};
+} // namespace
+
+TEST_CASE("ComponentPool::Add leaves the pool unchanged when the constructor throws", "[ecs][pool]")
+{
+	ComponentPool<Fragile> pool;
+	pool.Add(Entity{0, 0}, 1);
+
+	Fragile::throwOnConstruct = true;
+	CHECK_THROWS_AS(pool.Add(Entity{5, 0}, 2), std::runtime_error);
+	Fragile::throwOnConstruct = false;
+
+	CHECK(pool.Size() == 1);
+	CHECK(pool.Entities().size() == 1);
+	CHECK_FALSE(pool.HasComponent(Entity{5, 0}));
+	CHECK(pool.GetComponent(Entity{0, 0}).value == 1);
+
+	// The pool still works: the failed entity can be added afterwards.
+	pool.Add(Entity{5, 0}, 3);
+	CHECK(pool.GetComponent(Entity{5, 0}).value == 3);
+	CHECK(pool.Size() == 2);
+}
+
+TEST_CASE("ComponentPool::Remove keeps its indexes consistent when a move-assignment throws", "[ecs][pool]")
+{
+	ComponentPool<Fragile> pool;
+	pool.Add(Entity{0, 0}, 1);
+	pool.Add(Entity{1, 0}, 2);
+	pool.Add(Entity{2, 0}, 3);
+
+	Fragile::throwOnMoveAssign = true;
+	CHECK_THROWS_AS(pool.Remove(Entity{0, 0}), std::runtime_error);
+	Fragile::throwOnMoveAssign = false;
+
+	// Nothing was removed and every entity still maps to its own slot.
+	CHECK(pool.Size() == 3);
+	CHECK(pool.HasComponent(Entity{0, 0}));
+	CHECK(pool.GetComponent(Entity{1, 0}).value == 2);
+	CHECK(pool.GetComponent(Entity{2, 0}).value == 3);
+
+	pool.Remove(Entity{0, 0}); // works once moves succeed again
+	CHECK(pool.Size() == 2);
+	CHECK_FALSE(pool.HasComponent(Entity{0, 0}));
+	CHECK(pool.GetComponent(Entity{2, 0}).value == 3);
 }
