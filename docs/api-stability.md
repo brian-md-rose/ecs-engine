@@ -63,7 +63,7 @@ Everything under `engine/include/<module>/` is shipped. This is the proposed tie
 | `grid/`, `maps/` | **needs your call** | Written for tile games (the monster RPG). General, but young. Suggest Provisional. |
 | `content/` (validator, sheetcheck) | **needs your call** | Suggest Provisional. |
 | `debug/debugpanel.hpp` | Provisional | |
-| `core/sdllog.hpp`, `core/typename.hpp` | Internal *once 3.1 is done* | Today they are included by Stable headers (`core/log.hpp`, `ecs/componentpool.hpp`) and by the sample game mains, so treat them as Provisional until those includes are removed. |
+| `core/sdllog.hpp`, `core/typename.hpp` | Internal *once 3.1 is done* | Today `ecs/componentpool.hpp` (Stable) includes `typename.hpp`, and the sample game mains include `sdllog.hpp`, so treat them as Provisional until those includes are removed. |
 | `detail`/`internal` namespaces | Internal | Already present in `ecs/registry.hpp`, `ecs/typeregistry.hpp`, `ecs/states.hpp`, `ecs/scheduler.hpp`, `data/table.hpp`. |
 
 Rules that apply everywhere:
@@ -119,7 +119,7 @@ These are the changes that would make section 1 true. None are applied. Each wou
 minor release with a CHANGELOG entry.
 
 ### 3.1 Mark internal headers
-- First remove their uses from Stable headers (`core/log.hpp`, `ecs/componentpool.hpp`) and from the game mains. Then move `core/sdllog.hpp` and `core/typename.hpp` out of the public include path, or add an `internal/`
+- First remove `typename.hpp` from `ecs/componentpool.hpp` and `sdllog.hpp` from the game mains (the engine's own `src/` may keep using them). Then move `core/sdllog.hpp` and `core/typename.hpp` out of the public include path, or add an `internal/`
   folder (`core/internal/typename.hpp`). Check that games and tests don't include them first.
 - Add a short header comment to every Provisional header: `// Provisional: may change in a minor release.`
   so the tier is visible where it is read.
