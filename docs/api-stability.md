@@ -46,7 +46,6 @@ compatibility are **not** promised (the engine is a static library built with yo
 
 ### 1.3 Headers
 Everything under `engine/include/<module>/` is shipped. Tiers per module are below; `grid/`, `maps/` and `content/` were decided Provisional on 2026-12-15.
-The tiers for `grid/`, `maps/` and `content/` were decided by Brian on 2026-12-15 (Provisional).
 
 | Module | Tier | Notes |
 |---|---|---|
