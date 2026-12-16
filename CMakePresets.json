@@ -7,6 +7,7 @@
       "binaryDir": "${sourceDir}/build/${presetName}",
       "cacheVariables": {
         "ENGINE_BUILD_GAME": "ON",
+        "ENGINE_BUILD_SCRIPTING": "ON",
         "ENGINE_BUILD_TESTS": "ON"
       }
     },

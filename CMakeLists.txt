@@ -22,7 +22,7 @@ option(ENGINE_BUILD_BENCHMARKS "Build the ECS benchmarks" ${ENGINE_IS_TOP_LEVEL}
 option(ENGINE_BUILD_PACKER "Build engine_pack, the asset packer, and the engine_add_pack() CMake function (needs no SDL)" ON)
 option(ENGINE_BUILD_DEVUI "Build the Dear ImGui targets for in-game debug tools without the editor (needs thirdparty/imgui)" OFF)
 option(ENGINE_BUILD_EDITOR "Build the Dear ImGui editor overlay and tangle_run_editor (needs thirdparty/imgui)" OFF)
-option(ENGINE_BUILD_SCRIPTING "Build the Lua gameplay scripting module (the sample game needs it)" ${ENGINE_IS_TOP_LEVEL})
+option(ENGINE_BUILD_SCRIPTING "Build the Lua gameplay scripting module (off unless asked for; the sample game needs it, and the presets turn it on)" OFF)
 
 if(ENGINE_IS_TOP_LEVEL)
     set(CMAKE_CXX_STANDARD 20)
@@ -120,7 +120,7 @@ if(ENGINE_BUILD_EDITOR)
 endif()
 
 if(ENGINE_BUILD_GAME AND NOT ENGINE_BUILD_SCRIPTING)
-    message(FATAL_ERROR "The game runs its rules in Lua: turn on ENGINE_BUILD_SCRIPTING (or turn off ENGINE_BUILD_GAME).")
+    message(FATAL_ERROR "The sample game runs its rules in Lua: configure with -DENGINE_BUILD_SCRIPTING=ON (the CMake presets do), or turn off ENGINE_BUILD_GAME.")
 endif()
 
 if(ENGINE_BUILD_GAME)
