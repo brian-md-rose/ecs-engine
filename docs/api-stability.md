@@ -120,10 +120,47 @@ minor release with a CHANGELOG entry.
 ### 3.1 Mark internal headers
 - **Done (v0.20 work):** `core/typename.hpp` moved to `core/internal/typename.hpp` (`ecs/componentpool.hpp` includes the new path, and the old header forwards for one release). `core/sdllog.hpp` stays where it is and is Provisional, because the game mains use it as documented, so there was nothing to remove. Every Provisional header now starts with `// Provisional: may change in a minor release.`
 
-### 3.2 `detail` hygiene (not started)
-- Audit each Stable header for helpers that are public by accident (free functions and templates next to
-  the real API) and put them in `detail`. Candidates are found with a search for non-`detail` names that
-  no game or test uses; the audit would list them first for approval.
+### 3.2 `detail` hygiene (list below, awaiting approval)
+
+How the list was made: for the 91 Stable headers, every namespace-level type, function and constant (432
+names) was searched for in `game/`, `editor/`, `devui/`, `scripting/`, `tools/` and `docs/`. 126 names appear in
+none of them. Those were sorted by hand into the three groups below. "Used by games" is only a hint: a
+public API is allowed to have no user yet.
+
+**A. Proposed: move to `detail` (or into a `.cpp`), because they are plumbing for the engine's own code or tests.**
+Each is used only by `engine/src/` and tests.
+
+| Header | Names |
+|---|---|
+| `audio/mixing.hpp` | `ClampVolume`, `FadeGain`, `PitchRatio`, `Crossfade`, `CrossfadeGains`, `VoiceState`, `kBusCount` (the mixer maths; `PlayCounters` and `DuckSettings` stay public) |
+| `core/assetpack.hpp` | `Crc32`, `IsValidPackPath`, `PackPathOf`, `kPackHeaderBytes`, `kPackMaxEntries`, `kPackMaxPathBytes`, `kPackSealOverhead`, `kPackFlagEncrypted` (the format's internals; `kPackVersion` and the pack API stay) |
+| `core/assert.hpp` | `ReportAssertFailure` (macro plumbing) |
+| `core/timecontrol.hpp` | `ApplyTimeRequest`, `FillTimeInfo` (called by `Application`) |
+| `core/frametimings.hpp` | `FormatSummary`, `FrameCsvHeader`, `FrameCsvRow`, `BenchArgs` (called by `Application`) |
+| `graphics/ancestry.hpp` | `Ancestry`, `Intersect`, `ResolveAncestry` (render-order internals) |
+| `graphics/display.hpp` | `FrameDelaySeconds`, `NormalizeResolutions`, `PresentationRect` (window plumbing) |
+| `graphics/atlas.hpp` | `SilhouetteOf`, `OutlineOf`, `kAtlasWidth` (the renderer makes these itself) |
+| `ecs/componentpool.hpp` | `AddAddHook` |
+
+**B. Proposed: keep public.** Not used by the sample game, but plausible things for a game or tool to want, or they
+describe a documented format.
+`core/utf8.hpp` (all), `core/savedata.hpp` `ParseSaveData`, `core/log.hpp` `LogAt` / `LogIsActive`, `core/assert.hpp`
+`SetAssertHandler`, `ecs/scene.hpp` `kSceneFormat`, `save/save.hpp` `kSaveFormat` / `SlotInfo`, `input/gamepad.hpp`
+`ApplyDeadzone` / `ApplyTriggerDeadzone` / `Stick`, `graphics/imagefile.hpp` (all), `graphics/pixelsheet.hpp`,
+`graphics/screenshot.hpp`, `ecs/lifetime.hpp`, `graphics/camerafollow.hpp`, `graphics/interpolation.hpp`,
+`audio/soundfile.hpp`, `core/assetsource.hpp`, and the `ui/` and `tilemap/` types.
+
+**C. Your call.** Text-layout helpers that games could use for their own text, but nothing does yet:
+`graphics/font.hpp` (`GlyphQuad`, `LayoutText`, `TextHeight`), `graphics/textmarkup.hpp` (`ColorAt`, `ColorSpan`,
+`ColoredGlyphQuad`, `LayoutMarkupText`, `MarkupText`, `SliceMarkup`, `TextPause`, `ToMarkupSource`),
+`graphics/stockfont.hpp` constants, `ui/dialogue.hpp` (`DialoguePage`, `PaginateMarkup`, `Typewriter`),
+`graphics/drawbatch.hpp` `Vertex`, `data/table.hpp` `ColumnKindName` / `ColumnOptions`, `ecs/typeregistry.hpp`
+`TypeBuilder`, `ecs/registry.hpp` `Exclude`. Suggested default: keep public (Stable) until a release has gone by
+with no user, then reconsider.
+
+Moving a name in group A follows section 4: for one release the old name stays as a `[[deprecated]]` alias or
+wrapper in the old place, then goes. Names that are only constants or tests-only helpers can move without an
+alias, since nothing outside the engine uses them (the CHANGELOG still says so). Each header would be one commit.
 
 ### 3.3 Keep the sample game's needs out of the engine
 - `ENGINE_BUILD_SCRIPTING` defaults ON only for the top-level project, because the sample game needs it.
