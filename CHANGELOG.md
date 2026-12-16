@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Breaking changes for game projects
+- **`ENGINE_BUILD_SCRIPTING` is now off by default**, including when the engine is the top-level project (v0.19.0 turned it on there, because the sample game needs it). Configuring the sample game (`ENGINE_BUILD_GAME=ON`, the default for the top-level project) still turns it on by itself, so building Tangle Run is unchanged. What changes: a top-level configure with `-DENGINE_BUILD_GAME=OFF` no longer builds Lua or its tests, so pass `-DENGINE_BUILD_SCRIPTING=ON` if you want them. A game that fetches the engine is unaffected: it was already off as a dependency.
+
 ### Deprecated
 - **Internal helpers moved into `detail` namespaces** (see section 3.2 of [docs/api-stability.md](docs/api-stability.md)). The old names still work and warn; they are removed in the next minor release. They were plumbing for the engine and its tests, so most games are not affected. Moved: `audio::ClampVolume`, `PitchRatio`, `Crossfade`, `CrossfadeGains`, `FadeGain`; `core::Crc32`, `IsValidPackPath`, `PackPathOf`, `kPackHeaderBytes`, `kPackMaxEntries`, `kPackMaxPathBytes`, `kPackFlagEncrypted`, `kPackSealOverhead`, `ApplyTimeRequest`, `FillTimeInfo`, `FormatSummary`, `FrameCsvHeader`, `FrameCsvRow`; `graphics::Ancestry`, `ResolveAncestry`, `Intersect`, `NormalizeResolutions`, `FrameDelaySeconds`, `SilhouetteOf`, `OutlineOf`, `kAtlasWidth`; and `engine::ReportAssertFailure` (what `ENGINE_ASSERT` and `ENGINE_VERIFY` call; the macros use the new name). Call them through `detail::` if you really need them: with engine-typed arguments (for example a `FixedTimestep` or `Image`), an unqualified call can find both the old forwarder and the new function and be ambiguous.
 - `core/typename.hpp` is now `core/internal/typename.hpp` (an Internal header, so no promise). The old path still works and forwards; it is removed in the next minor release.
