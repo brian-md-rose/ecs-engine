@@ -1,5 +1,7 @@
 #pragma once
 
+// Provisional: may change in a minor release (docs/api-stability.md).
+
 // Part of the platform library (engine::platform), not engine::core: it needs SDL.
 namespace engine::core
 {

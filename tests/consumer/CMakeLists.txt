@@ -17,3 +17,42 @@ target_link_libraries(consumer_core PRIVATE engine::core)
 # A game: engine::platform, which brings engine::core with it.
 add_executable(consumer_platform main_platform.cpp)
 target_link_libraries(consumer_platform PRIVATE engine::platform)
+
+# ---- API guard (docs/api-stability.md) ----
+# Every public header compiles on its own, as a game would include it, against the documented targets only.
+# A break in a Stable header fails the build in the PR that causes it. Provisional headers get a second target
+# that CI builds separately: a break there is allowed, but needs a CHANGELOG entry. Internal headers
+# (core/internal/, version.hpp.in) are not checked.
+set(ENGINE_INCLUDE_DIR ${ECS_ENGINE_SOURCE_DIR}/engine/include)
+set(PROVISIONAL_DIRS collision grid maps content)
+set(PROVISIONAL_FILES debug/debugpanel.hpp application/editorhost.hpp core/sdllog.hpp)
+
+file(GLOB_RECURSE all_headers RELATIVE ${ENGINE_INCLUDE_DIR} CONFIGURE_DEPENDS ${ENGINE_INCLUDE_DIR}/*.hpp)
+set(stable_headers "")
+set(provisional_headers "")
+foreach(header IN LISTS all_headers)
+    get_filename_component(module ${header} DIRECTORY)
+    if(header MATCHES "^core/internal/" OR header STREQUAL "core/typename.hpp")
+        continue() # Internal (typename.hpp is a forwarding header for one release)
+    elseif(module IN_LIST PROVISIONAL_DIRS OR header IN_LIST PROVISIONAL_FILES)
+        list(APPEND provisional_headers ${header})
+    else()
+        list(APPEND stable_headers ${header})
+    endif()
+endforeach()
+
+function(consumer_header_check target)
+    set(sources "")
+    foreach(header IN LISTS ARGN)
+        string(MAKE_C_IDENTIFIER ${header} id)
+        set(source ${CMAKE_CURRENT_BINARY_DIR}/header_check/${target}_${id}.cpp)
+        file(GENERATE OUTPUT ${source} CONTENT "#include \"${header}\"\n#include \"${header}\" // twice: include guard\n")
+        list(APPEND sources ${source})
+    endforeach()
+    add_library(${target} OBJECT ${sources})
+    target_link_libraries(${target} PRIVATE engine::platform)
+endfunction()
+
+consumer_header_check(consumer_stable_headers ${stable_headers})
+consumer_header_check(consumer_provisional_headers ${provisional_headers})
+set_target_properties(consumer_provisional_headers PROPERTIES EXCLUDE_FROM_ALL TRUE)

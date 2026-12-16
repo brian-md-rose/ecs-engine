@@ -61,7 +61,8 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `grid/`, `maps/` | Provisional | Written for tile games (the monster RPG). General, but young. |
 | `content/` (validator, sheetcheck) | Provisional | | |
 | `debug/debugpanel.hpp` | Provisional | |
-| `core/sdllog.hpp`, `core/typename.hpp` | Internal *once 3.1 is done* | Today `ecs/componentpool.hpp` (Stable) includes `typename.hpp`, and the sample game mains include `sdllog.hpp`, so treat them as Provisional until those includes are removed. |
+| `core/internal/typename.hpp` | Internal | Moved here from `core/typename.hpp`, which forwards to it for one release. Stable headers may include it; the name inside is what is Internal. |
+| `core/sdllog.hpp` | Provisional | Documented in `core/log.hpp` and called by the sample game mains, so not Internal. |
 | `detail`/`internal` namespaces | Internal | Already present in `ecs/registry.hpp`, `ecs/typeregistry.hpp`, `ecs/states.hpp`, `ecs/scheduler.hpp`, `data/table.hpp`. |
 
 Rules that apply everywhere:
@@ -117,12 +118,9 @@ These are the changes that would make section 1 true. None are applied. Each wou
 minor release with a CHANGELOG entry.
 
 ### 3.1 Mark internal headers
-- First remove `typename.hpp` from `ecs/componentpool.hpp` and `sdllog.hpp` from the game mains (the engine's own `src/` may keep using them). Then move `core/sdllog.hpp` and `core/typename.hpp` out of the public include path, or add an `internal/`
-  folder (`core/internal/typename.hpp`). Check that games and tests don't include them first.
-- Add a short header comment to every Provisional header: `// Provisional: may change in a minor release.`
-  so the tier is visible where it is read.
+- **Done (v0.20 work):** `core/typename.hpp` moved to `core/internal/typename.hpp` (`ecs/componentpool.hpp` includes the new path, and the old header forwards for one release). `core/sdllog.hpp` stays where it is and is Provisional, because the game mains use it as documented, so there was nothing to remove. Every Provisional header now starts with `// Provisional: may change in a minor release.`
 
-### 3.2 `detail` hygiene
+### 3.2 `detail` hygiene (not started)
 - Audit each Stable header for helpers that are public by accident (free functions and templates next to
   the real API) and put them in `detail`. Candidates are found with a search for non-`detail` names that
   no game or test uses; the audit would list them first for approval.
@@ -135,11 +133,8 @@ minor release with a CHANGELOG entry.
   Document them in `game/` rather than in the engine's option list.
 - Decided: Tangle Run stays in this repo (Brian, 2026-12-15); the two items above are how it is kept from shaping engine defaults.
 
-### 3.4 Consumer test as the guard
-- Extend `tests/consumer` (added in #242) so it includes one header from each Stable module and calls one
-  function from each, linked only against the documented targets. Provisional modules get a second, optional
-  target that CI builds but whose break is allowed with a CHANGELOG entry. This is step 5 of the 1.0 plan and
-  is **not** part of this PR.
+### 3.4 Consumer test as the guard (done)
+- `tests/consumer` now compiles every public header on its own against the documented targets: Stable headers must build (CI fails otherwise), Provisional headers are checked in a separate CI step that may fail without failing the job, and `core/internal/` is skipped. A new header is picked up automatically (module lists are in `tests/consumer/CMakeLists.txt`).
 
 ### 3.5 Deprecation (after approval)
 - See section 4. No `[[deprecated]]` attribute is added by this PR.

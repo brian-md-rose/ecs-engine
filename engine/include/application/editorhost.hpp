@@ -1,5 +1,7 @@
 #pragma once
 
+// Provisional: may change in a minor release (docs/api-stability.md).
+
 // A hook for an editor overlay drawn on top of a running game (see docs/editor.md). Application calls the
 // host, if one is set; a game without one pays nothing. The interface has no SDL types, so a header that
 // includes it needs no SDL include path: the window, renderer and events cross it as opaque pointers, and
