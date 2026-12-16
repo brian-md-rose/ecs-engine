@@ -6,7 +6,7 @@
 
 ```
 git submodule update --init thirdparty/imgui
-cmake -S . -B build/editor -DENGINE_BUILD_EDITOR=ON
+cmake -S . -B build/editor -DENGINE_BUILD_EDITOR=ON -DENGINE_BUILD_SCRIPTING=ON
 ```
 
 That also turns on `ENGINE_BUILD_DEVUI` (the Dear ImGui targets and the overlay host the editor is built on, see [devui.md](devui.md)). It adds `engine::editor`, the `tangle_run_editor` executable (Tangle Run with the overlay) and, with tests on, `editor_tests`. CI builds it on Windows (MSVC) only. The code is plain SDL3 and ImGui, and was also built with GCC and Clang during development, but nothing checks that.

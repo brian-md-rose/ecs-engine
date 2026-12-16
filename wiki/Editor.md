@@ -6,7 +6,7 @@ An optional Dear ImGui editor, off by default and Windows-only in CI. Reference:
 
 ```
 git submodule update --init thirdparty/imgui
-cmake -S . -B build/editor -DENGINE_BUILD_EDITOR=ON
+cmake -S . -B build/editor -DENGINE_BUILD_EDITOR=ON -DENGINE_BUILD_SCRIPTING=ON
 ```
 
 This turns on `ENGINE_BUILD_DEVUI` too (see [docs/devui.md](https://github.com/brian-md-rose/ecs-engine/blob/main/docs/devui.md): ImGui overlay and performance widget without the editor). It adds `engine::editor`, `tangle_run_editor` and (with tests on) `editor_tests`.

@@ -74,7 +74,7 @@ jobs:
         run: >-
           cmake -S . -B build/devui
           ${{ runner.os == 'Linux' && '-G Ninja -DCMAKE_BUILD_TYPE=Debug' || '-A x64' }}
-          -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_DEVUI=ON -DENGINE_BUILD_EDITOR=OFF
+          -DENGINE_BUILD_TESTS=ON -DENGINE_BUILD_DEVUI=ON -DENGINE_BUILD_EDITOR=OFF -DENGINE_BUILD_SCRIPTING=ON
       - name: Build
         run: cmake --build build/devui --config Debug
       - name: Test
