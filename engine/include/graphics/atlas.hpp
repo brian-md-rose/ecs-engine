@@ -30,12 +30,12 @@ namespace engine::graphics
 		// Atlases are this wide, or as wide as the widest image if that is wider.
 		inline constexpr int kAtlasWidth = 256;
 	} // namespace detail
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline Image SilhouetteOf(const Image& image)
 	{
 		return detail::SilhouetteOf(image);
 	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline Image OutlineOf(const Image& image)
 	{
 		return detail::OutlineOf(image);

@@ -101,12 +101,12 @@ namespace engine::graphics
 		// that long.
 		[[nodiscard]] double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept;
 	} // namespace detail
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::vector<Resolution> NormalizeResolutions(std::vector<Resolution> modes)
 	{
 		return detail::NormalizeResolutions(std::move(modes));
 	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept
 	{
 		return detail::FrameDelaySeconds(frameStart, now, frameCap);

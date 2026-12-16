@@ -107,23 +107,23 @@ namespace engine::audio
 	[[nodiscard]] float EqualPowerFade(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept;
 
 	// Forwarders for the names that moved into detail.
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline float ClampVolume(float volume) noexcept
 	{
 		return detail::ClampVolume(volume);
 	}
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline float PitchRatio(float pitchVariance, float random) noexcept
 	{
 		return detail::PitchRatio(pitchVariance, random);
 	}
 	using CrossfadeGains [[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] = detail::CrossfadeGains;
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline detail::CrossfadeGains Crossfade(float t) noexcept
 	{
 		return detail::Crossfade(t);
 	}
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
 	{
 		return detail::FadeGain(from, to, elapsed, total);

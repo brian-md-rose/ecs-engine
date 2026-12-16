@@ -31,12 +31,12 @@ namespace engine::graphics
 		[[nodiscard]] PixelRect Intersect(const PixelRect& a, const PixelRect& b);
 	} // namespace detail
 	using Ancestry [[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] = detail::Ancestry;
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline detail::Ancestry ResolveAncestry(ecs::Registry& registry, ecs::Entity entity)
 	{
 		return detail::ResolveAncestry(registry, entity);
 	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline PixelRect Intersect(const PixelRect& a, const PixelRect& b)
 	{
 		return detail::Intersect(a, b);

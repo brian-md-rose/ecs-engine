@@ -4,7 +4,7 @@
 
 #include <string_view>
 
-std::string_view ForwardedTypeName()
+[[maybe_unused]] static std::string_view ForwardedTypeName()
 {
 	return engine::core::TypeName<int>();
 }
