@@ -16,7 +16,7 @@ namespace engine::ui
 	PointerPoint PointerInSpaceOf(ecs::Registry& registry, ecs::Entity entity, const input::Mouse& mouse,
 	                              const graphics::Camera& camera)
 	{
-		const graphics::Ancestry ancestry = graphics::ResolveAncestry(registry, entity);
+		const graphics::detail::Ancestry ancestry = graphics::detail::ResolveAncestry(registry, entity);
 		PointerPoint point;
 		point.position = ancestry.screenSpace ? mouse.position : camera.ScreenToWorld(mouse.position);
 		point.hidden = ancestry.hidden;

@@ -127,9 +127,9 @@ namespace engine::audio
 		voice.bus = options.bus;
 		voice.priority = options.priority;
 		voice.serial = nextSerial++;
-		voice.volume = ClampVolume(options.volume);
+		voice.volume = detail::ClampVolume(options.volume);
 		ApplyGain(voice);
-		const float ratio = options.pitchVariance > 0.0f ? PitchRatio(options.pitchVariance, NextRandom()) : 1.0f;
+		const float ratio = options.pitchVariance > 0.0f ? detail::PitchRatio(options.pitchVariance, NextRandom()) : 1.0f;
 		SDL_SetAudioStreamFrequencyRatio(voice.stream, ratio);
 
 		if (!SDL_PutAudioStreamData(voice.stream, sound.samples.data(), static_cast<int>(byteCount)))
@@ -142,7 +142,7 @@ namespace engine::audio
 	{
 		const auto index = static_cast<std::size_t>(bus);
 		if (index >= kBusCount) return;
-		busVolumes[index] = ClampVolume(volume);
+		busVolumes[index] = detail::ClampVolume(volume);
 		if (device == 0) return;
 		for (const Voice& voice : voices)
 		{
@@ -159,7 +159,7 @@ namespace engine::audio
 
 	void AudioDevice::SetMasterVolume(float volume)
 	{
-		masterVolume = ClampVolume(volume);
+		masterVolume = detail::ClampVolume(volume);
 		if (device == 0) return;
 		for (const Voice& voice : voices)
 		{
@@ -179,7 +179,7 @@ namespace engine::audio
 	void AudioDevice::SetDuck(const DuckSettings& settings)
 	{
 		duckSettings = settings;
-		duckSettings.level = ClampVolume(settings.level);
+		duckSettings.level = detail::ClampVolume(settings.level);
 	}
 
 	void AudioDevice::Update()

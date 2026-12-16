@@ -120,7 +120,7 @@ minor release with a CHANGELOG entry.
 ### 3.1 Mark internal headers
 - **Done (v0.20 work):** `core/typename.hpp` moved to `core/internal/typename.hpp` (`ecs/componentpool.hpp` includes the new path, and the old header forwards for one release). `core/sdllog.hpp` stays where it is and is Provisional, because the game mains use it as documented, so there was nothing to remove. Every Provisional header now starts with `// Provisional: may change in a minor release.`
 
-### 3.2 `detail` hygiene (list below, awaiting approval)
+### 3.2 `detail` hygiene (group A done)
 
 How the list was made: for the 91 Stable headers, every namespace-level type, function and constant (432
 names) was searched for in `game/`, `editor/`, `devui/`, `scripting/`, `tools/` and `docs/`. 126 names appear in
@@ -141,6 +141,14 @@ Each is used only by `engine/src/` and tests.
 | `graphics/display.hpp` | `FrameDelaySeconds`, `NormalizeResolutions`, `PresentationRect` (window plumbing) |
 | `graphics/atlas.hpp` | `SilhouetteOf`, `OutlineOf`, `kAtlasWidth` (the renderer makes these itself) |
 | `ecs/componentpool.hpp` | `AddAddHook` |
+
+**Group A was moved (Brian approved on 2026-12-16)**, as `engine::<module>::detail::<name>`, with `[[deprecated]]`
+forwarders in the old place for one release. Five names stayed public on purpose, because they appear in a Stable
+signature or are class members, so moving them would put an Internal name in public code:
+`audio::VoiceState` (in `ChooseVoice` and `PlayCounters::Record`), `audio::kBusCount` (sizes
+`AudioDevice::busVolumes`), `core::BenchArgs` (the argument of `Application::SetBenchArgs`),
+`graphics::PresentationRect` (returned by `Presentation()`), and `ecs::IComponentPool::AddAddHook` (a member, called
+by `Registry`). Group C stays public, as decided.
 
 **B. Proposed: keep public.** Not used by the sample game, but plausible things for a game or tool to want, or they
 describe a documented format.

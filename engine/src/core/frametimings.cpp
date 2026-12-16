@@ -69,7 +69,7 @@ namespace engine::core
 		return summary;
 	}
 
-	std::string FormatSummary(const FrameTimingSummary& s)
+	std::string detail::FormatSummary(const FrameTimingSummary& s)
 	{
 		std::string line = "frames=" + std::to_string(s.frames) + " updates=" + std::to_string(s.updates) +
 		                   " fps=" + Number(s.fps, 1);
@@ -79,12 +79,12 @@ namespace engine::core
 		return line;
 	}
 
-	std::string FrameCsvHeader()
+	std::string detail::FrameCsvHeader()
 	{
 		return "frame,update_ms,render_ms,frame_ms,updates\n";
 	}
 
-	std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
+	std::string detail::FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
 	{
 		return std::to_string(frame) + "," + Number(Clean(update) * 1000.0, 4) + "," +
 		       Number(Clean(render) * 1000.0, 4) + "," + Number(Clean(frameTime) * 1000.0, 4) + "," +

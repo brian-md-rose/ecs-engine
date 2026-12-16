@@ -83,7 +83,7 @@ namespace
 		}
 		Raw pack;
 		pack.Str(std::string("ECSPAK\x1a\n", 8)).U32(version).U32(48).U32(flags).U32(keyId);
-		pack.U64(48 + data.size()).U64(index.out.size()).U32(Crc32(index.out)).U32(0);
+		pack.U64(48 + data.size()).U64(index.out.size()).U32(detail::Crc32(index.out)).U32(0);
 		pack.Str(data);
 		pack.out.insert(pack.out.end(), index.out.begin(), index.out.end());
 		return pack.out;
@@ -124,41 +124,41 @@ namespace
 
 TEST_CASE("Crc32 is the standard CRC-32", "[core][pack]")
 {
-	CHECK(Crc32(Bytes("123456789")) == 0xCBF43926U);
-	CHECK(Crc32({}) == 0U);
-	CHECK(Crc32(Bytes("a")) == 0xE8B7BE43U);
+	CHECK(detail::Crc32(Bytes("123456789")) == 0xCBF43926U);
+	CHECK(detail::Crc32({}) == 0U);
+	CHECK(detail::Crc32(Bytes("a")) == 0xE8B7BE43U);
 }
 
 TEST_CASE("Pack paths are relative, forward-slashed and clean", "[core][pack]")
 {
-	CHECK(IsValidPackPath("a.txt"));
-	CHECK(IsValidPackPath("scenes/title.json"));
-	CHECK(IsValidPackPath("sprites/h\xC3\xA9ros.png")); // UTF-8 is fine
-	CHECK_FALSE(IsValidPackPath(""));
-	CHECK_FALSE(IsValidPackPath("/abs/path"));
-	CHECK_FALSE(IsValidPackPath("trailing/"));
-	CHECK_FALSE(IsValidPackPath("a//b"));
-	CHECK_FALSE(IsValidPackPath("./a"));
-	CHECK_FALSE(IsValidPackPath("a/../b"));
-	CHECK_FALSE(IsValidPackPath(".."));
-	CHECK_FALSE(IsValidPackPath("a\\b"));
-	CHECK_FALSE(IsValidPackPath("C:/x"));
-	CHECK_FALSE(IsValidPackPath(std::string("a\0b", 3)));
-	CHECK_FALSE(IsValidPackPath("a\nb"));
-	CHECK_FALSE(IsValidPackPath(std::string(kPackMaxPathBytes + 1, 'x')));
-	CHECK(IsValidPackPath(std::string(kPackMaxPathBytes, 'x')));
+	CHECK(detail::IsValidPackPath("a.txt"));
+	CHECK(detail::IsValidPackPath("scenes/title.json"));
+	CHECK(detail::IsValidPackPath("sprites/h\xC3\xA9ros.png")); // UTF-8 is fine
+	CHECK_FALSE(detail::IsValidPackPath(""));
+	CHECK_FALSE(detail::IsValidPackPath("/abs/path"));
+	CHECK_FALSE(detail::IsValidPackPath("trailing/"));
+	CHECK_FALSE(detail::IsValidPackPath("a//b"));
+	CHECK_FALSE(detail::IsValidPackPath("./a"));
+	CHECK_FALSE(detail::IsValidPackPath("a/../b"));
+	CHECK_FALSE(detail::IsValidPackPath(".."));
+	CHECK_FALSE(detail::IsValidPackPath("a\\b"));
+	CHECK_FALSE(detail::IsValidPackPath("C:/x"));
+	CHECK_FALSE(detail::IsValidPackPath(std::string("a\0b", 3)));
+	CHECK_FALSE(detail::IsValidPackPath("a\nb"));
+	CHECK_FALSE(detail::IsValidPackPath(std::string(detail::kPackMaxPathBytes + 1, 'x')));
+	CHECK(detail::IsValidPackPath(std::string(detail::kPackMaxPathBytes, 'x')));
 }
 
 TEST_CASE("PackPathOf makes a path relative to the root and refuses anything outside it", "[core][pack]")
 {
 	const std::filesystem::path root = std::filesystem::path("game") / "assets";
-	CHECK(PackPathOf(root / "scenes" / "title.json", root) == "scenes/title.json");
-	CHECK(PackPathOf(root / "scenes" / ".." / "levels.txt", root) == "levels.txt");
-	CHECK(PackPathOf(std::filesystem::path("game") / "assets" / "." / "a.txt", root) == "a.txt");
-	CHECK_FALSE(PackPathOf(root, root).has_value());
-	CHECK_FALSE(PackPathOf(std::filesystem::path("game") / "other" / "a.txt", root).has_value());
-	CHECK_FALSE(PackPathOf(root / ".." / "secret.txt", root).has_value());
-	CHECK_FALSE(PackPathOf("a.txt", root).has_value());
+	CHECK(detail::PackPathOf(root / "scenes" / "title.json", root) == "scenes/title.json");
+	CHECK(detail::PackPathOf(root / "scenes" / ".." / "levels.txt", root) == "levels.txt");
+	CHECK(detail::PackPathOf(std::filesystem::path("game") / "assets" / "." / "a.txt", root) == "a.txt");
+	CHECK_FALSE(detail::PackPathOf(root, root).has_value());
+	CHECK_FALSE(detail::PackPathOf(std::filesystem::path("game") / "other" / "a.txt", root).has_value());
+	CHECK_FALSE(detail::PackPathOf(root / ".." / "secret.txt", root).has_value());
+	CHECK_FALSE(detail::PackPathOf("a.txt", root).has_value());
 }
 
 TEST_CASE("A pack round-trips: every file comes back exactly", "[core][pack]")
@@ -246,13 +246,13 @@ TEST_CASE("A pack that isn't one, or isn't one this engine reads, is refused wit
 	CHECK(Contains(OpenError(Bytes("hello")), "too short"));
 	CHECK(Contains(OpenError(ByteBuffer(200, 0)), "signature"));
 
-	const ByteBuffer good = HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}});
+	const ByteBuffer good = HandPack("abc", {RawEntry{.crc = detail::Crc32(Bytes("abc"))}});
 	std::string error;
 	REQUIRE(AssetPack::OpenMemory(good, error) != nullptr); // the hand-built pack itself is fine
 
-	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 2)), "version 2"));
-	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 1)), "has no key"));
-	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = Crc32(Bytes("abc"))}}, 1, 0, 7)), "bad pack header"));
+	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = detail::Crc32(Bytes("abc"))}}, 2)), "version 2"));
+	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = detail::Crc32(Bytes("abc"))}}, 1, 1)), "has no key"));
+	CHECK(Contains(OpenError(HandPack("abc", {RawEntry{.crc = detail::Crc32(Bytes("abc"))}}, 1, 0, 7)), "bad pack header"));
 }
 
 TEST_CASE("Every cut of a pack is refused cleanly", "[core][pack][fuzz]")
@@ -322,7 +322,7 @@ TEST_CASE("A damaged index or file is caught", "[core][pack]")
 
 TEST_CASE("An index that lies about offsets, sizes, counts or paths is refused", "[core][pack]")
 {
-	const std::uint32_t crc = Crc32(Bytes("abc"));
+	const std::uint32_t crc = detail::Crc32(Bytes("abc"));
 	const auto one = [&](RawEntry entry) { return HandPack("abc", {entry}); };
 
 	CHECK(Contains(OpenError(one(RawEntry{.offset = 47, .crc = crc})), "outside"));       // into the header
@@ -350,7 +350,7 @@ TEST_CASE("An index that lies about offsets, sizes, counts or paths is refused",
 		pack[indexStart + 3] = 0x7F;
 		// The index checksum now fails first; fix it by rebuilding the header's CRC field.
 		const ByteBuffer index(pack.begin() + static_cast<std::ptrdiff_t>(indexStart), pack.end());
-		const std::uint32_t fixed = Crc32(index);
+		const std::uint32_t fixed = detail::Crc32(index);
 		for (unsigned i = 0; i < 4; ++i) pack[40 + i] = static_cast<unsigned char>((fixed >> (8 * i)) & 0xFF);
 		CHECK(Contains(OpenError(pack), "count"));
 	}
@@ -361,7 +361,7 @@ TEST_CASE("An index that lies about offsets, sizes, counts or paths is refused",
 		pack[indexStart + 4] = 0xF0;
 		pack[indexStart + 5] = 0x03; // 1008: valid length, but more than is left
 		const ByteBuffer index(pack.begin() + static_cast<std::ptrdiff_t>(indexStart), pack.end());
-		const std::uint32_t fixed = Crc32(index);
+		const std::uint32_t fixed = detail::Crc32(index);
 		for (unsigned i = 0; i < 4; ++i) pack[40 + i] = static_cast<unsigned char>((fixed >> (8 * i)) & 0xFF);
 		CHECK(Contains(OpenError(pack), "ends in the middle"));
 	}
@@ -696,7 +696,7 @@ TEST_CASE("A sealed file can't be moved to another path", "[core][pack][crypto]"
 	const AssetPack::Entry* b = pack->Find("b.txt");
 	REQUIRE(a != nullptr);
 	REQUIRE(b != nullptr);
-	const std::size_t stored = static_cast<std::size_t>(a->size) + kPackSealOverhead;
+	const std::size_t stored = static_cast<std::size_t>(a->size) + detail::kPackSealOverhead;
 	// Overwrite b's sealed blob with a's: the blob is valid for a.txt only.
 	std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(a->offset), stored,
 	            bytes.begin() + static_cast<std::ptrdiff_t>(b->offset));

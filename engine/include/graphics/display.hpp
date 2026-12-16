@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 // How the game is shown: window mode, size, VSync, frame cap and how the logical picture is scaled to
@@ -88,12 +89,26 @@ namespace engine::graphics
 	[[nodiscard]] PresentationRect Presentation(int logicalWidth, int logicalHeight, int windowWidth, int windowHeight,
 	                                            Scaling scaling) noexcept;
 
-	// The sizes in modes, without repeats or non-positive ones, largest first (by area, then width). A
-	// display lists each size once per refresh rate and pixel format; a settings screen wants it once.
-	[[nodiscard]] std::vector<Resolution> NormalizeResolutions(std::vector<Resolution> modes);
+	// Window plumbing (Internal, docs/api-stability.md). The old names in engine::graphics forward for one release.
+	namespace detail
+	{
+		// The sizes in modes, without repeats or non-positive ones, largest first (by area, then width). A
+		// display lists each size once per refresh rate and pixel format; a settings screen wants it once.
+		[[nodiscard]] std::vector<Resolution> NormalizeResolutions(std::vector<Resolution> modes);
 
-	// How long to sleep after a frame that began at frameStart, if now is the time it finished, so frames
-	// last at least 1 / frameCap seconds. 0 when there is no cap (frameCap of 0 or less) or the frame was already
-	// that long.
-	[[nodiscard]] double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept;
+		// How long to sleep after a frame that began at frameStart, if now is the time it finished, so frames
+		// last at least 1 / frameCap seconds. 0 when there is no cap (frameCap of 0 or less) or the frame was already
+		// that long.
+		[[nodiscard]] double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept;
+	} // namespace detail
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	inline std::vector<Resolution> NormalizeResolutions(std::vector<Resolution> modes)
+	{
+		return detail::NormalizeResolutions(std::move(modes));
+	}
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	inline double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept
+	{
+		return detail::FrameDelaySeconds(frameStart, now, frameCap);
+	}
 } // namespace engine::graphics

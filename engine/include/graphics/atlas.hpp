@@ -16,16 +16,32 @@ namespace engine::graphics
 		PixelRect solid;                // a 1 x 1 opaque white pixel
 	};
 
-	// image with every pixel white and its alpha kept: tinted, it draws a sprite as one flat colour.
-	[[nodiscard]] Image SilhouetteOf(const Image& image);
+	// Renderer plumbing (Internal, docs/api-stability.md). The old names in engine::graphics forward for one release.
+	namespace detail
+	{
+		// image with every pixel white and its alpha kept: tinted, it draws a sprite as one flat colour.
+		[[nodiscard]] Image SilhouetteOf(const Image& image);
 
-	// image with white, opaque pixels only where image is fully transparent but has a visible pixel (alpha above 0) next
-	// to it, up, down, left or right: a one-pixel outline just outside the shape. Pixels at the very edge of the image
-	// count their missing neighbours as transparent.
-	[[nodiscard]] Image OutlineOf(const Image& image);
+		// image with white, opaque pixels only where image is fully transparent but has a visible pixel (alpha above 0)
+		// next to it, up, down, left or right: a one-pixel outline just outside the shape. Pixels at the very edge of the
+		// image count their missing neighbours as transparent.
+		[[nodiscard]] Image OutlineOf(const Image& image);
 
-	// Atlases are this wide, or as wide as the widest image if that is wider.
-	inline constexpr int kAtlasWidth = 256;
+		// Atlases are this wide, or as wide as the widest image if that is wider.
+		inline constexpr int kAtlasWidth = 256;
+	} // namespace detail
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	inline Image SilhouetteOf(const Image& image)
+	{
+		return detail::SilhouetteOf(image);
+	}
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	inline Image OutlineOf(const Image& image)
+	{
+		return detail::OutlineOf(image);
+	}
+	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
+	inline constexpr int kAtlasWidth = detail::kAtlasWidth;
 
 	// Packs images into rows ("shelves"), tallest first, with a pixel of transparent space
 	// around each so that neighbours never bleed into each other when drawn. Pure: no SDL.

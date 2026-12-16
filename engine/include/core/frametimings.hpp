@@ -47,14 +47,34 @@ namespace engine::core
 		void Reset() noexcept { *this = FrameTimings{}; }
 	};
 
-	// One line: "frames=1200 updates=1200 fps=143.2 update_ms=avg/worst render_ms=avg/worst frame_ms=avg/worst".
-	[[nodiscard]] std::string FormatSummary(const FrameTimingSummary& summary);
+	// Output formats for --bench-frames and --frame-csv (Internal, docs/api-stability.md). The old names in
+	// engine::core forward for one release.
+	namespace detail
+	{
+		// One line: "frames=1200 updates=1200 fps=143.2 update_ms=avg/worst render_ms=avg/worst frame_ms=avg/worst".
+		[[nodiscard]] std::string FormatSummary(const FrameTimingSummary& summary);
 
-	// A CSV file of one row per frame, for plotting a soak run: a header, then frame, update, render and frame
-	// milliseconds and the fixed updates run.
-	[[nodiscard]] std::string FrameCsvHeader();
-	[[nodiscard]] std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime,
-	                                      int updatesRun);
+		// A CSV file of one row per frame, for plotting a soak run: a header, then frame, update, render and frame
+		// milliseconds and the fixed updates run.
+		[[nodiscard]] std::string FrameCsvHeader();
+		[[nodiscard]] std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime,
+		                                      int updatesRun);
+	} // namespace detail
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	inline std::string FormatSummary(const FrameTimingSummary& summary)
+	{
+		return detail::FormatSummary(summary);
+	}
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	inline std::string FrameCsvHeader()
+	{
+		return detail::FrameCsvHeader();
+	}
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	inline std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
+	{
+		return detail::FrameCsvRow(frame, update, render, frameTime, updatesRun);
+	}
 
 	// The command-line options for a timing run: `--bench-frames N` (run N frames, print the summary line, then exit)
 	// and `--frame-csv PATH` (write one CSV row per frame). Either may be written --name=value.

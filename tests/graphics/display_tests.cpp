@@ -71,26 +71,26 @@ TEST_CASE("Sanitized keeps a request's size and frame cap in range", "[display]"
 
 TEST_CASE("NormalizeResolutions lists each size once, largest first, and drops nonsense", "[display]")
 {
-	const std::vector<Resolution> sizes = engine::graphics::NormalizeResolutions(
+	const std::vector<Resolution> sizes = engine::graphics::detail::NormalizeResolutions(
 	    {{1280, 720}, {1920, 1080}, {1280, 720}, {0, 600}, {800, 600}, {1920, 1080}, {-1, -1}, {1600, 900}});
 	const std::vector<Resolution> expected = {{1920, 1080}, {1600, 900}, {1280, 720}, {800, 600}};
 	CHECK(sizes == expected);
-	CHECK(engine::graphics::NormalizeResolutions({}).empty());
+	CHECK(engine::graphics::detail::NormalizeResolutions({}).empty());
 }
 
 TEST_CASE("NormalizeResolutions orders equal areas by width", "[display]")
 {
-	const std::vector<Resolution> sizes = engine::graphics::NormalizeResolutions({{600, 800}, {800, 600}});
+	const std::vector<Resolution> sizes = engine::graphics::detail::NormalizeResolutions({{600, 800}, {800, 600}});
 	CHECK(sizes.front() == Resolution{800, 600});
 }
 
 TEST_CASE("FrameDelaySeconds waits out what is left of the frame", "[display]")
 {
-	CHECK_THAT(engine::graphics::FrameDelaySeconds(10.0, 10.004, 100), WithinAbs(0.006, 1e-9));
-	CHECK(engine::graphics::FrameDelaySeconds(10.0, 10.02, 100) == 0.0); // already slower than the cap
-	CHECK(engine::graphics::FrameDelaySeconds(10.0, 10.0, 0) == 0.0);    // no cap
-	CHECK(engine::graphics::FrameDelaySeconds(10.0, 10.0, -5) == 0.0);
-	CHECK_THAT(engine::graphics::FrameDelaySeconds(10.0, 10.0, 60), WithinAbs(1.0 / 60.0, 1e-9));
+	CHECK_THAT(engine::graphics::detail::FrameDelaySeconds(10.0, 10.004, 100), WithinAbs(0.006, 1e-9));
+	CHECK(engine::graphics::detail::FrameDelaySeconds(10.0, 10.02, 100) == 0.0); // already slower than the cap
+	CHECK(engine::graphics::detail::FrameDelaySeconds(10.0, 10.0, 0) == 0.0);    // no cap
+	CHECK(engine::graphics::detail::FrameDelaySeconds(10.0, 10.0, -5) == 0.0);
+	CHECK_THAT(engine::graphics::detail::FrameDelaySeconds(10.0, 10.0, 60), WithinAbs(1.0 / 60.0, 1e-9));
 }
 
 TEST_CASE("A ScheduledGame hands Application the display resources it has", "[display]")

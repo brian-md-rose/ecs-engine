@@ -19,8 +19,17 @@ namespace engine
 	// Passing nullptr restores the default handler.
 	AssertHandler SetAssertHandler(AssertHandler handler) noexcept;
 
-	// Called by ENGINE_ASSERT; forwards to the current handler.
-	void ReportAssertFailure(const char* expression, const char* message, const char* file, int line);
+	namespace detail
+	{
+		// Called by ENGINE_ASSERT; forwards to the current handler. Internal (docs/api-stability.md); the old name in
+		// engine forwards for one release.
+		void ReportAssertFailure(const char* expression, const char* message, const char* file, int line);
+	} // namespace detail
+	[[deprecated("moved to engine::detail (Internal); removed in the next minor release")]]
+	inline void ReportAssertFailure(const char* expression, const char* message, const char* file, int line)
+	{
+		detail::ReportAssertFailure(expression, message, file, line);
+	}
 
 #if defined(ENGINE_ENABLE_ASSERTS)
 	inline constexpr bool kAssertsEnabled = true;
@@ -40,7 +49,7 @@ namespace engine
 	{                                                                                      \
 		if (!(condition))                                                                  \
 		{                                                                                  \
-			::engine::ReportAssertFailure(#condition, (message), __FILE__, __LINE__);     \
+			::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__);     \
 			std::abort();                                                                  \
 		}                                                                                  \
 	} while (false)
@@ -51,7 +60,7 @@ namespace engine
 		{                                                                                  \
 			if (!(condition))                                                              \
 			{                                                                              \
-				::engine::ReportAssertFailure(#condition, (message), __FILE__, __LINE__); \
+				::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__); \
 			}                                                                              \
 		} while (false)
 #else

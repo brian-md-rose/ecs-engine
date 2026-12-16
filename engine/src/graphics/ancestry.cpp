@@ -10,7 +10,7 @@
 
 namespace engine::graphics
 {
-	PixelRect Intersect(const PixelRect& a, const PixelRect& b)
+	PixelRect detail::Intersect(const PixelRect& a, const PixelRect& b)
 	{
 		const int left = std::max(a.x, b.x);
 		const int top = std::max(a.y, b.y);
@@ -19,16 +19,16 @@ namespace engine::graphics
 		return {.x = left, .y = top, .width = std::max(right - left, 0), .height = std::max(bottom - top, 0)};
 	}
 
-	Ancestry ResolveAncestry(ecs::Registry& registry, ecs::Entity entity)
+	detail::Ancestry detail::ResolveAncestry(ecs::Registry& registry, ecs::Entity entity)
 	{
-		Ancestry result;
+		detail::Ancestry result;
 		for (int depth = 0; depth < 256 && entity != ecs::Entity::Null; ++depth)
 		{
 			if (registry.HasComponent<ScreenSpace>(entity)) result.screenSpace = true;
 			if (registry.HasComponent<Hidden>(entity)) result.hidden = true;
 			if (const ClipRect* clip = registry.TryGetComponent<ClipRect>(entity))
 			{
-				result.clip = result.clipped ? Intersect(result.clip, clip->rect) : clip->rect;
+				result.clip = result.clipped ? detail::Intersect(result.clip, clip->rect) : clip->rect;
 				result.clipped = true;
 			}
 			const ecs::Parent* parent = registry.TryGetComponent<ecs::Parent>(entity);

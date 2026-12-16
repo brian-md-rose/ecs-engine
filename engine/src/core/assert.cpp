@@ -26,7 +26,7 @@ namespace engine
 		return previous;
 	}
 
-	void ReportAssertFailure(const char* expression, const char* message, const char* file, int line)
+	void detail::ReportAssertFailure(const char* expression, const char* message, const char* file, int line)
 	{
 		g_assertHandler(expression, message, file, line);
 	}

@@ -280,7 +280,7 @@ namespace engine::application
 		if (!frameCsvPath.empty())
 		{
 			csv.open(frameCsvPath, std::ios::trunc);
-			if (csv) csv << core::FrameCsvHeader();
+			if (csv) csv << core::detail::FrameCsvHeader();
 			else SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "cannot write the frame CSV: %s", frameCsvPath.string().c_str());
 		}
 		using WallClock = std::chrono::steady_clock;
@@ -293,7 +293,7 @@ namespace engine::application
 		{
 			const WallClock::time_point frameStart = WallClock::now();
 			const TimeLink time = game.Time();
-			if (time.request != nullptr) core::ApplyTimeRequest(timestep, *time.request);
+			if (time.request != nullptr) core::detail::ApplyTimeRequest(timestep, *time.request);
 			const double now = clock.Now();
 			const int updates = timestep.Advance(now - previous);
 			previous = now;
@@ -308,7 +308,7 @@ namespace engine::application
 			lastUpdateSeconds = seconds(WallClock::now() - updateStart);
 			if (time.info != nullptr)
 			{
-				core::FillTimeInfo(timestep, *time.info);
+				core::detail::FillTimeInfo(timestep, *time.info);
 				time.info->updatesThisFrame = updates;
 				time.info->updatesTotal = static_cast<std::uint64_t>(updatesRun);
 				time.info->framesTotal = static_cast<std::uint64_t>(framesDrawn) + 1;
@@ -349,7 +349,7 @@ namespace engine::application
 			if (!display.vsync)
 			{
 				// Without VSync nothing paces the loop, so wait out the rest of the frame.
-				const double delay = graphics::FrameDelaySeconds(now, clock.Now(), display.frameCap);
+				const double delay = graphics::detail::FrameDelaySeconds(now, clock.Now(), display.frameCap);
 				if (delay > 0.0) SDL_DelayNS(static_cast<Uint64>(delay * 1e9));
 			}
 
@@ -365,7 +365,7 @@ namespace engine::application
 			}
 			if (csv)
 			{
-				csv << core::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
+				csv << core::detail::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
 				                         updates);
 				if (frameTimings.Frames() % 600 == 0) csv.flush(); // so a crash in a long soak loses little
 			}
@@ -379,7 +379,7 @@ namespace engine::application
 			             screenshotAfter, screenshotAfterUpdates);
 			exitCode = 1;
 		}
-		if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::FormatSummary(frameTimings.Summary()).c_str());
+		if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::detail::FormatSummary(frameTimings.Summary()).c_str());
 		if (editor != nullptr) editor->Detach();
 		if (!cursorShown) SDL_ShowCursor(); // the pointer belongs to the user after the game
 		return exitCode;

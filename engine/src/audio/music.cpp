@@ -86,7 +86,7 @@ namespace engine::audio
 	{
 		const double frames = std::min(std::max(0.0, std::isfinite(seconds) ? seconds : 0.0) * sampleRate,
 		                               static_cast<double>(std::numeric_limits<std::uint32_t>::max()));
-		const auto level = static_cast<std::uint64_t>(std::lround(static_cast<double>(ClampVolume(target)) * 65535.0));
+		const auto level = static_cast<std::uint64_t>(std::lround(static_cast<double>(detail::ClampVolume(target)) * 65535.0));
 		++requestSerial;
 		request.store((static_cast<std::uint64_t>(requestSerial) << 48) | (level << 32) |
 		                  static_cast<std::uint64_t>(frames),
@@ -95,7 +95,7 @@ namespace engine::audio
 
 	void MusicTrack::SetVolume(float volume)
 	{
-		if (stream != nullptr) SDL_SetAudioStreamGain(stream, ClampVolume(volume));
+		if (stream != nullptr) SDL_SetAudioStreamGain(stream, detail::ClampVolume(volume));
 	}
 
 	void MusicTrack::OnStreamNeedsData(void* userdata, SDL_AudioStream*, int additional, int) noexcept

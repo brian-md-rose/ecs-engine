@@ -185,11 +185,11 @@ namespace engine::core
 		bool Unseal(const Key32& key, std::span<const unsigned char> associated, std::span<const unsigned char> sealed,
 		            ByteBuffer& plain)
 		{
-			if (sealed.size() < kPackSealOverhead) return false;
+			if (sealed.size() < detail::kPackSealOverhead) return false;
 			const unsigned char* nonce = sealed.data();
 			const unsigned char* tag = sealed.data() + 24;
-			const unsigned char* cipher = sealed.data() + kPackSealOverhead;
-			const std::size_t size = sealed.size() - kPackSealOverhead;
+			const unsigned char* cipher = sealed.data() + detail::kPackSealOverhead;
+			const std::size_t size = sealed.size() - detail::kPackSealOverhead;
 			plain.resize(size);
 			return crypto_aead_unlock(plain.data(), tag, key.data(), nonce, associated.data(), associated.size(), cipher,
 			                          size) == 0;
@@ -204,16 +204,16 @@ namespace engine::core
 		}
 	} // namespace
 
-	std::uint32_t Crc32(std::span<const unsigned char> bytes) noexcept
+	std::uint32_t detail::Crc32(std::span<const unsigned char> bytes) noexcept
 	{
 		std::uint32_t crc = 0xFFFFFFFFU;
 		for (const unsigned char byte : bytes) crc = kCrcTable[(crc ^ byte) & 0xFFU] ^ (crc >> 8);
 		return crc ^ 0xFFFFFFFFU;
 	}
 
-	bool IsValidPackPath(std::string_view text) noexcept
+	bool detail::IsValidPackPath(std::string_view text) noexcept
 	{
-		if (text.empty() || text.size() > kPackMaxPathBytes) return false;
+		if (text.empty() || text.size() > detail::kPackMaxPathBytes) return false;
 		std::size_t partStart = 0;
 		for (std::size_t i = 0; i <= text.size(); ++i)
 		{
@@ -312,11 +312,11 @@ namespace engine::core
 		return key;
 	}
 
-	std::optional<std::string> PackPathOf(const std::filesystem::path& file, const std::filesystem::path& root)
+	std::optional<std::string> detail::PackPathOf(const std::filesystem::path& file, const std::filesystem::path& root)
 	{
 		const std::filesystem::path relative = file.lexically_normal().lexically_relative(root.lexically_normal());
 		std::string text = Utf8Of(relative);
-		if (!IsValidPackPath(text)) return std::nullopt; // empty, ".", or outside root ("..")
+		if (!detail::IsValidPackPath(text)) return std::nullopt; // empty, ".", or outside root ("..")
 		return text;
 	}
 
@@ -331,7 +331,7 @@ namespace engine::core
 
 	bool PackWriter::Add(std::string_view path, std::span<const unsigned char> bytes, std::string& error)
 	{
-		if (!IsValidPackPath(path))
+		if (!detail::IsValidPackPath(path))
 		{
 			error = "\"" + std::string(path) + "\" is not a path a pack can hold";
 			return false;
@@ -341,7 +341,7 @@ namespace engine::core
 			error = "\"" + std::string(path) + "\" is already in the pack";
 			return false;
 		}
-		if (files.size() >= kPackMaxEntries)
+		if (files.size() >= detail::kPackMaxEntries)
 		{
 			error = "too many files for one pack";
 			return false;
@@ -363,7 +363,7 @@ namespace engine::core
 		indexOut.Put32(static_cast<std::uint32_t>(files.size()));
 		for (const auto& [path, bytes] : files)
 		{
-			const std::uint64_t offset = kPackHeaderBytes + data.size();
+			const std::uint64_t offset = detail::kPackHeaderBytes + data.size();
 			if (key)
 			{
 				const ByteBuffer associated = FileAssociatedData(path, bytes.size());
@@ -377,13 +377,13 @@ namespace engine::core
 			indexOut.PutBytes({reinterpret_cast<const unsigned char*>(path.data()), path.size()});
 			indexOut.Put64(offset);
 			indexOut.Put64(bytes.size());
-			indexOut.Put32(Crc32(bytes));
+			indexOut.Put32(detail::Crc32(bytes));
 			indexOut.Put32(0); // compression: none
 			indexOut.Put32(0); // reserved
 		}
 
-		const std::uint64_t indexOffset = kPackHeaderBytes + data.size();
-		const std::uint64_t indexSize = index.size() + (key ? kPackSealOverhead : 0);
+		const std::uint64_t indexOffset = detail::kPackHeaderBytes + data.size();
+		const std::uint64_t indexSize = index.size() + (key ? detail::kPackSealOverhead : 0);
 
 		// The header, with the index checksum left as zero until the index is stored.
 		const auto header = [&](std::uint32_t indexCrc)
@@ -392,8 +392,8 @@ namespace engine::core
 			ByteWriter out{bytes};
 			out.PutBytes(kMagic);
 			out.Put32(kPackVersion);
-			out.Put32(static_cast<std::uint32_t>(kPackHeaderBytes));
-			out.Put32(key ? kPackFlagEncrypted : 0);
+			out.Put32(static_cast<std::uint32_t>(detail::kPackHeaderBytes));
+			out.Put32(key ? detail::kPackFlagEncrypted : 0);
 			out.Put32(key ? key->id : 0);
 			out.Put64(indexOffset);
 			out.Put64(indexSize);
@@ -415,8 +415,8 @@ namespace engine::core
 			storedIndex = std::move(index);
 		}
 
-		ByteBuffer pack = header(Crc32(storedIndex));
-		pack.reserve(kPackHeaderBytes + data.size() + storedIndex.size());
+		ByteBuffer pack = header(detail::Crc32(storedIndex));
+		pack.reserve(detail::kPackHeaderBytes + data.size() + storedIndex.size());
 		pack.insert(pack.end(), data.begin(), data.end());
 		pack.insert(pack.end(), storedIndex.begin(), storedIndex.end());
 		return pack;
@@ -459,7 +459,7 @@ namespace engine::core
 			}
 			const std::string relative = Utf8Of(it->path().lexically_relative(folder));
 			if (include && !include(relative)) continue; // a file left out is never checked
-			if (!IsValidPackPath(relative))
+			if (!detail::IsValidPackPath(relative))
 			{
 				error = Utf8Of(it->path()) + ": its name can't go in a pack (no colons, backslashes or control characters)";
 				return false;
@@ -544,7 +544,7 @@ namespace engine::core
 	bool AssetPack::Load(std::string& error, const PackKey* key)
 	{
 		ByteBuffer header;
-		if (totalSize < kPackHeaderBytes || !ReadRange(0, kPackHeaderBytes, header))
+		if (totalSize < detail::kPackHeaderBytes || !ReadRange(0, detail::kPackHeaderBytes, header))
 		{
 			error = "not a pack: too short";
 			return false;
@@ -570,12 +570,12 @@ namespace engine::core
 			        std::to_string(kPackVersion) + ")";
 			return false;
 		}
-		if (headerSize != kPackHeaderBytes || reserved != 0)
+		if (headerSize != detail::kPackHeaderBytes || reserved != 0)
 		{
 			error = "bad pack header";
 			return false;
 		}
-		const bool encrypted = flags == kPackFlagEncrypted;
+		const bool encrypted = flags == detail::kPackFlagEncrypted;
 		if (flags != 0 && !encrypted)
 		{
 			error = "this pack uses features this engine doesn't support";
@@ -604,9 +604,9 @@ namespace engine::core
 			        std::to_string(key->id) + ")";
 			return false;
 		}
-		overhead = encrypted ? kPackSealOverhead : 0;
+		overhead = encrypted ? detail::kPackSealOverhead : 0;
 		// The index is the last thing in the file and starts after the header.
-		if (indexOffset < kPackHeaderBytes || indexSize < 4 + overhead || indexSize > totalSize ||
+		if (indexOffset < detail::kPackHeaderBytes || indexSize < 4 + overhead || indexSize > totalSize ||
 		    indexOffset != totalSize - indexSize)
 		{
 			error = "bad pack: the index is not where the header says (truncated?)";
@@ -618,7 +618,7 @@ namespace engine::core
 			error = "can't read the pack's index";
 			return false;
 		}
-		if (Crc32(stored) != indexCrc)
+		if (detail::Crc32(stored) != indexCrc)
 		{
 			error = "bad pack: the index is damaged";
 			return false;
@@ -645,7 +645,7 @@ namespace engine::core
 	{
 		ByteReader in{index};
 		const std::uint32_t count = in.Get32();
-		if (count > kPackMaxEntries || static_cast<std::uint64_t>(count) * kMinEntryBytes > index.size() - 4)
+		if (count > detail::kPackMaxEntries || static_cast<std::uint64_t>(count) * kMinEntryBytes > index.size() - 4)
 		{
 			error = "bad pack: the file count doesn't fit the index";
 			return false;
@@ -655,7 +655,7 @@ namespace engine::core
 		for (std::uint32_t i = 0; i < count; ++i)
 		{
 			const std::uint32_t pathLength = in.Get32();
-			if (pathLength == 0 || pathLength > kPackMaxPathBytes)
+			if (pathLength == 0 || pathLength > detail::kPackMaxPathBytes)
 			{
 				error = "bad pack: a path has a bad length";
 				return false;
@@ -672,7 +672,7 @@ namespace engine::core
 				error = "bad pack: the index ends in the middle of a file's entry";
 				return false;
 			}
-			if (!IsValidPackPath(entry.path))
+			if (!detail::IsValidPackPath(entry.path))
 			{
 				error = "bad pack: a file has an invalid path";
 				return false;
@@ -687,7 +687,7 @@ namespace engine::core
 				error = "bad pack: \"" + entry.path + "\" uses a feature this engine doesn't support";
 				return false;
 			}
-			if (entry.offset < kPackHeaderBytes || entry.size > dataEnd || overhead > dataEnd - entry.size ||
+			if (entry.offset < detail::kPackHeaderBytes || entry.size > dataEnd || overhead > dataEnd - entry.size ||
 			    entry.offset > dataEnd - (entry.size + overhead))
 			{
 				error = "bad pack: \"" + entry.path + "\" is outside the file area";
@@ -730,7 +730,7 @@ namespace engine::core
 		{
 			bytes = std::move(stored);
 		}
-		if (Crc32(bytes) != entry->crc)
+		if (detail::Crc32(bytes) != entry->crc)
 			return {.bytes = std::nullopt, .error = "the file in the pack is damaged (checksum mismatch)"};
 		return {.bytes = std::move(bytes), .error = {}};
 	}
@@ -744,14 +744,14 @@ namespace engine::core
 
 	BytesResult PackSource::ReadBytes(const std::filesystem::path& file, std::uintmax_t maxBytes) const
 	{
-		const std::optional<std::string> path = PackPathOf(file, root);
+		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		if (!path) return {.bytes = std::nullopt, .error = "not in the pack"};
 		return pack->Read(*path, maxBytes);
 	}
 
 	bool PackSource::Exists(const std::filesystem::path& file) const
 	{
-		const std::optional<std::string> path = PackPathOf(file, root);
+		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		return path && pack->Find(*path) != nullptr;
 	}
 
@@ -762,7 +762,7 @@ namespace engine::core
 		// "game/assets/" and "game/assets" are the same folder: compare by how one is relative to the other.
 		if (folder.lexically_normal().lexically_relative(root.lexically_normal()) != ".")
 		{
-			const std::optional<std::string> relative = PackPathOf(folder, root);
+			const std::optional<std::string> relative = detail::PackPathOf(folder, root);
 			if (!relative)
 			{
 				error = "not in the pack";
@@ -791,7 +791,7 @@ namespace engine::core
 
 	std::optional<std::int64_t> PackSource::Stamp(const std::filesystem::path& file) const
 	{
-		const std::optional<std::string> path = PackPathOf(file, root);
+		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		if (!path) return std::nullopt;
 		const AssetPack::Entry* entry = pack->Find(*path);
 		if (entry == nullptr) return std::nullopt;

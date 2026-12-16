@@ -46,10 +46,10 @@ TEST_CASE("The summary and CSV text have a fixed shape", "[core][frametimings]")
 {
 	FrameTimings timings;
 	timings.AddFrame(0.001, 0.002, 0.016, 1);
-	CHECK(FormatSummary(timings.Summary()) ==
+	CHECK(detail::FormatSummary(timings.Summary()) ==
 	      "frames=1 updates=1 fps=62.5 update_ms=1.000/1.000 render_ms=2.000/2.000 frame_ms=16.000/16.000");
-	CHECK(FrameCsvHeader() == "frame,update_ms,render_ms,frame_ms,updates\n");
-	CHECK(FrameCsvRow(7, 0.001, 0.002, 0.016, 2) == "7,1.0000,2.0000,16.0000,2\n");
+	CHECK(detail::FrameCsvHeader() == "frame,update_ms,render_ms,frame_ms,updates\n");
+	CHECK(detail::FrameCsvRow(7, 0.001, 0.002, 0.016, 2) == "7,1.0000,2.0000,16.0000,2\n");
 }
 
 TEST_CASE("Bench options are read in both forms", "[core][frametimings]")
