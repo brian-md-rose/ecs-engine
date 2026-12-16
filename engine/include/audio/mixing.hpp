@@ -53,15 +53,22 @@ namespace engine::audio
 		void Record(std::span<const VoiceState> voices, std::size_t voice) noexcept;
 	};
 
-	// A volume is kept between 0 and 1; anything else (including NaN) becomes 0 or 1 rather than going on to SDL.
-	[[nodiscard]] float ClampVolume(float volume) noexcept;
+	// Mixer maths, Internal (docs/api-stability.md). The old names in engine::audio forward for one release.
+	namespace detail
+	{
+		// A volume is kept between 0 and 1; anything else (including NaN) becomes 0 or 1 rather than going on to SDL.
+		[[nodiscard]] float ClampVolume(float volume) noexcept;
+	} // namespace detail
 
 	// The gain of one voice: the sound's own volume times its bus's volume times the master volume.
 	[[nodiscard]] float VoiceGain(float volume, float busVolume, float masterVolume) noexcept;
 
-	// The playback speed for a sound with this pitchVariance. random is in [0, 1]; 0.5 gives exactly 1. The ratio stays
-	// within SDL's limits.
-	[[nodiscard]] float PitchRatio(float pitchVariance, float random) noexcept;
+	namespace detail
+	{
+		// The playback speed for a sound with this pitchVariance. random is in [0, 1]; 0.5 gives exactly 1. The ratio
+		// stays within SDL's limits.
+		[[nodiscard]] float PitchRatio(float pitchVariance, float random) noexcept;
+	} // namespace detail
 
 	// How the music gives way to a jingle: while any sound on Bus::Jingle plays, the music's gain falls to `level` (0
 	// to 1, of what it would be) over `attackSeconds`, and comes back over `releaseSeconds` once the jingle is over. A
@@ -80,19 +87,45 @@ namespace engine::audio
 
 	// Equal-power crossfade at progress t (0 to 1, clamped): the gain of the track going out and of the one coming in.
 	// out^2 + in^2 is always 1, so the loudness stays level, and both are smooth at the ends.
-	struct CrossfadeGains
+	namespace detail
 	{
-		float out = 1.0f;
-		float in = 0.0f;
-	};
-	[[nodiscard]] CrossfadeGains Crossfade(float t) noexcept;
+		struct CrossfadeGains
+		{
+			float out = 1.0f;
+			float in = 0.0f;
+		};
+		[[nodiscard]] CrossfadeGains Crossfade(float t) noexcept;
 
-	// Where a fade is after `elapsed` of `total` frames, on the way from `from` to `to`, as a straight line. A total of
-	// 0 is already at `to`.
-	[[nodiscard]] float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept;
+		// Where a fade is after `elapsed` of `total` frames, on the way from `from` to `to`, as a straight line. A total
+		// of 0 is already at `to`.
+		[[nodiscard]] float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept;
+	} // namespace detail
 
 	// Like FadeGain, but along the equal-power curves of Crossfade: a fade up follows `in` and a fade down follows
 	// `out`, so one track going down while another goes up over the same time keeps the loudness level. The ends are
 	// exactly `from` and `to`.
 	[[nodiscard]] float EqualPowerFade(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept;
+
+	// Forwarders for the names that moved into detail.
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	inline float ClampVolume(float volume) noexcept
+	{
+		return detail::ClampVolume(volume);
+	}
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	inline float PitchRatio(float pitchVariance, float random) noexcept
+	{
+		return detail::PitchRatio(pitchVariance, random);
+	}
+	using CrossfadeGains [[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] = detail::CrossfadeGains;
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	inline detail::CrossfadeGains Crossfade(float t) noexcept
+	{
+		return detail::Crossfade(t);
+	}
+	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]]
+	inline float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
+	{
+		return detail::FadeGain(from, to, elapsed, total);
+	}
 } // namespace engine::audio

@@ -145,7 +145,7 @@ TEST_CASE("PackAtlas places every image without overlap and copies its pixels", 
 
 	const Atlas atlas = engine::graphics::PackAtlas(images);
 	REQUIRE(atlas.regions.size() == 3);
-	CHECK(atlas.image.Width() == engine::graphics::kAtlasWidth);
+	CHECK(atlas.image.Width() == engine::graphics::detail::kAtlasWidth);
 	CHECK(atlas.image.At(atlas.solid.x, atlas.solid.y) == Rgba{255, 255, 255, 255});
 
 	for (std::size_t i = 0; i < images.size(); ++i)
@@ -179,7 +179,7 @@ TEST_CASE("A silhouette keeps the alpha and turns every colour white", "[graphic
 {
 	Image image(3, 3);
 	image.Set(1, 1, Rgba{10, 20, 30, 200});
-	const Image silhouette = engine::graphics::SilhouetteOf(image);
+	const Image silhouette = engine::graphics::detail::SilhouetteOf(image);
 	REQUIRE(silhouette.Width() == 3);
 	CHECK(silhouette.At(1, 1) == Rgba{255, 255, 255, 200});
 	CHECK(silhouette.At(0, 0).a == 0);
@@ -189,7 +189,7 @@ TEST_CASE("An outline is the empty pixels that touch the shape up, down, left or
 {
 	Image image(5, 5);
 	image.Set(2, 2, Rgba{10, 20, 30, 1}); // any visible pixel is part of the shape
-	const Image outline = engine::graphics::OutlineOf(image);
+	const Image outline = engine::graphics::detail::OutlineOf(image);
 	const Rgba white{255, 255, 255, 255};
 	CHECK(outline.At(1, 2) == white);
 	CHECK(outline.At(3, 2) == white);
@@ -202,7 +202,7 @@ TEST_CASE("An outline is the empty pixels that touch the shape up, down, left or
 	// A shape at the edge of the image has an outline only on the side that is inside it.
 	Image edge(3, 3);
 	edge.Set(0, 0, Rgba{1, 1, 1, 255});
-	const Image edgeOutline = engine::graphics::OutlineOf(edge);
+	const Image edgeOutline = engine::graphics::detail::OutlineOf(edge);
 	CHECK(edgeOutline.At(1, 0) == white);
 	CHECK(edgeOutline.At(0, 1) == white);
 	CHECK(edgeOutline.At(1, 1).a == 0);

@@ -18,7 +18,7 @@ namespace engine::graphics
 		Atlas atlas;
 		atlas.regions.resize(images.size());
 
-		int width = kAtlasWidth;
+		int width = detail::kAtlasWidth;
 		for (const Image* image : images)
 		{
 			ENGINE_VERIFY(image != nullptr, "PackAtlas was given a null image");
@@ -61,7 +61,7 @@ namespace engine::graphics
 		return atlas;
 	}
 
-	Image SilhouetteOf(const Image& image)
+	Image detail::SilhouetteOf(const Image& image)
 	{
 		Image result(image.Width(), image.Height());
 		for (int y = 0; y < image.Height(); ++y)
@@ -74,7 +74,7 @@ namespace engine::graphics
 		return result;
 	}
 
-	Image OutlineOf(const Image& image)
+	Image detail::OutlineOf(const Image& image)
 	{
 		const int width = image.Width();
 		const int height = image.Height();

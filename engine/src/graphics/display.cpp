@@ -31,7 +31,7 @@ namespace engine::graphics
 		return rect;
 	}
 
-	std::vector<Resolution> NormalizeResolutions(std::vector<Resolution> modes)
+	std::vector<Resolution> detail::NormalizeResolutions(std::vector<Resolution> modes)
 	{
 		std::erase_if(modes, [](const Resolution& mode)
 		{
@@ -48,7 +48,7 @@ namespace engine::graphics
 		return modes;
 	}
 
-	double FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept
+	double detail::FrameDelaySeconds(double frameStart, double now, int frameCap) noexcept
 	{
 		if (frameCap <= 0) return 0.0;
 		return std::max(0.0, 1.0 / static_cast<double>(frameCap) - (now - frameStart));

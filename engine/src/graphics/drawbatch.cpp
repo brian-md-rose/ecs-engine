@@ -160,7 +160,7 @@ namespace engine::graphics
 		const auto place = [&registry, &camera, &worldPosition](ecs::Entity entity, const Transform& transform)
 		{
 			const Position world = worldPosition(entity, transform);
-			const Ancestry ancestry = ResolveAncestry(registry, entity);
+			const detail::Ancestry ancestry = detail::ResolveAncestry(registry, entity);
 			if (ancestry.screenSpace)
 			{
 				return Placement{.screen = world, .zoom = 1, .clipped = ancestry.clipped, .clip = ancestry.clip,

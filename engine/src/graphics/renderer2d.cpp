@@ -96,12 +96,12 @@ namespace engine::graphics
 			SDL_Texture* runTexture = handle;
 			if (run.look == SpriteLook::Flat)
 			{
-				if (silhouetteTexture == kNoTexture) silhouetteTexture = renderer.CreateTexture(SilhouetteOf(atlas.image));
+				if (silhouetteTexture == kNoTexture) silhouetteTexture = renderer.CreateTexture(detail::SilhouetteOf(atlas.image));
 				runTexture = renderer.GetTextureHandle(silhouetteTexture);
 			}
 			else if (run.look == SpriteLook::Outline)
 			{
-				if (outlineTexture == kNoTexture) outlineTexture = renderer.CreateTexture(OutlineOf(atlas.image));
+				if (outlineTexture == kNoTexture) outlineTexture = renderer.CreateTexture(detail::OutlineOf(atlas.image));
 				runTexture = renderer.GetTextureHandle(outlineTexture);
 			}
 			if (runTexture == nullptr) continue;

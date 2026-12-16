@@ -34,18 +34,32 @@ namespace engine::core
 		double lastFrameSeconds = 0.0;
 	};
 
-	// Applies and clears a pending request. Does nothing for an unset field.
+	// Application's plumbing (Internal, docs/api-stability.md). The old names in engine::core forward for one release.
+	namespace detail
+	{
+		// Applies and clears a pending request. Does nothing for an unset field.
+		inline void ApplyTimeRequest(FixedTimestep& timestep, TimeRequest& request)
+		{
+			if (request.timeScale) timestep.SetTimeScale(*request.timeScale > 0.0 ? *request.timeScale : 0.0); // below 0, and NaN, count as 0
+			if (request.paused) timestep.SetPaused(*request.paused);
+			request = {};
+		}
+
+		// Copies the settings in force into the info (the counters are Application's to keep).
+		inline void FillTimeInfo(const FixedTimestep& timestep, TimeInfo& info)
+		{
+			info.timeScale = timestep.TimeScale();
+			info.paused = timestep.Paused();
+		}
+	} // namespace detail
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
 	inline void ApplyTimeRequest(FixedTimestep& timestep, TimeRequest& request)
 	{
-		if (request.timeScale) timestep.SetTimeScale(*request.timeScale > 0.0 ? *request.timeScale : 0.0); // below 0, and NaN, count as 0
-		if (request.paused) timestep.SetPaused(*request.paused);
-		request = {};
+		detail::ApplyTimeRequest(timestep, request);
 	}
-
-	// Copies the settings in force into the info (the counters are Application's to keep).
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
 	inline void FillTimeInfo(const FixedTimestep& timestep, TimeInfo& info)
 	{
-		info.timeScale = timestep.TimeScale();
-		info.paused = timestep.Paused();
+		detail::FillTimeInfo(timestep, info);
 	}
 } // namespace engine::core

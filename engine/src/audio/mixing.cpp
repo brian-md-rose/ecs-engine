@@ -20,7 +20,7 @@ namespace engine::audio
 		return best;
 	}
 
-	float ClampVolume(float volume) noexcept
+	float detail::ClampVolume(float volume) noexcept
 	{
 		if (!(volume > 0.0f)) return 0.0f; // also NaN
 		return std::min(volume, 1.0f);
@@ -28,10 +28,10 @@ namespace engine::audio
 
 	float VoiceGain(float volume, float busVolume, float masterVolume) noexcept
 	{
-		return ClampVolume(volume) * ClampVolume(busVolume) * ClampVolume(masterVolume);
+		return detail::ClampVolume(volume) * detail::ClampVolume(busVolume) * detail::ClampVolume(masterVolume);
 	}
 
-	float PitchRatio(float pitchVariance, float random) noexcept
+	float detail::PitchRatio(float pitchVariance, float random) noexcept
 	{
 		const float variance = std::clamp(std::isfinite(pitchVariance) ? pitchVariance : 0.0f, 0.0f, 0.9f);
 		const float r = std::clamp(std::isfinite(random) ? random : 0.5f, 0.0f, 1.0f);
@@ -40,7 +40,7 @@ namespace engine::audio
 
 	float StepDuck(float current, bool active, const DuckSettings& settings, float seconds) noexcept
 	{
-		const float level = ClampVolume(settings.level);
+		const float level = detail::ClampVolume(settings.level);
 		const float now = std::clamp(std::isfinite(current) ? current : 1.0f, level, 1.0f);
 		const float target = active ? level : 1.0f;
 		const float time = active ? settings.attackSeconds : settings.releaseSeconds;
@@ -49,14 +49,14 @@ namespace engine::audio
 		return target < now ? std::max(target, now - step) : std::min(target, now + step);
 	}
 
-	CrossfadeGains Crossfade(float t) noexcept
+	detail::CrossfadeGains detail::Crossfade(float t) noexcept
 	{
 		constexpr float kHalfPi = 1.5707963267948966f;
 		const float x = std::clamp(std::isfinite(t) ? t : 0.0f, 0.0f, 1.0f);
 		return {.out = std::cos(x * kHalfPi), .in = std::sin(x * kHalfPi)};
 	}
 
-	float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
+	float detail::FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
 	{
 		if (total == 0 || elapsed >= total) return to;
 		const float t = static_cast<float>(elapsed) / static_cast<float>(total);
@@ -66,7 +66,7 @@ namespace engine::audio
 	float EqualPowerFade(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
 	{
 		if (total == 0 || elapsed >= total) return to;
-		const CrossfadeGains g = Crossfade(static_cast<float>(elapsed) / static_cast<float>(total));
+		const detail::CrossfadeGains g = detail::Crossfade(static_cast<float>(elapsed) / static_cast<float>(total));
 		return to >= from ? from + (to - from) * g.in : to + (from - to) * g.out;
 	}
 

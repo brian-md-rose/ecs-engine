@@ -47,10 +47,10 @@ TEST_CASE("A sound that is less important than everything playing is dropped", "
 TEST_CASE("Volumes are clamped and multiplied", "[audio][mixing]")
 {
 	using namespace engine::audio;
-	CHECK(ClampVolume(-1.0f) == 0.0f);
-	CHECK(ClampVolume(2.0f) == 1.0f);
-	CHECK(ClampVolume(std::numeric_limits<float>::quiet_NaN()) == 0.0f);
-	CHECK(ClampVolume(0.25f) == 0.25f);
+	CHECK(detail::ClampVolume(-1.0f) == 0.0f);
+	CHECK(detail::ClampVolume(2.0f) == 1.0f);
+	CHECK(detail::ClampVolume(std::numeric_limits<float>::quiet_NaN()) == 0.0f);
+	CHECK(detail::ClampVolume(0.25f) == 0.25f);
 	CHECK_THAT(VoiceGain(0.5f, 0.5f, 1.0f), WithinAbs(0.25, 1e-6));
 	CHECK_THAT(VoiceGain(0.5f, 0.5f, 0.5f), WithinAbs(0.125, 1e-6));
 	CHECK(VoiceGain(1.0f, 0.0f, 1.0f) == 0.0f); // a muted bus silences the voice
@@ -60,27 +60,27 @@ TEST_CASE("Volumes are clamped and multiplied", "[audio][mixing]")
 TEST_CASE("Pitch varies around 1 within the variance", "[audio][mixing]")
 {
 	using namespace engine::audio;
-	CHECK(PitchRatio(0.0f, 0.0f) == 1.0f);
-	CHECK(PitchRatio(0.0f, 1.0f) == 1.0f);
-	CHECK_THAT(PitchRatio(0.1f, 0.5f), WithinAbs(1.0, 1e-6));
-	CHECK_THAT(PitchRatio(0.1f, 0.0f), WithinAbs(0.9, 1e-6));
-	CHECK_THAT(PitchRatio(0.1f, 1.0f), WithinAbs(1.1, 1e-6));
+	CHECK(detail::PitchRatio(0.0f, 0.0f) == 1.0f);
+	CHECK(detail::PitchRatio(0.0f, 1.0f) == 1.0f);
+	CHECK_THAT(detail::PitchRatio(0.1f, 0.5f), WithinAbs(1.0, 1e-6));
+	CHECK_THAT(detail::PitchRatio(0.1f, 0.0f), WithinAbs(0.9, 1e-6));
+	CHECK_THAT(detail::PitchRatio(0.1f, 1.0f), WithinAbs(1.1, 1e-6));
 	// Silly inputs stay in a sane range.
-	CHECK(PitchRatio(50.0f, 0.0f) > 0.0f);
-	CHECK(PitchRatio(-1.0f, 0.3f) == 1.0f);
-	CHECK(PitchRatio(std::numeric_limits<float>::quiet_NaN(), 0.3f) == 1.0f);
+	CHECK(detail::PitchRatio(50.0f, 0.0f) > 0.0f);
+	CHECK(detail::PitchRatio(-1.0f, 0.3f) == 1.0f);
+	CHECK(detail::PitchRatio(std::numeric_limits<float>::quiet_NaN(), 0.3f) == 1.0f);
 }
 
 TEST_CASE("A crossfade keeps the loudness level and is smooth at the ends", "[audio][mixing]")
 {
 	using namespace engine::audio;
-	CHECK_THAT(Crossfade(0.0f).out, WithinAbs(1.0, 1e-6));
-	CHECK_THAT(Crossfade(0.0f).in, WithinAbs(0.0, 1e-6));
-	CHECK_THAT(Crossfade(1.0f).out, WithinAbs(0.0, 1e-6));
-	CHECK_THAT(Crossfade(1.0f).in, WithinAbs(1.0, 1e-6));
+	CHECK_THAT(detail::Crossfade(0.0f).out, WithinAbs(1.0, 1e-6));
+	CHECK_THAT(detail::Crossfade(0.0f).in, WithinAbs(0.0, 1e-6));
+	CHECK_THAT(detail::Crossfade(1.0f).out, WithinAbs(0.0, 1e-6));
+	CHECK_THAT(detail::Crossfade(1.0f).in, WithinAbs(1.0, 1e-6));
 	for (int i = 0; i <= 20; ++i)
 	{
-		const CrossfadeGains g = Crossfade(static_cast<float>(i) / 20.0f);
+		const detail::CrossfadeGains g = detail::Crossfade(static_cast<float>(i) / 20.0f);
 		CHECK_THAT(g.out * g.out + g.in * g.in, WithinAbs(1.0, 1e-5));
 	}
 	// Out only falls and in only rises.
@@ -88,24 +88,24 @@ TEST_CASE("A crossfade keeps the loudness level and is smooth at the ends", "[au
 	float previousIn = -1.0f;
 	for (int i = 0; i <= 20; ++i)
 	{
-		const CrossfadeGains g = Crossfade(static_cast<float>(i) / 20.0f);
+		const detail::CrossfadeGains g = detail::Crossfade(static_cast<float>(i) / 20.0f);
 		CHECK(g.out <= previousOut);
 		CHECK(g.in >= previousIn);
 		previousOut = g.out;
 		previousIn = g.in;
 	}
-	CHECK(Crossfade(-3.0f).out == 1.0f);
-	CHECK(Crossfade(9.0f).in == 1.0f);
+	CHECK(detail::Crossfade(-3.0f).out == 1.0f);
+	CHECK(detail::Crossfade(9.0f).in == 1.0f);
 }
 
 TEST_CASE("A fade moves in a straight line and then stays", "[audio][mixing]")
 {
 	using namespace engine::audio;
-	CHECK(FadeGain(1.0f, 0.0f, 0, 100) == 1.0f);
-	CHECK_THAT(FadeGain(1.0f, 0.0f, 25, 100), WithinAbs(0.75, 1e-6));
-	CHECK(FadeGain(1.0f, 0.0f, 100, 100) == 0.0f);
-	CHECK(FadeGain(1.0f, 0.0f, 500, 100) == 0.0f);
-	CHECK(FadeGain(0.2f, 0.8f, 7, 0) == 0.8f); // no time: already there
+	CHECK(detail::FadeGain(1.0f, 0.0f, 0, 100) == 1.0f);
+	CHECK_THAT(detail::FadeGain(1.0f, 0.0f, 25, 100), WithinAbs(0.75, 1e-6));
+	CHECK(detail::FadeGain(1.0f, 0.0f, 100, 100) == 0.0f);
+	CHECK(detail::FadeGain(1.0f, 0.0f, 500, 100) == 0.0f);
+	CHECK(detail::FadeGain(0.2f, 0.8f, 7, 0) == 0.8f); // no time: already there
 }
 
 TEST_CASE("An equal-power fade starts and ends exactly and only moves one way", "[audio][mixing]")
