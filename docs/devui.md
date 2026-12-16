@@ -9,7 +9,7 @@ It is off by default.
 
 ```
 git submodule update --init thirdparty/imgui
-cmake -S . -B build/devui -DENGINE_BUILD_DEVUI=ON -DENGINE_BUILD_SCRIPTING=ON
+cmake -S . -B build/devui -DENGINE_BUILD_DEVUI=ON
 ```
 
 That adds the `imgui` target (Dear ImGui with its SDL3 and SDL_Renderer backends), `engine::devui`, the

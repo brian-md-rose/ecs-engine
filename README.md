@@ -189,7 +189,7 @@ Options:
 - `-DENGINE_BUILD_GAME=OFF` builds the engine only.
 - `-DENGINE_BUILD_DEVUI=ON` builds the Dear ImGui overlay host and performance widget without the editor, and `tangle_run_devui` (off by default; same submodule, see [docs/devui.md](docs/devui.md)).
 - `-DENGINE_BUILD_EDITOR=ON` builds the editor and `tangle_run_editor` (off by default; run `git submodule update --init thirdparty/imgui` first, see [docs/editor.md](docs/editor.md)).
-- `-DENGINE_BUILD_SCRIPTING=ON` builds the Lua module and fetches its pinned Lua and sol2 sources. It is off by default everywhere. The sample game needs it, so the CMake presets turn it on; with your own `cmake -S .` configure of the game, pass the flag yourself. See [docs/scripting.md](docs/scripting.md).
+- `-DENGINE_BUILD_SCRIPTING=ON` builds the Lua module and fetches its pinned Lua and sol2 sources. It is off by default, including for the top-level project. Building the sample game (`ENGINE_BUILD_GAME`) turns it on by itself, since Tangle Run runs its rules in Lua. See [docs/scripting.md](docs/scripting.md).
 
 **Benchmarks:** `engine_benchmarks` times `Registry::Each` and component add/remove churn at
 1k, 10k and 100k entities. Timings only mean something in an optimized build, so they have

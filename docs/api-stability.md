@@ -171,7 +171,7 @@ wrapper in the old place, then goes. Names that are only constants or tests-only
 alias, since nothing outside the engine uses them (the CHANGELOG still says so). Each header would be one commit.
 
 ### 3.3 Keep the sample game's needs out of the engine
-- **Done:** `ENGINE_BUILD_SCRIPTING` is OFF by default everywhere (Brian, 2026-12-16). The sample game enables it: the CMake presets set it, and a plain configure with `ENGINE_BUILD_GAME=ON` fails with a message that says to pass it.
+- **Done:** `ENGINE_BUILD_SCRIPTING` is OFF by default everywhere (Brian, 2026-12-16), and the game's own CMake (`ENGINE_BUILD_GAME`) switches it on, so the engine's defaults no longer depend on Tangle Run.
 - `ENGINE_PACK_KEY_FILE` / `ENGINE_PACK_KEY_ID` live in the game's CMake and are not engine options.
   Document them in `game/` rather than in the engine's option list.
 - Decided: Tangle Run stays in this repo (Brian, 2026-12-15); the two items above are how it is kept from shaping engine defaults.
