@@ -44,7 +44,8 @@ endforeach()
 function(consumer_header_check target)
     set(sources "")
     foreach(header IN LISTS ARGN)
-        string(MAKE_C_IDENTIFIER ${header} id)
+        string(REPLACE "/" "__" id ${header}) # "a/b_c.hpp" and "a_b/c.hpp" must not collide
+        string(MAKE_C_IDENTIFIER ${id} id)
         set(source ${CMAKE_CURRENT_BINARY_DIR}/header_check/${target}_${id}.cpp)
         file(GENERATE OUTPUT ${source} CONTENT "#include \"${header}\"\n#include \"${header}\" // twice: include guard\n")
         list(APPEND sources ${source})
@@ -57,3 +58,7 @@ consumer_header_check(consumer_stable_headers ${stable_headers})
 consumer_header_check(consumer_provisional_headers ${provisional_headers})
 set_target_properties(consumer_provisional_headers PROPERTIES EXCLUDE_FROM_ALL TRUE)
 target_sources(consumer_stable_headers PRIVATE forwarding_typename.cpp)
+
+# The deprecated forwarders for names moved into detail namespaces still give the same answers.
+add_executable(consumer_forwarding forwarding_detail.cpp)
+target_link_libraries(consumer_forwarding PRIVATE engine::platform)

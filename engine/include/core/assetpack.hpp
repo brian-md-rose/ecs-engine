@@ -96,17 +96,17 @@ namespace engine::core
 		[[nodiscard]] std::optional<std::string> PackPathOf(const std::filesystem::path& file,
 		                                                    const std::filesystem::path& root);
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::uint32_t Crc32(std::span<const unsigned char> bytes) noexcept
 	{
 		return detail::Crc32(bytes);
 	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline bool IsValidPackPath(std::string_view text) noexcept
 	{
 		return detail::IsValidPackPath(text);
 	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::optional<std::string> PackPathOf(const std::filesystem::path& file, const std::filesystem::path& root)
 	{
 		return detail::PackPathOf(file, root);

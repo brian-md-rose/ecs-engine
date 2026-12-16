@@ -60,17 +60,17 @@ namespace engine::core
 		[[nodiscard]] std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime,
 		                                      int updatesRun);
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::string FormatSummary(const FrameTimingSummary& summary)
 	{
 		return detail::FormatSummary(summary);
 	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::string FrameCsvHeader()
 	{
 		return detail::FrameCsvHeader();
 	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
+	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
 	inline std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
 	{
 		return detail::FrameCsvRow(frame, update, render, frameTime, updatesRun);

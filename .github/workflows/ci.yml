@@ -153,6 +153,8 @@ jobs:
         run: cmake --build build/consumer --target consumer_provisional_headers
       - name: Run the engine::core tool
         run: build/consumer/consumer_core
+      - name: Deprecated forwarders still work
+        run: build/consumer/consumer_forwarding
       - name: engine::core links no SDL
         run: |
           if ninja -C build/consumer -t commands consumer_core | tail -n 1 | grep -qi sdl; then

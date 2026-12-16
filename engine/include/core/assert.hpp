@@ -44,24 +44,24 @@ namespace engine
 // would corrupt memory (e.g. an out-of-range write), so a cheap check is worth keeping in
 // Release. If the handler returns instead of aborting or throwing, the process aborts anyway.
 // clang-format off: the macros are aligned by hand.
-#define ENGINE_VERIFY(condition, message)                                                  \
-	do                                                                                     \
-	{                                                                                      \
-		if (!(condition))                                                                  \
-		{                                                                                  \
-			::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__);     \
-			std::abort();                                                                  \
-		}                                                                                  \
+#define ENGINE_VERIFY(condition, message)                                                           \
+	do                                                                                              \
+	{                                                                                               \
+		if (!(condition))                                                                           \
+		{                                                                                           \
+			::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__);       \
+			std::abort();                                                                           \
+		}                                                                                           \
 	} while (false)
 
 #if defined(ENGINE_ENABLE_ASSERTS)
-	#define ENGINE_ASSERT(condition, message)                                            \
-		do                                                                                 \
-		{                                                                                  \
-			if (!(condition))                                                              \
-			{                                                                              \
-				::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__); \
-			}                                                                              \
+	#define ENGINE_ASSERT(condition, message)                                                       \
+		do                                                                                          \
+		{                                                                                           \
+			if (!(condition))                                                                       \
+			{                                                                                       \
+				::engine::detail::ReportAssertFailure(#condition, (message), __FILE__, __LINE__);   \
+			}                                                                                       \
 		} while (false)
 #else
 	#define ENGINE_ASSERT(condition, message) ((void)0)
