@@ -1,4 +1,7 @@
 #pragma once
+
+// Provisional: may change in a minor release (docs/api-stability.md).
+
 #include <cstdint>
 
 namespace engine::grid

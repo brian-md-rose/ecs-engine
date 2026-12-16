@@ -1,4 +1,7 @@
 #pragma once
+
+// Provisional: may change in a minor release (docs/api-stability.md).
+
 #include "ecs/events.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/world.hpp"

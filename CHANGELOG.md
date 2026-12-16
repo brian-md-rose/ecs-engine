@@ -9,6 +9,12 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Deprecated
+- `core/typename.hpp` is now `core/internal/typename.hpp` (an Internal header, so no promise). The old path still works and forwards; it is removed in the next minor release.
+
+### Changed
+- Every Provisional header says so in a comment, and the consumer CI project now compiles every public header on its own (`tests/consumer`; see [docs/api-stability.md](docs/api-stability.md)).
+
 ### Added
 - [docs/api-stability.md](docs/api-stability.md): a draft of what games can rely on (public targets, headers, options) and the versioning and deprecation policy. Nothing is enforced yet.
 

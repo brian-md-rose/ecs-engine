@@ -1,5 +1,7 @@
 #pragma once
 
+// Provisional: may change in a minor release (docs/api-stability.md).
+
 #include <cstdint>
 
 // Collision shapes and the tests between them: boxes and circles, layer masks, and a swept box test. Pure maths:

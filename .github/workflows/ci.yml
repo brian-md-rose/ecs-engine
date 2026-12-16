@@ -144,6 +144,13 @@ jobs:
         run: cmake -S tests/consumer -B build/consumer -G Ninja -DECS_ENGINE_SOURCE_DIR=$PWD
       - name: Build
         run: cmake --build build/consumer
+      - name: Public headers (Stable) compile on their own
+        run: cmake --build build/consumer --target consumer_stable_headers
+      # A Provisional header may change in a minor release, so this step does not fail the job. A failure here
+      # still needs a CHANGELOG entry (docs/api-stability.md).
+      - name: Public headers (Provisional) compile on their own
+        continue-on-error: true
+        run: cmake --build build/consumer --target consumer_provisional_headers
       - name: Run the engine::core tool
         run: build/consumer/consumer_core
       - name: engine::core links no SDL

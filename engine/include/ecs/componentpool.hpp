@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "core/assert.hpp"
-#include "core/typename.hpp"
+#include "core/internal/typename.hpp"
 #include "ecs/component.hpp"
 #include "ecs/entity.hpp"
 
