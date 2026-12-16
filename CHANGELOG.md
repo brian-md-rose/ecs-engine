@@ -9,7 +9,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-16
+
 ### Breaking changes for game projects
+- **Adding or removing entities or components inside `Each` or a hook now aborts in Release builds** (it only asserted in Debug before). Fix the loop to defer the change until after iteration.
 - **`ENGINE_BUILD_SCRIPTING` is now off by default**, including when the engine is the top-level project (v0.19.0 turned it on there, because the sample game needs it). Configuring the sample game (`ENGINE_BUILD_GAME=ON`, the default for the top-level project) still turns it on by itself, so building Tangle Run is unchanged. What changes: a top-level configure with `-DENGINE_BUILD_GAME=OFF` no longer builds Lua or its tests, so pass `-DENGINE_BUILD_SCRIPTING=ON` if you want them. A game that fetches the engine is unaffected: it was already off as a dependency.
 
 ### Deprecated
@@ -17,6 +20,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - `core/typename.hpp` is now `core/internal/typename.hpp` (an Internal header, so no promise). The old path still works and forwards; it is removed in the next minor release.
 
 ### Changed
+- **`ComponentPool::Add` is exception safe**: the component is constructed first, so a throwing constructor leaves the pool unchanged. `Remove` is documented and tested to do the same. Nothrow moves are not required.
+- **Structural changes during `Each` or a hook now abort in Release too** (`AssertNotIterating` is `ENGINE_VERIFY`, not `ENGINE_ASSERT`). Before, only Debug builds caught adding or removing entities and components while iterating. A game that did this in Release will now stop with a message instead of misbehaving.
+- Entity ids and pool slots that would reach the reserved `UINT32_MAX` are caught with `ENGINE_VERIFY`.
+- A source built into `engine::core` that includes SDL now fails at configure time, naming the file. A new `consumer` CI job builds a downstream-style project (`tests/consumer`) against `engine::core` / `engine::platform` and checks the core tool links without SDL.
 - Every Provisional header says so in a comment, and the consumer CI project now compiles every public header on its own (`tests/consumer`; see [docs/api-stability.md](docs/api-stability.md)).
 
 ### Added
@@ -380,7 +387,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.16.0...v0.17.0
