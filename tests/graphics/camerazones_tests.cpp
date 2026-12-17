@@ -165,3 +165,21 @@ TEST_CASE("Zones work with a dead zone and smoothing", "[graphics][camera][zones
 	CHECK(camera.position.x > start.x);
 	CHECK(camera.position.x <= 1000.0f - 200.0f);
 }
+
+TEST_CASE("A glide interrupted by a third room starts from where the limits are", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	z.Add({{0, 0}, {100, 100}});
+	z.Add({{200, 0}, {100, 100}});
+	z.Add({{400, 0}, {100, 100}});
+	z.Update({10, 10}, 0.016);
+	z.Update({210, 10}, 0.25); // halfway into a glide to room 1
+	const float mid = z.Bounds()->topLeft.x;
+	REQUIRE(mid > 0.0f);
+	REQUIRE(mid < 200.0f);
+	z.Update({410, 10}, 0.0); // third room: no jump in the limits
+	CHECK(*z.Current() == 2);
+	CHECK(z.Bounds()->topLeft.x == mid);
+	z.Update({410, 10}, 5.0);
+	CHECK(z.Bounds()->topLeft.x == 400.0f);
+}

@@ -35,8 +35,7 @@ namespace engine::graphics
 		for (std::size_t i = 0; i < zones.size(); ++i)
 		{
 			const CameraZone& z = zones[i];
-			if (point.x < z.topLeft.x || point.x > z.topLeft.x + z.size.x) continue;
-			if (point.y < z.topLeft.y || point.y > z.topLeft.y + z.size.y) continue;
+			if (!Holds(z, point)) continue;
 			const float area = z.size.x * z.size.y;
 			if (!best || area < bestArea)
 			{
