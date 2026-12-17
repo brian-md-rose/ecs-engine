@@ -746,7 +746,9 @@ namespace engine::core
 	{
 		if (!looseOutsideRoot) return false;
 		const std::filesystem::path relative = file.lexically_normal().lexically_relative(root.lexically_normal());
-		return relative.empty() || *relative.begin() == "..";
+		// An empty result means the two paths can't be related (one relative and one absolute, another drive): that is
+		// not "outside root", so it stays pack-only and the file is simply not found.
+		return !relative.empty() && *relative.begin() == "..";
 	}
 
 	BytesResult PackSource::ReadBytes(const std::filesystem::path& file, std::uintmax_t maxBytes) const

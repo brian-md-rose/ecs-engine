@@ -588,6 +588,13 @@ TEST_CASE("A pack can leave paths outside its root to the plain files", "[core][
 		CHECK_FALSE(Assets().Exists(root / "b.txt"));
 		CHECK_FALSE(ReadAssetText(root / "b.txt").has_value());
 	}
+	SECTION("a path that cannot be related to the root is not read loose")
+	{
+		// A relative root with an absolute lookup: the paths can't be compared, so the pack alone answers.
+		REQUIRE(UseAssetPack(pak, "assets", error, nullptr, true));
+		CHECK_FALSE(Assets().Exists(root / "b.txt"));
+		CHECK_FALSE(ReadAssetText(root / "b.txt").has_value());
+	}
 	ReleaseAssetPack();
 }
 
