@@ -3,6 +3,8 @@
 #include "collision/colliders.hpp"
 #include "collision/physics.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scheduler.hpp"
+#include "ecs/world.hpp"
 #include "graphics/interpolation.hpp"
 #include "maps/portals.hpp"
 
@@ -76,4 +78,55 @@ TEST_CASE("PlaceAtFreeSpawn moves the body, stops it and drops the slide", "[map
 	CHECK(r.GetComponent<collision::Velocity>(player).y == 0.0f);
 	CHECK_FALSE(r.GetComponent<graphics::Interpolation>(player).hasPrevious);
 	CHECK(FirstFreeSpawn(r)->position.y == 40.0f);
+}
+
+TEST_CASE("PortalSystem asks MapTransition to go, once, while idle", "[maps][portals]")
+{
+	ecs::World world;
+	engine::ecs::FrameContext context;
+	context.dt = 0.1;
+	AddPortal(world.registry, {100, 0}, 32, 64, "forest", "cave door");
+	const ecs::Entity player = AddPlayer(world.registry, {0, 0});
+
+	PortalSystem(world, context); // no MapTransition resource: nothing happens, nothing crashes
+	auto& transition = world.resources.Emplace<MapTransition>();
+	int loads = 0;
+	WarpTarget loaded;
+	transition.load = [&](ecs::World&, const WarpTarget& target)
+	{
+		++loads;
+		loaded = target;
+	};
+
+	PortalSystem(world, context); // the player is away from the door
+	CHECK_FALSE(transition.Busy());
+
+	world.registry.GetComponent<graphics::Transform>(player).position = {98, 10};
+	PortalSystem(world, context);
+	CHECK(transition.Busy());
+	PortalSystem(world, context); // busy: no second request
+	transition.UpdateWithoutFade(world);
+	CHECK(loads == 1);
+	CHECK(loaded.map == "forest");
+	CHECK(loaded.spawn == "cave door");
+	CHECK_FALSE(transition.Busy());
+}
+
+TEST_CASE("FirstFreeSpawn, a missing spawn name and a body on the portal's edge", "[maps][portals]")
+{
+	ecs::Registry r;
+	CHECK_FALSE(FirstFreeSpawn(r).has_value());
+	const ecs::Entity spawn = r.Create();
+	r.Add<graphics::Transform>(spawn, graphics::Transform{.position = {7, 9}});
+	r.Add<FreeSpawn>(spawn, FreeSpawn{.name = "a"});
+	CHECK(FirstFreeSpawn(r)->position.x == 7.0f);
+	CHECK_FALSE(FindFreeSpawn(r, "b").has_value());
+
+	AddPortal(r, {100, 0}, 10, 10, "m", "s");
+	const ecs::Entity point = r.Create();
+	r.Add<graphics::Transform>(point, graphics::Transform{.position = {100, 0}});
+	r.Add<PortalTrigger>(point);
+	CHECK(TouchedPortal(r).has_value()); // the top-left edge is inside
+	r.GetComponent<graphics::Transform>(point).position = {110, 5};
+	CHECK_FALSE(TouchedPortal(r).has_value()); // the right edge is outside
 }
