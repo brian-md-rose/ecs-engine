@@ -25,6 +25,10 @@ namespace engine::graphics
 		Position offset{};
 		// Rounds the view to whole world pixels, so tiles and sprites do not shimmer against each other.
 		bool roundToPixels = true;
+		// A box around the middle of the view, in world pixels (full width and height), inside which the target can
+		// move without the view following; it moves only when the target pushes against an edge. 0 follows exactly,
+		// as before. With a dead zone the view depends on where it was, so keep the CameraFollowState between frames.
+		Position deadZone{};
 	};
 
 	// What FollowCamera remembers between frames: the view's exact position, before rounding. Keep one beside the

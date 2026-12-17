@@ -28,13 +28,24 @@ namespace engine::graphics
 	                  const std::optional<CameraBounds>& bounds, const CameraFollowOptions& options,
 	                  float seconds) noexcept
 	{
-		if (!state.started)
+		const bool first = !state.started;
+		if (first)
 		{
 			state.exact = camera.position;
 			state.started = true;
 		}
-		const Position goal =
-		    CameraPositionFor(camera, {target.x + options.offset.x, target.y + options.offset.y}, bounds);
+		Position aim{target.x + options.offset.x, target.y + options.offset.y};
+		if (options.deadZone.x > 0.0f || options.deadZone.y > 0.0f)
+		{
+			// Where the view is looking now; the aim moves only as far as keeps the target inside the box.
+			const Position view = camera.ViewSize();
+			const float halfX = std::max(options.deadZone.x, 0.0f) / 2.0f;
+			const float halfY = std::max(options.deadZone.y, 0.0f) / 2.0f;
+			// The first call has no view to keep still, so it starts centred on the target.
+			const Position now = first ? aim : Position{state.exact.x + view.x / 2.0f, state.exact.y + view.y / 2.0f};
+			aim = {std::clamp(now.x, aim.x - halfX, aim.x + halfX), std::clamp(now.y, aim.y - halfY, aim.y + halfY)};
+		}
+		const Position goal = CameraPositionFor(camera, aim, bounds);
 		if (options.smoothing <= 0.0f)
 		{
 			state.exact = goal;
