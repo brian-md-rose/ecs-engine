@@ -22,6 +22,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Fixed
 - **Data tables: the first Save no longer reformats every row.** `WriteTableFile` keeps the line of each row that did not change, as it was written (hand alignment, spacing); only changed rows take the written form. `FormatTableFile` has an overload that takes the previous text.
+- **Tile-map editor**: the Properties overlays and the warp, spawn and character markers now show with the Select tool too, not only with a paint tool. Marker labels have a dark backing and are pulled left at the map's right edge instead of being cut off. Needs a look in a live window.
 - **The engine's own build on MSVC 14.51**: braces on the `kMagic` initialiser in `core/assetpack.cpp` (C5246 under `/Wall /WX`), so the engine builds on its own, not only inside a game.
 - **docs/api-stability.md** no longer says nothing is marked `[[deprecated]]`.
 

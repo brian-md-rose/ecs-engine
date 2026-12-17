@@ -1099,30 +1099,15 @@ namespace engine::editor
 		current.Render(renderer, alpha);
 	}
 
-	// The grid over the picture, the cell under the pointer, and the paint or erase drag: the cells the pointer crossed
-	// while the left button is held get the brush, then the tool refreshes what depends on them.
-	void EditorGame::PaintStroke(const GridInfo& grid, graphics::Position origin, ImDrawList* draw)
+	// The washes switched on (Properties flags and the like) and the markers (warps, spawn points, characters). Drawn
+	// with every tool, Select included, so a map can be looked at without choosing a brush.
+	void EditorGame::DrawGridOverlays(const GridInfo& grid, graphics::Position origin, ImDrawList* draw)
 	{
-		const ImGuiIO& io = ImGui::GetIO();
 		const auto toWindow = [&](float x, float y)
 		{
 			const graphics::Position at = view.ToWindow({x, y}, origin);
 			return ImVec2(at.x, at.y);
 		};
-		const float width = static_cast<float>(grid.columns) * grid.cellWidth;
-		const float height = static_cast<float>(grid.rows) * grid.cellHeight;
-		const ImU32 lineColor = IM_COL32(255, 255, 255, 40);
-		for (int column = 0; column <= grid.columns; ++column)
-		{
-			const float x = grid.x + static_cast<float>(column) * grid.cellWidth;
-			draw->AddLine(toWindow(x, grid.y), toWindow(x, grid.y + height), lineColor);
-		}
-		for (int row = 0; row <= grid.rows; ++row)
-		{
-			const float y = grid.y + static_cast<float>(row) * grid.cellHeight;
-			draw->AddLine(toWindow(grid.x, y), toWindow(grid.x + width, y), lineColor);
-		}
-
 		// The washes switched on: each cell the overlay colours is filled before the brush outline goes on top.
 		for (std::size_t i = 0; i < config.gridTool.overlays.size() && i < overlayOn.size(); ++i)
 		{
@@ -1193,9 +1178,47 @@ namespace engine::editor
 					                   middle.y - dy * reach * 0.4F - dx * reach * 0.6F);
 					draw->AddTriangleFilled(tip, left, right, color);
 				}
-				if (!marker.label.empty() && b.x - a.x >= 14.0F) draw->AddText(ImVec2(a.x + 2.0F, a.y + 1.0F), color, marker.label.c_str());
+				if (!marker.label.empty() && b.x - a.x >= 14.0F)
+				{
+					// On a dark backing so it reads over the map and its neighbour, and pulled left so it ends at the
+					// map's right edge instead of being cut off there.
+					const ImVec2 textSize = ImGui::CalcTextSize(marker.label.c_str());
+					const float mapRight = toWindow(grid.x + static_cast<float>(grid.columns) * grid.cellWidth, grid.y).x;
+					const float left = std::max(a.x, std::min(a.x + 2.0F, mapRight - textSize.x - 2.0F));
+					const ImVec2 at(left, a.y + 1.0F);
+					draw->AddRectFilled(ImVec2(at.x - 1.0F, at.y), ImVec2(at.x + textSize.x + 1.0F, at.y + textSize.y),
+					                    IM_COL32(0, 0, 0, 190));
+					draw->AddText(at, color, marker.label.c_str());
+				}
 			}
 		}
+	}
+
+	// The grid over the picture, the cell under the pointer, and the paint or erase drag: the cells the pointer crossed
+	// while the left button is held get the brush, then the tool refreshes what depends on them.
+	void EditorGame::PaintStroke(const GridInfo& grid, graphics::Position origin, ImDrawList* draw)
+	{
+		const ImGuiIO& io = ImGui::GetIO();
+		const auto toWindow = [&](float x, float y)
+		{
+			const graphics::Position at = view.ToWindow({x, y}, origin);
+			return ImVec2(at.x, at.y);
+		};
+		const float width = static_cast<float>(grid.columns) * grid.cellWidth;
+		const float height = static_cast<float>(grid.rows) * grid.cellHeight;
+		const ImU32 lineColor = IM_COL32(255, 255, 255, 40);
+		for (int column = 0; column <= grid.columns; ++column)
+		{
+			const float x = grid.x + static_cast<float>(column) * grid.cellWidth;
+			draw->AddLine(toWindow(x, grid.y), toWindow(x, grid.y + height), lineColor);
+		}
+		for (int row = 0; row <= grid.rows; ++row)
+		{
+			const float y = grid.y + static_cast<float>(row) * grid.cellHeight;
+			draw->AddLine(toWindow(grid.x, y), toWindow(grid.x + width, y), lineColor);
+		}
+
+		DrawGridOverlays(grid, origin, draw);
 
 		const std::optional<GridCell> under = CellAt(grid, view.ToPicture({io.MousePos.x, io.MousePos.y}, origin));
 		if (under && ImGui::IsItemHovered())
@@ -1812,7 +1835,10 @@ namespace engine::editor
 				boxStart.reset();
 			}
 		}
-		if (painting) PaintStroke(*grid, origin, draw);
+		if (painting)
+			PaintStroke(*grid, origin, draw);
+		else if (grid && Editing())
+			DrawGridOverlays(*grid, origin, draw);
 		// A right click that did not pan: a menu to Play with the game starting at that cell.
 		if (Editing() && grid && config.onPlayFrom && hovered && ImGui::IsMouseReleased(ImGuiMouseButton_Right) &&
 		    ImGui::GetMouseDragDelta(ImGuiMouseButton_Right, 4.0F).x == 0.0F &&

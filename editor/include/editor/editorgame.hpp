@@ -297,6 +297,7 @@ namespace engine::editor
 		bool OpenDataEdit(const data::DataTables& tables);
 		void ResetDataEditView();
 		void PaintStroke(const GridInfo& grid, graphics::Position origin, ImDrawList* draw);
+		void DrawGridOverlays(const GridInfo& grid, graphics::Position origin, ImDrawList* draw);
 
 		[[nodiscard]] ecs::World& CurrentWorld() { return play && !split ? play->world : edit->world; }
 		[[nodiscard]] std::string SceneText();
