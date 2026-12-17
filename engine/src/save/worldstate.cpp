@@ -232,7 +232,11 @@ namespace engine::save
 					std::int64_t id = 0;
 					if (!ParseId(idText, id) || id <= 0 || !keys.IsObject())
 					{
-						error = "world state: values '" + map + "' has a bad entry '" + idText + "'";
+						error = "world state: values '";
+						error += map;
+						error += "' has a bad entry '";
+						error += idText;
+						error += "'";
 						return false;
 					}
 					for (const auto& [key, value] : *keys.AsObject())
