@@ -11,6 +11,7 @@
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
 #include "ecs/scene.hpp"
+#include "ecs/stableid.hpp"
 #include "graphics/sprite.hpp"
 #include "graphics/transform.hpp"
 
@@ -57,6 +58,7 @@ namespace engine::editor
 	{
 		const Entity entity = registry.Create();
 		registry.Add<ecs::Name>(entity, ecs::Name{name});
+		(void)ecs::AssignStableId(registry, entity);
 		registry.Add<graphics::Transform>(entity, graphics::Transform{});
 		if (!parent.IsNull() && registry.IsAlive(parent)) registry.Add<ecs::Parent>(entity, ecs::Parent{parent});
 		return entity;
@@ -169,6 +171,7 @@ namespace engine::editor
 				registry.Destroy(*it);
 			return Entity::Null;
 		}
+		(void)ecs::RenumberStableIds(registry, copies);
 		if (ecs::Name* name = registry.TryGetComponent<ecs::Name>(copies.front())) name->value += " (copy)";
 		return copies.front();
 	}
@@ -217,6 +220,7 @@ namespace engine::editor
 		issues.warnings.insert(issues.warnings.end(), loaded.issues.warnings.begin(), loaded.issues.warnings.end());
 		std::vector<Entity> roots;
 		if (!loaded.Ok()) return roots;
+		(void)ecs::RenumberStableIds(registry, loaded.entities);
 		for (const Entity entity : loaded.entities)
 			if (!registry.HasComponent<ecs::Parent>(entity)) roots.push_back(entity);
 		return roots;

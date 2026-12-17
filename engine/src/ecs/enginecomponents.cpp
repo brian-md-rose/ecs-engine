@@ -11,6 +11,7 @@
 #include "ecs/name.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/prefabinstance.hpp"
+#include "ecs/stableid.hpp"
 #include "graphics/animator.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/font.hpp"
@@ -304,6 +305,8 @@ namespace engine::ecs
 		    .Field("height", &ui::NinePatch::height)
 		    .Field("tint", &ui::NinePatch::tint)
 		    .Field("layer", &ui::NinePatch::layer);
+		types.Register<StableId>("StableId")
+		    .Field("value", &StableId::value, {.tooltip = "names this entity in save files; assigned by the editor, keep it"});
 		types.Register<Lifetime>("Lifetime")
 		    .Field("updates", &Lifetime::updates, {.tooltip = "fixed updates left; destroyed when it reaches 0"});
 		types.Register<ParticleEmitter>("ParticleEmitter")

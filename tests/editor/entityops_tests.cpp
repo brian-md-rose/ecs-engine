@@ -1,11 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <string>
 
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/stableid.hpp"
 #include "ecs/typeregistry.hpp"
 #include "editor/entityops.hpp"
 #include "graphics/transform.hpp"
@@ -307,4 +309,27 @@ TEST_CASE("Pasting a Parent never makes a loop", "[editor][ops]")
 	const Entity other = CreateEntity(registry, "other");
 	CHECK(engine::editor::PasteComponent(registry, types, other, text, error)); // a sibling is fine
 	CHECK(registry.GetComponent<Parent>(other).entity == top);
+}
+
+TEST_CASE("New entities get stable ids, and duplicates and pastes get new ones", "[editor][ops][stableid]")
+{
+	const engine::ecs::TypeRegistry types = MakeTypes();
+	Registry registry;
+	const Entity a = CreateEntity(registry, "a");
+	const Entity b = CreateEntity(registry, "b");
+	const auto idOf = [&](Entity e) { return registry.GetComponent<engine::ecs::StableId>(e).value; };
+	CHECK(idOf(a) != idOf(b));
+
+	engine::ecs::Issues issues;
+	const Entity copy = engine::editor::DuplicateTree(registry, types, a, issues);
+	REQUIRE_FALSE(copy.IsNull());
+	CHECK(idOf(copy) != idOf(a));
+	CHECK(idOf(copy) != idOf(b));
+
+	const std::array<Entity, 1> roots{a};
+	const std::string text = engine::editor::CopyTrees(registry, types, roots, issues);
+	const auto pasted = engine::editor::PasteTrees(registry, types, text, issues);
+	REQUIRE(pasted.size() == 1);
+	CHECK(idOf(pasted.front()) != idOf(a));
+	CHECK(idOf(a) > 0);
 }
