@@ -241,6 +241,23 @@ namespace engine::data
 		return *this;
 	}
 
+	Localization& Localization::operator=(Localization&& other) noexcept
+	{
+		if (this == &other) return *this;
+		languages = std::move(other.languages);
+		current = std::move(other.current);
+		fallback = std::move(other.fallback);
+		generation = other.generation;
+		missing = std::move(other.missing);
+		other.languages.clear();
+		other.current.clear();
+		other.fallback.clear();
+		other.missing.clear();
+		other.Refresh();
+		Refresh();
+		return *this;
+	}
+
 	void Localization::Refresh()
 	{
 		const auto cur = languages.find(current);

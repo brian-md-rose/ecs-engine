@@ -199,3 +199,16 @@ TEST_CASE("A copy of Localization has its own strings")
 	copy.reset();
 	CHECK(moved.Text("a") == "Commencer");
 }
+
+TEST_CASE("A moved-from Localization is empty but usable")
+{
+	Fixture f;
+	REQUIRE(f.text.Load("t", f.issues));
+	f.text.SetLanguage("fr");
+	data::Localization target = std::move(f.text);
+	CHECK(target.Text("a") == "Commencer");
+	CHECK(f.text.Text("a") == "a");
+	CHECK_FALSE(f.text.Has("a"));
+	CHECK(f.text.Format("b", {"1"}) == "b");
+	CHECK(f.text.Languages().empty());
+}

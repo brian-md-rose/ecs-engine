@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <unordered_map>
 #include <vector>
 
@@ -38,9 +39,9 @@ namespace engine::data
 		// A copy has its own languages, so its cached pointers are re-pointed at them.
 		Localization(const Localization& other) { *this = other; }
 		Localization& operator=(const Localization& other);
-		// A move keeps the map's nodes, so the pointers stay right.
-		Localization(Localization&&) noexcept = default;
-		Localization& operator=(Localization&&) noexcept = default;
+		// A move keeps the map's nodes, so the target's pointers stay right; the source is left empty (Text returns keys).
+		Localization(Localization&& other) noexcept { *this = std::move(other); }
+		Localization& operator=(Localization&& other) noexcept;
 		~Localization() = default;
 
 		// Reads every <language id>.json in folder (through the current AssetSource). Only if all of them are good
