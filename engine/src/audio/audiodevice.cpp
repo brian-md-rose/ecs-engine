@@ -141,7 +141,7 @@ namespace engine::audio
 		counters.Record(states, index);
 		if (index >= kVoices) return {};
 		Voice& voice = voices[index];
-		if (IsBusy(voice)) SDL_ClearAudioStream(voice.stream);
+		StopNow(voice); // clears the stream and ends any loop, so an early return below can't revive it
 
 		// The stream takes the sound's own format and SDL resamples and remixes it for the device.
 		const SDL_AudioSpec input{SDL_AUDIO_F32, sound.channels, sound.sampleRate};
