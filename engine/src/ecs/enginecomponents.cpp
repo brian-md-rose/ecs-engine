@@ -11,6 +11,7 @@
 #include "ecs/name.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/prefabinstance.hpp"
+#include "graphics/animator.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/font.hpp"
 #include "graphics/hidden.hpp"
@@ -323,6 +324,9 @@ namespace engine::ecs
 		    .Field("gravityY", &ParticleEmitter::gravityY)
 		    .Field("layer", &ParticleEmitter::layer)
 		    .Field("burst", &ParticleEmitter::burst, {.tooltip = "particles to spawn on the next update"});
+		types.Register<Animator>("Animator")
+		    .Field("graph", &Animator::graphName,
+		           {.tooltip = "name of an animator graph in the AnimatorGraphs resource; the Sprite gets its clips"});
 		types.Register<Particle>("Particle").Runtime();
 		types.Register<KillOutside>("KillOutside")
 		    .Field("margin", &KillOutside::margin, {.tooltip = "world units outside the kill area before it is destroyed"});

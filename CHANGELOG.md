@@ -9,6 +9,12 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Animator any-state transitions and graph files** (Provisional): `AnimatorGraph::anyState` holds transitions taken from every state (tried before a state's own; `toSelf` allows one into the current state). Graphs load from JSON with `ParseAnimatorGraph` / `LoadAnimatorGraph` (`graphics/animatorgraphfile.hpp`; clips by sprite name or spelled out; every problem reported with its place), are kept by name in an `AnimatorGraphs` resource, and `Animator` is now registered for scenes with one `graph` field (the graph name). `AnimatorSystem` adds the `Animation` an Animator needs. See [docs/animator.md](docs/animator.md).
+
+### Changed
+- **Animator** (Provisional, so no deprecation period): entering a state starts its clip over, so a transition from a state to itself restarts the clip; the update that puts a new animator in its entry state no longer takes a transition from it (the entry state is shown for one update at least). `graphics/animator.hpp` was missing from the consumer-check list of Provisional headers and is added.
+
 ## [0.21.0] - 2026-12-17
 
 ### Breaking changes for game projects

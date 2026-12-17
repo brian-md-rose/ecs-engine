@@ -58,6 +58,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `ecs/particles.hpp` | Provisional | New after v0.20. Particle emitter and system; promote after a game has used it. |
 | `data/localization.hpp` | Provisional | New after v0.20. String tables and language switching; the rest of `data/` stays Stable. Promote after a game has used it. |
 | `graphics/animator.hpp` | Provisional | New after v0.20. State graph over animation clips; promote after a game has used it. |
+| `graphics/animatorgraphfile.hpp` | Provisional | New after v0.21. JSON animator graphs (with any-state transitions); promote with `animator.hpp`. |
 | `graphics/camerashake.hpp` | Provisional | New after v0.20. Promote after a game has used it. |
 | `graphics/camerazones.hpp` | Provisional | New after v0.20. Rooms and room transitions; promote after a game has used it. |
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
