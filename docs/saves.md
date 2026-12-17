@@ -48,6 +48,15 @@ backup. `LoadSave` falls back to the `.bak` when the main file is missing or unr
 `TooNew` (written by a newer game: refused and left untouched so a downgrade does not destroy it; `WriteSave` refuses to overwrite one too) and `Failed`
 (a migration failed). `message` explains.
 
+## World state across room unloads (`save/worldstate.hpp`, Provisional)
+
+A game that loads one room at a time loses a room's changes when the room unloads. `save::WorldState` keeps them
+by map name and `ecs::StableId`: global flags (`SetFlag`/`Flag`), removed entities (`Remove` destroys the entity and
+remembers it; `ApplyRemovals(registry, map)` after the room loads again), and per-entity integers
+(`SetValue`/`Value`). `ToJson`/`FromJson` put it in a save's `data`, so a save holds the player, the flags and
+this, not the whole world. `save::EntitiesWith<Ts...>(registry)` gives the entities to hand `SaveEntities` (a party,
+an inventory) instead of every loaded entity.
+
 ## Migrations
 
 ```cpp
