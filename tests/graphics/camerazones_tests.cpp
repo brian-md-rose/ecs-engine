@@ -1,0 +1,110 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "graphics/camera.hpp"
+#include "graphics/camerafollow.hpp"
+#include "graphics/camerazones.hpp"
+
+using namespace engine::graphics;
+
+namespace
+{
+	CameraZones TwoRooms()
+	{
+		CameraZones z;
+		z.Add({{0, 0}, {640, 360}});
+		z.Add({{640, 0}, {640, 360}});
+		return z;
+	}
+} // namespace
+
+TEST_CASE("Zones ignore empty rectangles and find the smallest holder", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	CHECK(z.Add({{0, 0}, {0, 10}}) == 0);
+	CHECK(z.Count() == 0);
+	z.Add({{0, 0}, {1000, 1000}});
+	z.Add({{100, 100}, {50, 50}});
+	CHECK(z.Find({10, 10}) == 0);
+	CHECK(z.Find({120, 120}) == 1);
+	CHECK_FALSE(z.Find({2000, 0}).has_value());
+}
+
+TEST_CASE("No bounds until a zone is found; the first zone starts without a glide", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	CHECK_FALSE(z.Bounds().has_value());
+	z.Update({700, 100}, 0.016);
+	REQUIRE(z.Current().has_value());
+	CHECK(*z.Current() == 1);
+	CHECK_FALSE(z.InTransition());
+	CHECK(z.Bounds()->topLeft.x == 640.0f);
+}
+
+TEST_CASE("Walking into another room glides the limits", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	z.Update({100, 100}, 0.016);
+	z.Update({700, 100}, 0.016);
+	CHECK(*z.Current() == 1);
+	CHECK(z.InTransition());
+	CHECK(z.Bounds()->topLeft.x < 640.0f);
+	z.Update({700, 100}, 0.25);
+	const float mid = z.Bounds()->topLeft.x;
+	CHECK(mid > 0.0f);
+	CHECK(mid < 640.0f);
+	z.Update({700, 100}, 1.0);
+	CHECK_FALSE(z.InTransition());
+	CHECK(z.Progress() == 1.0f);
+	CHECK(z.Bounds()->topLeft.x == 640.0f);
+}
+
+TEST_CASE("A zero transition cuts, and leaving every zone keeps the room", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	z.defaultTransition = 0.0f;
+	z.Add({{0, 0}, {100, 100}});
+	z.Add({{200, 0}, {100, 100}});
+	z.Update({10, 10}, 0.016);
+	z.Update({210, 10}, 0.016);
+	CHECK_FALSE(z.InTransition());
+	CHECK(z.Bounds()->topLeft.x == 200.0f);
+	z.Update({5000, 5000}, 0.016);
+	CHECK(*z.Current() == 1);
+}
+
+TEST_CASE("A zone's own transition time overrides the default", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	z.Add({{0, 0}, {100, 100}});
+	z.Add({{200, 0}, {100, 100}, 0.0f});
+	z.Update({10, 10}, 0.016);
+	z.Update({210, 10}, 0.016);
+	CHECK_FALSE(z.InTransition());
+}
+
+TEST_CASE("Snap jumps without a glide and Clear forgets everything", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	z.Update({100, 100}, 0.016);
+	z.Snap({700, 100});
+	CHECK(*z.Current() == 1);
+	CHECK_FALSE(z.InTransition());
+	z.Clear();
+	CHECK_FALSE(z.Current().has_value());
+	CHECK_FALSE(z.Bounds().has_value());
+}
+
+TEST_CASE("The camera follows the target inside the zone's limits", "[graphics][camera][zones]")
+{
+	Camera camera;
+	camera.logicalWidth = 640;
+	camera.logicalHeight = 360;
+	CameraZones z;
+	z.Add({{0, 0}, {1000, 1000}});
+	CameraFollowState state;
+	z.Update({990, 990}, 0.016);
+	FollowCamera(camera, state, {990, 990}, z.Bounds(), {}, 0.016f);
+	const Position view = camera.ViewSize();
+	CHECK(camera.position.x == 1000.0f - view.x);
+	CHECK(camera.position.y == 1000.0f - view.y);
+}
