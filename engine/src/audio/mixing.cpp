@@ -70,6 +70,34 @@ namespace engine::audio
 		return to >= from ? from + (to - from) * g.in : to + (from - to) * g.out;
 	}
 
+	bool CooldownTracker::TryStart(std::uint64_t key, double now, double cooldown)
+	{
+		std::erase_if(entries, [now](const Entry& e)
+		{
+			return e.until <= now;
+		});
+		if (!(cooldown > 0.0)) return true;
+		for (const Entry& e : entries)
+		{
+			if (e.key == key) return false;
+		}
+		if (entries.size() >= kMax)
+		{
+			entries.erase(std::min_element(entries.begin(), entries.end(), [](const Entry& a, const Entry& b)
+			{
+				return a.until < b.until;
+			}));
+		}
+		entries.push_back({key, now + cooldown});
+		return true;
+	}
+
+	float StepToward(float current, float target, float maxDelta) noexcept
+	{
+		if (!(maxDelta > 0.0f)) return current;
+		return target < current ? std::max(target, current - maxDelta) : std::min(target, current + maxDelta);
+	}
+
 	void PlayCounters::Record(std::span<const VoiceState> voices, std::size_t voice) noexcept
 	{
 		if (voice >= voices.size())

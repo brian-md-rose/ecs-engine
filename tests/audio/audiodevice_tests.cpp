@@ -207,3 +207,63 @@ TEST_CASE("A gradual duck moves a little each update and never past its level", 
 	}
 	CHECK(audio.DuckGain() == 0.5f);
 }
+
+TEST_CASE("Bus volumes fade over time, the Voice bus has its own, and a set cancels a fade", "[audio][device][fade]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	audio.SetBusVolume(Bus::Voice, 0.8f);
+	CHECK(audio.BusVolume(Bus::Voice) == 0.8f);
+	CHECK(audio.BusVolume(Bus::Sfx) == 1.0f); // the others are untouched
+
+	audio.FadeBusVolume(Bus::Sfx, 0.0f, 0.2f);
+	CHECK(audio.IsBusFading(Bus::Sfx));
+	CHECK(audio.BusVolume(Bus::Sfx) == 1.0f); // nothing moves until Update
+	audio.Update();                           // the first call only starts the clock
+	Wait(50);
+	audio.Update();
+	CHECK(audio.BusVolume(Bus::Sfx) < 1.0f);
+	CHECK(audio.BusVolume(Bus::Sfx) > 0.0f);
+	Wait(300);
+	audio.Update();
+	CHECK(audio.BusVolume(Bus::Sfx) == 0.0f);
+	CHECK_FALSE(audio.IsBusFading(Bus::Sfx));
+
+	audio.FadeBusVolume(Bus::Sfx, 1.0f, 10.0f);
+	CHECK(audio.IsBusFading(Bus::Sfx));
+	audio.SetBusVolume(Bus::Sfx, 0.5f);
+	CHECK_FALSE(audio.IsBusFading(Bus::Sfx));
+	CHECK(audio.BusVolume(Bus::Sfx) == 0.5f);
+
+	audio.FadeBusVolume(Bus::Sfx, 0.25f, 0.0f); // no time is a plain set
+	CHECK(audio.BusVolume(Bus::Sfx) == 0.25f);
+	CHECK_FALSE(audio.IsBusFading(Bus::Sfx));
+}
+
+TEST_CASE("A sound's instance limit and cooldown refuse the extra plays and count them", "[audio][device][limit]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+	const auto ogg = engine::audio::LoadSound(kData / "audio" / "tone_mono_44100.ogg");
+	REQUIRE(ogg.Ok());
+
+	audio.ResetCounters();
+	for (int i = 0; i < 5; ++i)
+		audio.Play(ogg.sound, {.maxInstances = 2});
+	CHECK(audio.Counters().played == 2);
+	CHECK(audio.Counters().limited == 3);
+	CHECK(audio.Counters().dropped == 0);
+
+	audio.ResetCounters();
+	const engine::audio::PlayOptions limited{.cooldownSeconds = 5.0f, .limitKey = 42};
+	audio.Play(ogg.sound, limited);
+	audio.Play(ogg.sound, limited);
+	CHECK(audio.Counters().played == 1);
+	CHECK(audio.Counters().limited == 1);
+	audio.Play(ogg.sound, {.cooldownSeconds = 5.0f, .limitKey = 43}); // another key is its own sound
+	CHECK(audio.Counters().played == 2);
+	audio.Play(ogg.sound); // no limit set
+	audio.Play(ogg.sound);
+	CHECK(audio.Counters().played == 4);
+}
