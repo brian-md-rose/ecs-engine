@@ -114,7 +114,7 @@ TEST_CASE("The stock font and a game's sheet can share a library", "[sprites][fo
 	SpriteLibrary library;
 	library.Add(StockFontSheet(), "stock font");
 	library.Add(SheetOf({{"hero", Solid(8, 8, 7)}}), "game.sheet");
-	CHECK(library.Count() == 95);
+	CHECK(library.Count() == StockFontSheet().sprites.size() + 1);
 	CHECK(library.Has("A"));
 	CHECK(library.Has("hero"));
 	CHECK(library.Region("g")->height == kStockGlyphHeight);

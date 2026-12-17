@@ -1,7 +1,10 @@
 #include "graphics/stockfont.hpp"
 
+#include "core/utf8.hpp"
+
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -126,24 +129,236 @@ namespace engine::graphics
 		    {'y', {".....", ".....", "X...X", "X...X", "X...X", "X...X", ".XXXX", "....X", ".XXX."}},
 		}};
 
-		Image DrawGlyph(char character)
+		using Rows = std::array<std::string, kStockGlyphHeight>;
+
+		Rows BlankRows()
 		{
-			Image image(kStockGlyphWidth, kStockGlyphHeight);
-			constexpr Rgba white{255, 255, 255, 255};
+			return Rows{".....", ".....", ".....", ".....", ".....", ".....", ".....", ".....", "....."};
+		}
+
+		// The nine rows of an ASCII character: 'X' for ink, '.' for none.
+		Rows AsciiRows(char character)
+		{
+			Rows rows = BlankRows();
 			for (const Descender& descender : kDescenders)
 			{
 				if (descender.character != character) continue;
-				for (int row = 0; row < kStockGlyphHeight; ++row)
-					for (int column = 0; column < kStockGlyphWidth; ++column)
-						if (descender.rows[static_cast<std::size_t>(row)][static_cast<std::size_t>(column)] == 'X')
-							image.Set(column, row, white);
-				return image;
+				for (std::size_t row = 0; row < rows.size(); ++row)
+					rows[row] = std::string(descender.rows[row]);
+				return rows;
 			}
 			const auto& columns = kColumns[static_cast<std::size_t>(character - kFirst)];
-			for (int column = 0; column < kStockGlyphWidth; ++column)
-				for (int row = 0; row < 7; ++row)
-					if (((static_cast<unsigned>(columns[static_cast<std::size_t>(column)]) >> row) & 1U) != 0) image.Set(column, row, white);
+			for (std::size_t column = 0; column < 5; ++column)
+				for (std::size_t row = 0; row < 7; ++row)
+					if (((static_cast<unsigned>(columns[column]) >> row) & 1U) != 0) rows[row][column] = 'X';
+			return rows;
+		}
+
+		// A glyph drawn by hand, nine rows like the descenders above.
+		struct Drawn
+		{
+			char32_t codePoint;
+			std::array<std::string_view, kStockGlyphHeight> rows;
+		};
+		// clang-format off
+		constexpr std::array<Drawn, 45> kDrawn{{
+		    {0xA1, {"..X..", ".....", "..X..", "..X..", "..X..", "..X..", "..X..", ".....", "....."}}, // ¡
+		    {0xA2, {".....", "..X..", ".XXX.", "X.X..", "X.X..", ".XXX.", "..X..", ".....", "....."}}, // ¢
+		    {0xA3, {"..XX.", ".X..X", ".X...", "XXX..", ".X...", ".X...", "XXXXX", ".....", "....."}}, // £
+		    {0xA5, {"X...X", ".X.X.", "XXXXX", "..X..", "XXXXX", "..X..", "..X..", ".....", "....."}}, // ¥
+		    {0xA7, {".XXXX", "X....", ".XXX.", "X...X", ".XXX.", "....X", "XXXX.", ".....", "....."}}, // §
+		    {0xA8, {".X.X.", ".....", ".....", ".....", ".....", ".....", ".....", ".....", "....."}}, // ¨
+		    {0xAA, {".XX..", "X.X..", ".XX..", ".....", "XXX..", ".....", ".....", ".....", "....."}}, // ª
+		    {0xAB, {".....", ".....", "..X.X", ".X.X.", "X.X..", ".X.X.", "..X.X", ".....", "....."}}, // «
+		    {0xB0, {".XX..", "X..X.", "X..X.", ".XX..", ".....", ".....", ".....", ".....", "....."}}, // °
+		    {0xB1, {".....", "..X..", "..X..", "XXXXX", "..X..", ".....", "XXXXX", ".....", "....."}}, // ±
+		    {0xB2, {".XX..", "X..X.", "..X..", ".X...", "XXXX.", ".....", ".....", ".....", "....."}}, // ²
+		    {0xB3, {"XXX..", "..X..", ".XX..", "..X..", "XXX..", ".....", ".....", ".....", "....."}}, // ³
+		    {0xB4, {"...X.", "..X..", ".....", ".....", ".....", ".....", ".....", ".....", "....."}}, // ´
+		    {0xB5, {".....", ".....", "X...X", "X...X", "X...X", "X..XX", "XXX.X", "X....", "X...."}}, // µ
+		    {0xB6, {".XXXX", "XXX.X", "XXX.X", ".XX.X", "..X.X", "..X.X", "..X.X", ".....", "....."}}, // ¶
+		    {0xB7, {".....", ".....", ".....", "..X..", ".....", ".....", ".....", ".....", "....."}}, // ·
+		    {0xB8, {".....", ".....", ".....", ".....", ".....", ".....", ".....", "..X..", ".XX.."}}, // ¸
+		    {0xB9, {".X...", "XX...", ".X...", ".X...", "XXX..", ".....", ".....", ".....", "....."}}, // ¹
+		    {0xBA, {".X...", "X.X..", "X.X..", ".X...", ".....", "XXX..", ".....", ".....", "....."}}, // º
+		    {0xBB, {".....", ".....", "X.X..", ".X.X.", "..X.X", ".X.X.", "X.X..", ".....", "....."}}, // »
+		    {0xBF, {"..X..", ".....", "..X..", ".X...", "X....", "X...X", ".XXX.", ".....", "....."}}, // ¿
+		    {0xC6, {".XXXX", "X.X..", "X.X..", "XXXX.", "X.X..", "X.X..", "X.XXX", ".....", "....."}}, // Æ
+		    {0xD0, {"XXXX.", ".X..X", ".X..X", "XXX.X", ".X..X", ".X..X", "XXXX.", ".....", "....."}}, // Ð
+		    {0xD7, {".....", "X...X", ".X.X.", "..X..", ".X.X.", "X...X", ".....", ".....", "....."}}, // ×
+		    {0xD8, {".XXX.", "X..XX", "X.X.X", "X.X.X", "X.X.X", "XX..X", ".XXX.", ".....", "....."}}, // Ø
+		    {0xDE, {"X....", "XXXX.", "X...X", "X...X", "XXXX.", "X....", "X....", ".....", "....."}}, // Þ
+		    {0xDF, {".XXX.", "X...X", "X..X.", "X.XX.", "X...X", "X...X", "X.XX.", ".....", "....."}}, // ß
+		    {0xE6, {".....", ".....", "XXXX.", "..X.X", "XXXXX", "X.X..", "XXXXX", ".....", "....."}}, // æ
+		    {0xF0, {"..X.X", "...X.", ".XXX.", "X...X", "X...X", "X...X", ".XXX.", ".....", "....."}}, // ð
+		    {0xF7, {".....", "..X..", ".....", "XXXXX", ".....", "..X..", ".....", ".....", "....."}}, // ÷
+		    {0xF8, {".....", ".....", ".XXX.", "X..XX", "X.X.X", "XX..X", ".XXX.", ".....", "....."}}, // ø
+		    {0xFE, {"X....", "X....", "XXXX.", "X...X", "X...X", "X...X", "XXXX.", "X....", "X...."}}, // þ
+		    {0x152, {".XXXX", "X.X..", "X.X..", "X.XX.", "X.X..", "X.X..", ".XXXX", ".....", "....."}}, // Œ
+		    {0x153, {".....", ".....", ".XXXX", "X.X..", "X.XXX", "X.X..", ".XXXX", ".....", "....."}}, // œ
+		    {0x2013, {".....", ".....", ".....", ".....", "XXXXX", ".....", ".....", ".....", "....."}}, // en dash
+		    {0x2014, {".....", ".....", ".....", "XXXXX", "XXXXX", ".....", ".....", ".....", "....."}}, // em dash
+		    {0x2018, {"..X..", ".XX..", ".XX..", ".....", ".....", ".....", ".....", ".....", "....."}}, // left single quote
+		    {0x2019, {"..XX.", "..XX.", "..X..", ".....", ".....", ".....", ".....", ".....", "....."}}, // right single quote
+		    {0x201A, {".....", ".....", ".....", ".....", ".....", "..XX.", "..XX.", "..X..", "....."}}, // low single quote
+		    {0x201C, {".X..X", "XX.XX", "XX.XX", ".....", ".....", ".....", ".....", ".....", "....."}}, // left double quote
+		    {0x201D, {"XX.XX", "XX.XX", "X..X.", ".....", ".....", ".....", ".....", ".....", "....."}}, // right double quote
+		    {0x201E, {".....", ".....", ".....", ".....", ".....", "XX.XX", "XX.XX", "X..X.", "....."}}, // low double quote
+		    {0x2022, {".....", ".....", ".XXX.", ".XXX.", ".XXX.", ".....", ".....", ".....", "....."}}, // bullet
+		    {0x2026, {".....", ".....", ".....", ".....", ".....", ".....", "X.X.X", ".....", "....."}}, // ellipsis
+		    {0x20AC, {"..XXX", ".X...", "XXXX.", ".X...", "XXXX.", ".X...", "..XXX", ".....", "....."}}, // euro
+		}};
+		// clang-format on
+
+		enum class Accent
+		{
+			Grave,
+			Acute,
+			Circumflex,
+			Tilde,
+			Diaeresis,
+			Ring,
+			Cedilla
+		};
+
+		// A capital with an accent: Latin-1 U+00C0 to U+00DD, and the lower-case form 0x20 above it.
+		struct Accented
+		{
+			char32_t capital;
+			char base; // the capital's ASCII letter
+			Accent accent;
+		};
+		constexpr std::array<Accented, 26> kAccented{{
+		    {0xC0, 'A', Accent::Grave},      {0xC1, 'A', Accent::Acute},      {0xC2, 'A', Accent::Circumflex},
+		    {0xC3, 'A', Accent::Tilde},      {0xC4, 'A', Accent::Diaeresis},  {0xC5, 'A', Accent::Ring},
+		    {0xC7, 'C', Accent::Cedilla},    {0xC8, 'E', Accent::Grave},      {0xC9, 'E', Accent::Acute},
+		    {0xCA, 'E', Accent::Circumflex}, {0xCB, 'E', Accent::Diaeresis},  {0xCC, 'I', Accent::Grave},
+		    {0xCD, 'I', Accent::Acute},      {0xCE, 'I', Accent::Circumflex}, {0xCF, 'I', Accent::Diaeresis},
+		    {0xD1, 'N', Accent::Tilde},      {0xD2, 'O', Accent::Grave},      {0xD3, 'O', Accent::Acute},
+		    {0xD4, 'O', Accent::Circumflex}, {0xD5, 'O', Accent::Tilde},      {0xD6, 'O', Accent::Diaeresis},
+		    {0xD9, 'U', Accent::Grave},      {0xDA, 'U', Accent::Acute},      {0xDB, 'U', Accent::Circumflex},
+		    {0xDC, 'U', Accent::Diaeresis},  {0xDD, 'Y', Accent::Acute},
+		}};
+
+		// The row to drop so a capital fits in six rows under a one-row accent. Letters not listed keep seven.
+		int SquashRow(char capital)
+		{
+			switch (capital)
+			{
+			case 'A':
+			case 'E':
+			case 'I':
+			case 'O':
+			case 'U':
+				return 2;
+			case 'N':
+				return 1;
+			case 'Y':
+				return 5;
+			default:
+				return 3;
+			}
+		}
+
+		// The accent as two rows above a lower-case letter (rows 0 and 1) ...
+		std::array<std::string_view, 2> SmallAccent(Accent accent)
+		{
+			switch (accent)
+			{
+			case Accent::Grave:
+				return {".X...", "..X.."};
+			case Accent::Acute:
+				return {"...X.", "..X.."};
+			case Accent::Circumflex:
+				return {"..X..", ".X.X."};
+			case Accent::Tilde:
+				return {".....", "X.XX."};
+			case Accent::Diaeresis:
+				return {".....", ".X.X."};
+			case Accent::Ring:
+				return {".XXX.", ".X.X."};
+			case Accent::Cedilla:
+				break;
+			}
+			return {".....", "....."};
+		}
+
+		// ... and as one row above a capital that has been squashed to six rows.
+		std::string_view CapitalAccent(Accent accent)
+		{
+			switch (accent)
+			{
+			case Accent::Grave:
+				return ".X...";
+			case Accent::Acute:
+				return "...X.";
+			case Accent::Circumflex:
+				return "..X..";
+			case Accent::Tilde:
+				return "X.XX.";
+			case Accent::Diaeresis:
+				return ".X.X.";
+			case Accent::Ring:
+				return ".XXX.";
+			case Accent::Cedilla:
+				break;
+			}
+			return ".....";
+		}
+
+		void AddCedilla(Rows& rows)
+		{
+			rows[7] = "..X..";
+			rows[8] = ".XX..";
+		}
+
+		Rows AccentedRows(char base, Accent accent)
+		{
+			Rows rows = AsciiRows(base);
+			const bool capital = base >= 'A' && base <= 'Z';
+			if (accent == Accent::Cedilla)
+			{
+				AddCedilla(rows);
+				return rows;
+			}
+			if (capital)
+			{
+				// Drop one row so the capital sits in rows 1 to 6, keeping its baseline, and put the accent in row 0.
+				const auto drop = static_cast<std::size_t>(SquashRow(base));
+				Rows squashed = BlankRows();
+				std::size_t out = 1;
+				for (std::size_t row = 0; row < 7; ++row)
+					if (row != drop) squashed[out++] = rows[row];
+				squashed[0] = std::string(CapitalAccent(accent));
+				return squashed;
+			}
+			const auto marks = SmallAccent(accent);
+			rows[0] = std::string(marks[0]);
+			rows[1] = std::string(marks[1]);
+			return rows;
+		}
+
+		template <typename RowList>
+		Image RowsToImage(const RowList& rows)
+		{
+			Image image(kStockGlyphWidth, kStockGlyphHeight);
+			constexpr Rgba white{255, 255, 255, 255};
+			for (std::size_t row = 0; row < rows.size(); ++row)
+				for (std::size_t column = 0; column < 5; ++column)
+					if (rows[row][column] == 'X') image.Set(static_cast<int>(column), static_cast<int>(row), white);
 			return image;
+		}
+
+		template <typename RowList>
+		void AddSprite(PixelSheet& sheet, char32_t codePoint, const RowList& rows)
+		{
+			SheetSprite sprite;
+			core::AppendUtf8(sprite.name, codePoint);
+			sprite.frameWidth = kStockGlyphWidth;
+			sprite.frameHeight = kStockGlyphHeight;
+			sprite.frames = 1;
+			sprite.image = RowsToImage(rows);
+			sheet.sprites.push_back(std::move(sprite));
 		}
 	} // namespace
 
@@ -151,15 +366,17 @@ namespace engine::graphics
 	{
 		PixelSheet sheet;
 		for (char character = kFirst; character <= kLast; ++character)
+			AddSprite(sheet, static_cast<char32_t>(character), AsciiRows(character));
+		for (const Accented& entry : kAccented)
 		{
-			SheetSprite sprite;
-			sprite.name = std::string(1, character);
-			sprite.frameWidth = kStockGlyphWidth;
-			sprite.frameHeight = kStockGlyphHeight;
-			sprite.frames = 1;
-			sprite.image = DrawGlyph(character);
-			sheet.sprites.push_back(std::move(sprite));
+			AddSprite(sheet, entry.capital, AccentedRows(entry.base, entry.accent));
+			const char small = static_cast<char>(entry.base + ('a' - 'A'));
+			AddSprite(sheet, entry.capital + 0x20, AccentedRows(small, entry.accent));
 		}
+		AddSprite(sheet, 0x178, AccentedRows('Y', Accent::Diaeresis)); // Ÿ
+		AddSprite(sheet, 0xFF, AccentedRows('y', Accent::Diaeresis));  // ÿ
+		for (const Drawn& glyph : kDrawn)
+			AddSprite(sheet, glyph.codePoint, glyph.rows);
 		return sheet;
 	}
 
@@ -173,7 +390,8 @@ namespace engine::graphics
 		stock.font.advance = kStockFontAdvance;
 		stock.font.lineHeight = kStockFontLineHeight;
 		for (std::size_t i = 0; i < sheet.sprites.size(); ++i)
-			stock.font.SetGlyph(sheet.sprites[i].name.front(), stock.atlas.regions[i]);
+			if (const std::optional<char32_t> codePoint = GlyphNameCodePoint(sheet.sprites[i].name))
+				stock.font.SetGlyph(*codePoint, stock.atlas.regions[i]);
 		return stock;
 	}
 } // namespace engine::graphics
