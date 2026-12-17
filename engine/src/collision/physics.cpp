@@ -115,13 +115,17 @@ namespace engine::collision
 			transform.position.x = static_cast<float>(mover.box.x) + mover.remainderX + originX - place.shiftX;
 			transform.position.y = static_cast<float>(mover.box.y) + mover.remainderY + originY - place.shiftY;
 
+			// A body resting on something gains gravity * dt each step before it is stopped again, so that much is not
+			// a hit worth bouncing off, however strong the gravity or slow the frame rate.
+			const float restX = physics.restSpeed + std::abs(physics.gravityX * body.gravityScale) * step;
+			const float restY = physics.restSpeed + std::abs(physics.gravityY * body.gravityScale) * step;
 			if ((hitX.left && velocity.x < 0.0f) || (hitX.right && velocity.x > 0.0f))
 			{
-				velocity.x = Rebound(velocity.x, body.bounce, physics.restSpeed);
+				velocity.x = Rebound(velocity.x, body.bounce, restX);
 			}
 			if ((hitY.up && velocity.y < 0.0f) || (hitY.down && velocity.y > 0.0f))
 			{
-				velocity.y = Rebound(velocity.y, body.bounce, physics.restSpeed);
+				velocity.y = Rebound(velocity.y, body.bounce, restY);
 			}
 			if (contacts != nullptr)
 			{

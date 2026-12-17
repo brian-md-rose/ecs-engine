@@ -223,3 +223,20 @@ TEST_CASE("PhysicsSystem does nothing without a PhysicsWorld, and does with one"
 	PhysicsSystem(world, context);
 	CHECK(world.registry.GetComponent<Transform>(e).position.x == Approx(60.0f));
 }
+
+TEST_CASE("A bouncy body settles on the floor under strong gravity", "[collision][physics]")
+{
+	Registry registry;
+	TileGrid grid = FloorGrid();
+	PhysicsWorld physics;
+	physics.gravityY = 2000.0f; // 33 units per second gained each update, above restSpeed
+	physics.tiles = &grid;
+	const Entity e = MakeBall(registry, 20.0f, 30.0f, RigidBody{.bounce = 0.5f});
+	for (int i = 0; i < 300; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 30; ++i)
+	{
+		StepPhysics(registry, physics, 1.0 / 60.0);
+		CHECK(registry.GetComponent<BodyContacts>(e).down);
+		CHECK(registry.GetComponent<Velocity>(e).y == 0.0f);
+	}
+}
