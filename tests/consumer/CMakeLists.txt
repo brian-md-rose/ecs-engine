@@ -25,7 +25,7 @@ target_link_libraries(consumer_platform PRIVATE engine::platform)
 # (core/internal/, version.hpp.in) are not checked.
 set(ENGINE_INCLUDE_DIR ${ECS_ENGINE_SOURCE_DIR}/engine/include)
 set(PROVISIONAL_DIRS collision grid maps content)
-set(PROVISIONAL_FILES debug/debugpanel.hpp application/editorhost.hpp core/sdllog.hpp ecs/particles.hpp graphics/camerashake.hpp)
+set(PROVISIONAL_FILES debug/debugpanel.hpp application/editorhost.hpp core/sdllog.hpp ecs/particles.hpp graphics/camerashake.hpp graphics/camerazones.hpp)
 
 file(GLOB_RECURSE all_headers RELATIVE ${ENGINE_INCLUDE_DIR} CONFIGURE_DEPENDS ${ENGINE_INCLUDE_DIR}/*.hpp)
 set(stable_headers "")
