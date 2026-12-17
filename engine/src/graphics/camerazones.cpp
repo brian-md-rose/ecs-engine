@@ -50,8 +50,12 @@ namespace engine::graphics
 	void CameraZones::Snap(Position target) noexcept
 	{
 		elapsed = duration = 0.0f;
-		currentZone = Find(target);
-		if (currentZone) to = BoundsOf(zones[*currentZone]);
+		// A point outside every zone keeps the current room (or none, at the start).
+		if (const auto found = Find(target))
+		{
+			currentZone = found;
+			to = BoundsOf(zones[*found]);
+		}
 	}
 
 	void CameraZones::Update(Position target, double seconds) noexcept

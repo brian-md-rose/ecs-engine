@@ -60,7 +60,7 @@ namespace engine::graphics
 		// leaving every zone keeps the current one (the camera never loses its room). The first zone found starts with no glide.
 		void Update(Position target, double seconds) noexcept;
 
-		// Starts in the zone holding `target` with no transition. For loading a map or teleporting.
+		// Jumps to the zone holding `target` with no transition (map load, teleport). Outside every zone, the current room stays.
 		void Snap(Position target) noexcept;
 
 		[[nodiscard]] std::optional<std::size_t> Current() const noexcept { return currentZone; }

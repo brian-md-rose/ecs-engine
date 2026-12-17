@@ -119,3 +119,49 @@ TEST_CASE("A target on the shared edge does not flip rooms back and forth", "[gr
 	z.Update({600, 100}, 0.016); // really back in room 0
 	CHECK(*z.Current() == 0);
 }
+
+TEST_CASE("Snap outside every zone keeps the current room", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	z.Update({100, 100}, 0.016);
+	z.Snap({9000, 9000});
+	REQUIRE(z.Current().has_value());
+	CHECK(*z.Current() == 0);
+	CHECK(z.Bounds().has_value());
+}
+
+TEST_CASE("Clear in the middle of a transition stops it", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	z.Update({100, 100}, 0.016);
+	z.Update({700, 100}, 0.1);
+	REQUIRE(z.InTransition());
+	z.Clear();
+	CHECK_FALSE(z.InTransition());
+	CHECK_FALSE(z.Bounds().has_value());
+	CHECK(z.Progress() == 1.0f);
+}
+
+TEST_CASE("Zones work with a dead zone and smoothing", "[graphics][camera][zones]")
+{
+	Camera camera;
+	camera.logicalWidth = 200;
+	camera.logicalHeight = 100;
+	CameraZones z;
+	z.Add({{0, 0}, {1000, 500}});
+	CameraFollowOptions options;
+	options.deadZone = {40, 20};
+	options.smoothing = 0.1f;
+	CameraFollowState state;
+	Position target{500, 250};
+	z.Update(target, 0.016);
+	for (int i = 0; i < 300; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
+	const Position start = camera.position;
+	target = {510, 250}; // inside the dead zone: the view stays
+	FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
+	CHECK(camera.position.x == start.x);
+	target = {900, 250}; // pushes past the edge: the view moves toward it, never past the room
+	for (int i = 0; i < 600; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
+	CHECK(camera.position.x > start.x);
+	CHECK(camera.position.x <= 1000.0f - 200.0f);
+}
