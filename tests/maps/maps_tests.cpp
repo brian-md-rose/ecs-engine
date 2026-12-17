@@ -154,7 +154,7 @@ TEST_CASE("PlaceActor stands the actor on the target cell and draws it there at 
 	registry.Add<graphics::Transform>(player, graphics::Position{});
 	registry.Add<graphics::Interpolation>(player, graphics::Interpolation{.previous = {0, 0}, .hasPrevious = true});
 	registry.Add<grid::GridActor>(player, grid::GridActor{.column = 1, .row = 1});
-	grid::Request(registry.GetComponent<grid::GridActor>(player), Direction::Right);
+	grid::Request(registry, player, Direction::Right);
 	grid::UpdateGridActors(registry, kStep); // mid step
 
 	maps::PlaceActor(registry, player, {.map = "town", .column = 4, .row = 2, .facing = Direction::Up, .spawn = {}});
@@ -162,7 +162,7 @@ TEST_CASE("PlaceActor stands the actor on the target cell and draws it there at 
 	CHECK(actor.column == 4);
 	CHECK(actor.row == 2);
 	CHECK(actor.facing == Direction::Up);
-	CHECK(actor.stepping == Direction::None);
+	CHECK(registry.GetComponent<grid::GridMotion>(player).stepping == Direction::None);
 	const auto& transform = registry.GetComponent<graphics::Transform>(player);
 	CHECK(transform.position.x == 4.0f * kTile);
 	CHECK(transform.position.y == 2.0f * kTile);
@@ -172,9 +172,9 @@ TEST_CASE("PlaceActor stands the actor on the target cell and draws it there at 
 	const Entity npc = registry.Create();
 	registry.Add<graphics::Transform>(npc, graphics::Position{});
 	registry.Add<grid::GridActor>(npc, grid::GridActor{.column = 0, .row = 0});
-	grid::Request(registry.GetComponent<grid::GridActor>(npc), Direction::Down);
+	grid::Request(registry, npc, Direction::Down);
 	maps::PlaceActor(registry, player, {.map = "town", .column = 2, .row = 2, .facing = Direction::Left, .spawn = {}});
-	CHECK(registry.GetComponent<grid::GridActor>(npc).wanted == Direction::Down);
+	CHECK(registry.GetComponent<grid::GridMotion>(npc).wanted == Direction::Down);
 
 	maps::PlaceActor(registry, registry.Create(), {}); // no GridActor: nothing happens
 }
@@ -230,7 +230,7 @@ namespace
 		{
 			const ecs::FrameContext context{.dt = kStep};
 			if (!world.resources.Get<maps::MapTransition>().Busy())
-				grid::Request(world.registry.GetComponent<grid::GridActor>(player), wanted);
+				grid::Request(world.registry, player, wanted);
 			grid::GridActorSystem(world, context);
 			maps::WarpSystem(world, context);
 			maps::MapTransitionSystem(world, context);
@@ -340,7 +340,7 @@ TEST_CASE("Only a WarpTrigger actor that has arrived takes a warp", "[maps]")
 
 	const Entity npc = registry.Create();
 	registry.Add<grid::GridActor>(npc, grid::GridActor{.column = 2, .row = 2});
-	registry.GetComponent<grid::GridActor>(npc).arrived = true;
+	registry.Add<grid::GridMotion>(npc, grid::GridMotion{.arrived = true});
 	CHECK_FALSE(maps::ArrivedWarp(registry).has_value()); // not a WarpTrigger
 
 	const Entity player = registry.Create();
@@ -348,7 +348,7 @@ TEST_CASE("Only a WarpTrigger actor that has arrived takes a warp", "[maps]")
 	registry.Add<maps::WarpTrigger>(player, maps::WarpTrigger{});
 	CHECK_FALSE(maps::ArrivedWarp(registry).has_value()); // standing there, not arrived
 
-	registry.GetComponent<grid::GridActor>(player).arrived = true;
+	registry.Add<grid::GridMotion>(player, grid::GridMotion{.arrived = true});
 	REQUIRE(maps::ArrivedWarp(registry).has_value());
 	CHECK(maps::ArrivedWarp(registry)->map == "x");
 

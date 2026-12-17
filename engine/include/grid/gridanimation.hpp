@@ -38,7 +38,8 @@ namespace engine::grid
 
 	// The clip for what the actor is doing: idle when standing, otherwise walk or run (run only if there are
 	// run clips and the actor is running). A facing of None counts as Down.
-	[[nodiscard]] const graphics::Clip& ClipFor(const GridActorAnimations& animations, const GridActor& actor) noexcept;
+	[[nodiscard]] const graphics::Clip& ClipFor(const GridActorAnimations& animations, const GridActor& actor,
+	                                                 const GridMotion& motion) noexcept;
 
 	// Whether the Left clips are drawn mirrored from the Right ones for this actor now.
 	[[nodiscard]] bool IsMirrored(const GridActorAnimations& animations, const GridActor& actor) noexcept;

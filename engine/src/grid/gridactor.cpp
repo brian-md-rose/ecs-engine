@@ -53,8 +53,10 @@ namespace engine::grid
 		registry.Each<GridActor>([&](ecs::Entity entity, const GridActor& other)
 		{
 			if (!found.IsNull() || !other.solid || entity == except) return;
+			const GridMotion* motion = registry.TryGetComponent<GridMotion>(entity);
+			const Direction stepping = motion != nullptr ? motion->stepping : Direction::None;
 			const bool standing = CellOf(other) == cell;
-			const bool entering = other.stepping != Direction::None && Neighbour(CellOf(other), other.stepping) == cell;
+			const bool entering = stepping != Direction::None && Neighbour(CellOf(other), stepping) == cell;
 			if (standing || entering) found = entity;
 		});
 		return found;
@@ -64,20 +66,40 @@ namespace engine::grid
 	{
 		const GridActor* actor = registry.TryGetComponent<GridActor>(entity);
 		if (actor == nullptr || direction == Direction::None) return false;
-		const tilemap::Cell from =
-		    actor->stepping == Direction::None ? CellOf(*actor) : Neighbour(CellOf(*actor), actor->stepping);
+		const Direction stepping = MotionOf(registry, entity).stepping;
+		const tilemap::Cell from = stepping == Direction::None ? CellOf(*actor) : Neighbour(CellOf(*actor), stepping);
 		const tilemap::Cell target = Neighbour(from, direction);
 		return CanEnterCell(registry, target, direction, actor->blockedBy) &&
 		       ActorAt(registry, target, entity).IsNull();
 	}
 
-	graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor) noexcept
+	void Request(ecs::Registry& registry, ecs::Entity entity, Direction direction, bool run)
+	{
+		if (!registry.IsAlive(entity) || !registry.HasComponent<GridActor>(entity)) return;
+		if (GridMotion* motion = registry.TryGetComponent<GridMotion>(entity))
+			Request(*motion, direction, run);
+		else
+		{
+			GridMotion fresh;
+			Request(fresh, direction, run);
+			registry.Add<GridMotion>(entity, fresh);
+		}
+	}
+
+	GridMotion MotionOf(ecs::Registry& registry, ecs::Entity entity)
+	{
+		const GridMotion* motion = registry.TryGetComponent<GridMotion>(entity);
+		return motion != nullptr ? *motion : GridMotion{};
+	}
+
+	graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor,
+	                                 const GridMotion& motion) noexcept
 	{
 		graphics::Position position = grid.CellTopLeft(CellOf(actor));
-		if (actor.stepping != Direction::None)
+		if (motion.stepping != Direction::None)
 		{
-			const float distance = actor.progress * Sign(actor.stepping);
-			if (IsHorizontal(actor.stepping))
+			const float distance = motion.progress * Sign(motion.stepping);
+			if (IsHorizontal(motion.stepping))
 				position.x += distance * static_cast<float>(grid.tileWidth);
 			else
 				position.y += distance * static_cast<float>(grid.tileHeight);
@@ -85,9 +107,10 @@ namespace engine::grid
 		return position;
 	}
 
-	graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor) noexcept
+	graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor,
+	                               const GridMotion& motion) noexcept
 	{
-		const graphics::Position corner = ActorPosition(grid, actor);
+		const graphics::Position corner = ActorPosition(grid, actor, motion);
 		return {corner.x + static_cast<float>(grid.tileWidth) / 2.0f,
 		        corner.y + static_cast<float>(grid.tileHeight) / 2.0f};
 	}
@@ -104,52 +127,57 @@ namespace engine::grid
 			actors.push_back(entity);
 		});
 		if (actors.empty()) return;
+		for (const ecs::Entity entity : actors) // outside Each: this adds components
+		{
+			if (!registry.HasComponent<GridMotion>(entity)) registry.Add<GridMotion>(entity, GridMotion{});
+		}
 		const std::optional<tilemap::MapGrid> grid = tilemap::FindMapGrid(registry);
 
 		for (const ecs::Entity entity : actors)
 		{
 			GridActor& actor = registry.GetComponent<GridActor>(entity);
-			const Direction wanted = actor.wanted;
-			actor.wanted = Direction::None;
-			actor.bumped = false;
-			actor.arrived = false;
+			GridMotion& motion = registry.GetComponent<GridMotion>(entity);
+			const Direction wanted = motion.wanted;
+			motion.wanted = Direction::None;
+			motion.bumped = false;
+			motion.arrived = false;
 
 			float remaining = std::max(seconds, 0.0f);
 			for (int steps = 0; steps < kMaxStepsPerUpdate; ++steps)
 			{
-				if (actor.stepping == Direction::None)
+				if (motion.stepping == Direction::None)
 				{
 					if (wanted == Direction::None) break;
 					actor.facing = wanted;
 					if (!CanStep(registry, entity, wanted))
 					{
-						actor.bumped = true;
+						motion.bumped = true;
 						break;
 					}
-					actor.stepping = wanted;
-					actor.progress = 0.0f;
+					motion.stepping = wanted;
+					motion.progress = 0.0f;
 				}
-				const float rate = actor.running ? actor.runSpeed : actor.speed;
+				const float rate = motion.running ? actor.runSpeed : actor.speed;
 				if (rate <= 0.0f) break;
-				const float needed = std::max(1.0f - actor.progress - kProgressSlack, 0.0f) / rate;
+				const float needed = std::max(1.0f - motion.progress - kProgressSlack, 0.0f) / rate;
 				if (remaining < needed)
 				{
-					actor.progress += remaining * rate;
+					motion.progress += remaining * rate;
 					break;
 				}
 				remaining -= needed;
-				const tilemap::Cell arrivedAt = Neighbour(CellOf(actor), actor.stepping);
+				const tilemap::Cell arrivedAt = Neighbour(CellOf(actor), motion.stepping);
 				actor.column = arrivedAt.column;
 				actor.row = arrivedAt.row;
-				actor.stepping = Direction::None;
-				actor.progress = 0.0f;
-				actor.arrived = true;
+				motion.stepping = Direction::None;
+				motion.progress = 0.0f;
+				motion.arrived = true;
 			}
 
 			if (grid)
 			{
 				if (auto* transform = registry.TryGetComponent<graphics::Transform>(entity))
-					transform->position = ActorPosition(*grid, actor);
+					transform->position = ActorPosition(*grid, actor, motion);
 			}
 		}
 	}
@@ -160,7 +188,8 @@ namespace engine::grid
 		const std::optional<tilemap::MapGrid> grid = tilemap::FindMapGrid(registry);
 		if (!grid) return;
 		if (auto* transform = registry.TryGetComponent<graphics::Transform>(entity))
-			transform->position = ActorPosition(*grid, registry.GetComponent<GridActor>(entity));
+			transform->position =
+			    ActorPosition(*grid, registry.GetComponent<GridActor>(entity), MotionOf(registry, entity));
 	}
 
 	void GridActorSystem(ecs::World& world, const ecs::FrameContext& context)

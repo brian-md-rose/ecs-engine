@@ -128,7 +128,7 @@ TEST_CASE("A map's bounds and an actor's centre feed the camera", "[graphics][ca
 	const auto grid = FindMapGrid(registry);
 	REQUIRE(grid.has_value());
 	engine::grid::GridActor actor{.column = 2, .row = 1};
-	const Position centre = engine::grid::ActorCentre(*grid, actor);
+	const Position centre = engine::grid::ActorCentre(*grid, actor, engine::grid::GridMotion{});
 	CHECK(centre.x == 60.0f); // 10 + 2 * 20 + 10
 	CHECK(centre.y == 50.0f); // 20 + 1 * 20 + 10
 }

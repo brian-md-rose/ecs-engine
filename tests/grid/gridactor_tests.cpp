@@ -57,13 +57,19 @@ namespace
 		}
 
 		GridActor& Actor(Entity entity) { return registry.GetComponent<GridActor>(entity); }
+		// The actor's GridMotion, which Request and UpdateGridActors add (a standing one if there is none yet).
+		GridMotion& Motion(Entity entity)
+		{
+			if (!registry.HasComponent<GridMotion>(entity)) registry.Add<GridMotion>(entity, GridMotion{});
+			return registry.GetComponent<GridMotion>(entity);
+		}
 
 		// Holds direction for the given number of 1/60 s updates.
 		void Hold(Entity entity, Direction direction, int updates, bool run = false)
 		{
 			for (int i = 0; i < updates; ++i)
 			{
-				Request(Actor(entity), direction, run);
+				Request(registry, entity, direction, run);
 				UpdateGridActors(registry, kStep);
 			}
 		}
@@ -77,7 +83,7 @@ TEST_CASE("Neighbour and the cell in front follow the facing", "[grid][actor]")
 	CHECK(Neighbour({2, 2}, Direction::Left) == Cell{1, 2});
 	CHECK(Neighbour({2, 2}, Direction::Right) == Cell{3, 2});
 	CHECK(Neighbour({2, 2}, Direction::None) == Cell{2, 2});
-	CHECK(CellInFront(GridActor{.column = 1, .row = 1, .facing = Direction::Right}) == Cell{2, 1});
+	CHECK(CellInFront(GridActor{.column = 1, .row = 1, .facing = Direction::Right}, GridMotion{}) == Cell{2, 1});
 }
 
 TEST_CASE("An actor placed on a cell sits at that cell's top-left", "[grid][actor]")
@@ -95,18 +101,18 @@ TEST_CASE("A held direction walks one cell in speed's time, and a tap still fini
 	const Entity actor = map.AddActor(0, 0);
 	map.Actor(actor).speed = 4.0f; // 15 updates per cell
 	map.Hold(actor, Direction::Right, 1);
-	CHECK(map.Actor(actor).stepping == Direction::Right);
+	CHECK(map.Motion(actor).stepping == Direction::Right);
 	CHECK(map.Actor(actor).column == 0);
 	CHECK(map.registry.GetComponent<Transform>(actor).position.x > 100.0f);
 
 	map.Hold(actor, Direction::None, 14); // let go: it still completes the step it began
 	CHECK(map.Actor(actor).column == 1);
-	CHECK(map.Actor(actor).stepping == Direction::None);
-	CHECK(map.Actor(actor).arrived);
+	CHECK(map.Motion(actor).stepping == Direction::None);
+	CHECK(map.Motion(actor).arrived);
 	CHECK(map.registry.GetComponent<Transform>(actor).position.x == 120.0f);
 
 	map.Hold(actor, Direction::None, 1);
-	CHECK_FALSE(map.Actor(actor).arrived);
+	CHECK_FALSE(map.Motion(actor).arrived);
 	CHECK(map.Actor(actor).column == 1);
 }
 
@@ -117,7 +123,7 @@ TEST_CASE("Holding a direction chains steps without losing time", "[grid][actor]
 	map.Actor(actor).speed = 3.0f;
 	map.Hold(actor, Direction::Right, 60); // one second at 3 cells per second
 	CHECK(map.Actor(actor).column == 3);
-	CHECK(map.Actor(actor).progress == Catch::Approx(0.0f).margin(0.001));
+	CHECK(map.Motion(actor).progress == Catch::Approx(0.0f).margin(0.001));
 }
 
 TEST_CASE("The same time in one call or many ends in the same place", "[grid][actor]")
@@ -126,11 +132,11 @@ TEST_CASE("The same time in one call or many ends in the same place", "[grid][ac
 	Map many;
 	const Entity a = one.AddActor(0, 0);
 	const Entity b = many.AddActor(0, 0);
-	Request(one.Actor(a), Direction::Right);
+	Request(one.registry, a, Direction::Right);
 	UpdateGridActors(one.registry, 0.5f);
 	many.Hold(b, Direction::Right, 30);
 	CHECK(one.Actor(a).column == many.Actor(b).column);
-	CHECK(one.Actor(a).progress == Catch::Approx(many.Actor(b).progress).margin(0.001));
+	CHECK(one.Motion(a).progress == Catch::Approx(many.Motion(b).progress).margin(0.001));
 }
 
 TEST_CASE("Running uses the run speed", "[grid][actor]")
@@ -149,10 +155,10 @@ TEST_CASE("A solid tile stops the step, turns the actor and reports a bump", "[g
 	map.Actor(actor).facing = Direction::Down;
 	map.Hold(actor, Direction::Right, 1);
 	CHECK(map.Actor(actor).facing == Direction::Right);
-	CHECK(map.Actor(actor).bumped);
-	CHECK(map.Actor(actor).stepping == Direction::None);
+	CHECK(map.Motion(actor).bumped);
+	CHECK(map.Motion(actor).stepping == Direction::None);
 	CHECK(map.Actor(actor).column == 0);
-	CHECK(map.Actor(actor).arrived == false);
+	CHECK(map.Motion(actor).arrived == false);
 }
 
 TEST_CASE("The edge of the map is a wall", "[grid][actor]")
@@ -160,9 +166,9 @@ TEST_CASE("The edge of the map is a wall", "[grid][actor]")
 	Map map;
 	const Entity actor = map.AddActor(0, 0);
 	map.Hold(actor, Direction::Up, 1);
-	CHECK(map.Actor(actor).bumped);
+	CHECK(map.Motion(actor).bumped);
 	map.Hold(actor, Direction::Left, 1);
-	CHECK(map.Actor(actor).bumped);
+	CHECK(map.Motion(actor).bumped);
 	CHECK(map.Actor(actor).row == 0);
 }
 
@@ -172,14 +178,14 @@ TEST_CASE("Water blocks unless the actor does not list it", "[grid][actor]")
 	map.Put({1, 0}, 3);
 	const Entity walker = map.AddActor(0, 0);
 	map.Hold(walker, Direction::Right, 1);
-	CHECK(map.Actor(walker).bumped);
+	CHECK(map.Motion(walker).bumped);
 
 	const Entity swimmer = map.AddActor(0, 1);
 	map.Put({1, 1}, 3);
 	map.Actor(swimmer).blockedBy = kSolid;
 	map.Hold(swimmer, Direction::Right, 1);
-	CHECK_FALSE(map.Actor(swimmer).bumped);
-	CHECK(map.Actor(swimmer).stepping == Direction::Right);
+	CHECK_FALSE(map.Motion(swimmer).bumped);
+	CHECK(map.Motion(swimmer).stepping == Direction::Right);
 }
 
 TEST_CASE("A one-way cell is entered only the way it allows", "[grid][actor]")
@@ -188,15 +194,15 @@ TEST_CASE("A one-way cell is entered only the way it allows", "[grid][actor]")
 	map.Put({2, 1}, 4); // ledge: enter moving down
 	const Entity above = map.AddActor(2, 0);
 	map.Hold(above, Direction::Down, 1);
-	CHECK_FALSE(map.Actor(above).bumped);
+	CHECK_FALSE(map.Motion(above).bumped);
 
 	const Entity side = map.AddActor(1, 1);
 	map.Hold(side, Direction::Right, 1);
-	CHECK(map.Actor(side).bumped);
+	CHECK(map.Motion(side).bumped);
 
 	const Entity below = map.AddActor(2, 2);
 	map.Hold(below, Direction::Up, 1);
-	CHECK(map.Actor(below).bumped);
+	CHECK(map.Motion(below).bumped);
 }
 
 TEST_CASE("A game's own flag does not block", "[grid][actor]")
@@ -205,7 +211,7 @@ TEST_CASE("A game's own flag does not block", "[grid][actor]")
 	map.Put({1, 0}, 5);
 	const Entity actor = map.AddActor(0, 0);
 	map.Hold(actor, Direction::Right, 1);
-	CHECK_FALSE(map.Actor(actor).bumped);
+	CHECK_FALSE(map.Motion(actor).bumped);
 	CHECK((CellFlags(map.registry, {1, 0}) & kFirstGameFlag) != 0);
 }
 
@@ -215,16 +221,16 @@ TEST_CASE("Solid actors block each other, standing or stepping in", "[grid][acto
 	const Entity walker = map.AddActor(0, 0);
 	const Entity standing = map.AddActor(1, 0);
 	map.Hold(walker, Direction::Right, 1);
-	CHECK(map.Actor(walker).bumped);
+	CHECK(map.Motion(walker).bumped);
 	CHECK(ActorAt(map.registry, {1, 0}) == standing);
 
 	// Two actors that ask for the same empty cell: the first to be updated gets it.
 	const Entity left = map.AddActor(3, 3);
 	const Entity right = map.AddActor(1, 3);
-	Request(map.Actor(left), Direction::Left);
-	Request(map.Actor(right), Direction::Right);
+	Request(map.registry, left, Direction::Left);
+	Request(map.registry, right, Direction::Right);
 	UpdateGridActors(map.registry, kStep);
-	CHECK(map.Actor(left).bumped != map.Actor(right).bumped);
+	CHECK(map.Motion(left).bumped != map.Motion(right).bumped);
 }
 
 TEST_CASE("A non-solid actor can be walked through", "[grid][actor]")
@@ -234,7 +240,7 @@ TEST_CASE("A non-solid actor can be walked through", "[grid][actor]")
 	const Entity ghost = map.AddActor(1, 0);
 	map.Actor(ghost).solid = false;
 	map.Hold(walker, Direction::Right, 1);
-	CHECK_FALSE(map.Actor(walker).bumped);
+	CHECK_FALSE(map.Motion(walker).bumped);
 }
 
 TEST_CASE("The cell in front moves on while stepping", "[grid][actor]")
@@ -242,9 +248,9 @@ TEST_CASE("The cell in front moves on while stepping", "[grid][actor]")
 	Map map;
 	const Entity actor = map.AddActor(0, 0);
 	map.Hold(actor, Direction::Right, 1);
-	CHECK(CellInFront(map.Actor(actor)) == Cell{2, 0});
+	CHECK(CellInFront(map.Actor(actor), map.Motion(actor)) == Cell{2, 0});
 	map.Hold(actor, Direction::None, 20);
-	CHECK(CellInFront(map.Actor(actor)) == Cell{2, 0});
+	CHECK(CellInFront(map.Actor(actor), map.Motion(actor)) == Cell{2, 0});
 }
 
 TEST_CASE("Without a map nothing moves and nothing breaks", "[grid][actor]")
@@ -253,9 +259,9 @@ TEST_CASE("Without a map nothing moves and nothing breaks", "[grid][actor]")
 	const Entity entity = registry.Create();
 	registry.Add<Transform>(entity, Position{5.0f, 5.0f});
 	registry.Add<GridActor>(entity, GridActor{});
-	Request(registry.GetComponent<GridActor>(entity), Direction::Right);
+	Request(registry, entity, Direction::Right);
 	UpdateGridActors(registry, kStep);
-	CHECK(registry.GetComponent<GridActor>(entity).bumped);
+	CHECK(registry.GetComponent<GridMotion>(entity).bumped);
 	CHECK(registry.GetComponent<Transform>(entity).position.x == 5.0f);
 }
 
@@ -297,9 +303,9 @@ TEST_CASE("A negative frame time moves nothing backwards", "[grid][actor]")
 {
 	Map map;
 	const Entity actor = map.AddActor(0, 0);
-	Request(map.Actor(actor), Direction::Right);
+	Request(map.registry, actor, Direction::Right);
 	UpdateGridActors(map.registry, -1.0f);
-	CHECK(map.Actor(actor).progress >= 0.0f);
+	CHECK(map.Motion(actor).progress >= 0.0f);
 	CHECK(map.Actor(actor).column == 0);
 }
 
@@ -307,10 +313,10 @@ TEST_CASE("A huge frame stops at the wall, and a huge frame on a long map is cap
 {
 	Map map;
 	const Entity actor = map.AddActor(0, 0);
-	Request(map.Actor(actor), Direction::Right);
+	Request(map.registry, actor, Direction::Right);
 	UpdateGridActors(map.registry, 10.0f);
 	CHECK(map.Actor(actor).column == 4);
-	CHECK(map.Actor(actor).bumped);
+	CHECK(map.Motion(actor).bumped);
 
 	// A map of 40 columns: 10 s at 4 cells per second would be 40 cells, but one update finishes at most 8 steps.
 	auto& layer = map.registry.GetComponent<TileLayer>(map.layer);
@@ -319,8 +325,34 @@ TEST_CASE("A huge frame stops at the wall, and a huge frame on a long map is cap
 		SetTile(layer, {column, 0}, 1);
 	const Entity runner = map.AddActor(0, 0);
 	map.registry.GetComponent<GridActor>(actor).solid = false;
-	Request(map.Actor(runner), Direction::Right);
+	Request(map.registry, runner, Direction::Right);
 	UpdateGridActors(map.registry, 10.0f);
 	CHECK(map.Actor(runner).column <= 8);
 	CHECK(map.Actor(runner).column >= 1);
+}
+
+TEST_CASE("GridMotion is added by Request, and an actor that never moved counts as standing", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(1, 1);
+	CHECK_FALSE(map.registry.HasComponent<GridMotion>(actor));
+	CHECK(MotionOf(map.registry, actor).stepping == Direction::None);
+	CHECK(CanStep(map.registry, actor, Direction::Right));
+
+	Request(map.registry, actor, Direction::Right, true);
+	REQUIRE(map.registry.HasComponent<GridMotion>(actor));
+	CHECK(map.registry.GetComponent<GridMotion>(actor).wanted == Direction::Right);
+	CHECK(map.registry.GetComponent<GridMotion>(actor).running);
+
+	const Entity notAnActor = map.registry.Create();
+	Request(map.registry, notAnActor, Direction::Right);
+	CHECK_FALSE(map.registry.HasComponent<GridMotion>(notAnActor)); // nothing to move
+}
+
+TEST_CASE("UpdateGridActors gives every actor a GridMotion", "[grid][actor]")
+{
+	Map map;
+	const Entity actor = map.AddActor(1, 1);
+	UpdateGridActors(map.registry, kStep);
+	CHECK(map.registry.HasComponent<GridMotion>(actor));
 }

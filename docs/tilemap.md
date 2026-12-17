@@ -88,10 +88,15 @@ scheduler.Add(Phase::Update, "GridActors", engine::grid::GridActorSystem);
 void WalkInput(World& world, const FrameContext& context)
 {
 	// ... pick a Direction from the keys or gamepad, then:
-	Request(world.registry.GetComponent<GridActor>(player), direction, running);   // each update the key is held; Direction::None to stand
+	Request(world.registry, player, direction, running);   // each update the key is held; Direction::None to stand
 }
 ```
 
+- `GridActor` holds what a scene saves (cell, facing, speeds, `solid`, `blockedBy`). What changes every update is in a
+  separate runtime component, `GridMotion`, which `Request` or `UpdateGridActors` adds: the game writes only `wanted`
+  and `running` (through `Request`); `bumped`, `arrived`, `stepping` and `progress` are the system's, read them with
+  `registry.TryGetComponent<GridMotion>(e)` or `MotionOf(registry, e)`. An actor that has never moved has no
+  `GridMotion` and counts as standing.
 - A step is asked for with `Request`, once per update while the input is held. Asked while standing, the actor
   turns to face that way and starts the step if the map allows it; otherwise it only turns and `bumped` is set (for
   a bump sound or animation). A step in progress always finishes, so a tap moves exactly one cell.
@@ -158,7 +163,7 @@ tree as a column of tiles in a y-sorted layer and the character passes behind it
 
 ```cpp
 const auto path = grid::FindPath(world.registry, grid::CellOf(npc), target);   // cells to step on, not the start
-if (!path.empty()) grid::Request(npc, grid::DirectionTo(grid::CellOf(npc), path.front()));
+if (!path.empty()) grid::Request(world.registry, npc, grid::DirectionTo(grid::CellOf(npc), path.front()));
 
 if (grid::SeesInFacing(world.registry, grid::CellOf(trainer), trainer.facing, 5, grid::CellOf(player)))
     StartBattle();

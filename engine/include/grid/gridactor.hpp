@@ -26,7 +26,10 @@ namespace engine::ecs
 // (game/gridmovement.hpp) is separate and unchanged.
 namespace engine::grid
 {
-	// A character on a tile map. Place it with column and row; the system keeps its Transform on its cell.
+	// A character on a tile map: where it stands and how it moves. These are the settings a scene saves; nothing here
+	// changes while the game runs except column, row and facing, which the system moves as the actor steps. Place it
+	// with column and row; the system keeps its Transform on its cell. What changes every update (the step asked for,
+	// what happened, the step in progress) is in GridMotion.
 	struct GridActor
 	{
 		int column = 0; // the cell it stands on, or the one it is leaving while it steps
@@ -37,26 +40,39 @@ namespace engine::grid
 		bool solid = true;     // other actors cannot step onto its cell (or the one it is stepping to)
 		// Flags (tilemap::TileFlag, and the game's own) that stop this actor. A swimmer clears kWater.
 		std::uint32_t blockedBy = tilemap::kSolid | tilemap::kWater;
+	};
 
-		// What the game sets each update before UpdateGridActors; the system clears it.
+	// Component (runtime, not saved in scenes): the moving part of a GridActor. It is added to an actor by Request
+	// (registry form) or by UpdateGridActors, so an actor that has never moved has none and counts as standing.
+	// Which side writes what is the point of the split:
+	//   - the game writes `wanted` and `running`, through Request, each update before UpdateGridActors;
+	//   - UpdateGridActors writes the rest, and the game only reads it.
+	struct GridMotion
+	{
+		// Written by the game; the system clears `wanted` each update.
 		Direction wanted = Direction::None; // the way to step, or None to stand
 		bool running = false;               // use runSpeed
 
-		// What the system reports, valid after UpdateGridActors until the next one.
+		// Written by the system, valid after UpdateGridActors until the next one.
 		bool bumped = false;  // the step that was asked for was blocked (facing still turned that way)
 		bool arrived = false; // it finished a step into a new cell during this update
-
-		// A step in progress. Read-only for a game: stepping is None when standing.
-		Direction stepping = Direction::None;
-		float progress = 0.0f; // 0 to 1 through the step
+		Direction stepping = Direction::None; // the step in progress, None when standing
+		float progress = 0.0f;                // 0 to 1 through the step
 	};
 
 	// Asks for a step in direction (None to stand still). Held input calls it every update.
-	constexpr void Request(GridActor& actor, Direction direction, bool run = false) noexcept
+	constexpr void Request(GridMotion& motion, Direction direction, bool run = false) noexcept
 	{
-		actor.wanted = direction;
-		actor.running = run;
+		motion.wanted = direction;
+		motion.running = run;
 	}
+
+	// The same for an entity with a GridActor, adding its GridMotion if it has none. Does nothing for an entity
+	// without a GridActor. Do not call it inside Each over GridMotion or GridActor (it may add a component).
+	void Request(ecs::Registry& registry, ecs::Entity entity, Direction direction, bool run = false);
+
+	// The entity's GridMotion, or a standing one (all defaults) if it has none.
+	[[nodiscard]] GridMotion MotionOf(ecs::Registry& registry, ecs::Entity entity);
 
 	// The cell one step from (column, row) in direction.
 	[[nodiscard]] constexpr tilemap::Cell Neighbour(tilemap::Cell cell, Direction direction) noexcept
@@ -83,10 +99,10 @@ namespace engine::grid
 	{
 		return {actor.column, actor.row};
 	}
-	[[nodiscard]] constexpr tilemap::Cell CellInFront(const GridActor& actor) noexcept
+	[[nodiscard]] constexpr tilemap::Cell CellInFront(const GridActor& actor, const GridMotion& motion) noexcept
 	{
 		const tilemap::Cell from =
-		    actor.stepping == Direction::None ? CellOf(actor) : Neighbour(CellOf(actor), actor.stepping);
+		    motion.stepping == Direction::None ? CellOf(actor) : Neighbour(CellOf(actor), motion.stepping);
 		return Neighbour(from, actor.facing);
 	}
 
@@ -122,8 +138,10 @@ namespace engine::grid
 
 	// Where a standing or stepping actor is, in world pixels (its cell's top-left, moved along the step), for a map
 	// laid out as grid.
-	[[nodiscard]] graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor) noexcept;
+	[[nodiscard]] graphics::Position ActorPosition(const tilemap::MapGrid& grid, const GridActor& actor,
+	                                               const GridMotion& motion) noexcept;
 
 	// The middle of the actor's cell (moved along its step): what a camera follows.
-	[[nodiscard]] graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor) noexcept;
+	[[nodiscard]] graphics::Position ActorCentre(const tilemap::MapGrid& grid, const GridActor& actor,
+	                                             const GridMotion& motion) noexcept;
 } // namespace engine::grid
