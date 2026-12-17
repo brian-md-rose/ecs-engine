@@ -14,6 +14,13 @@ namespace engine::input
 	[[nodiscard]] std::string_view KeyName(Key key) noexcept;
 	[[nodiscard]] std::optional<Key> FindKey(std::string_view name) noexcept;
 
+	// What to show a player for a key, upper case like PadButtonLabel to suit a pixel font: "SPACE", "PAGE UP", "ESC",
+	// "1" (not "NUM1"), "W". Unlike KeyName this is for display only, so do not save it; FindKeyByLabel reads it back
+	// (any case) for a text field, and the pair round-trips for every key. A game that needs another language or
+	// wording can keep its own table keyed by Key.
+	[[nodiscard]] std::string_view KeyLabel(Key key) noexcept;
+	[[nodiscard]] std::optional<Key> FindKeyByLabel(std::string_view label) noexcept;
+
 	[[nodiscard]] std::string_view PadButtonName(PadButton button) noexcept;
 	[[nodiscard]] std::optional<PadButton> FindPadButton(std::string_view name) noexcept;
 

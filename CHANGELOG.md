@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **`input::KeyLabel` and `input::FindKeyByLabel`** (`input/names.hpp`): player-facing text for a key ("SPACE", "PAGE UP", "ESC", "1"), upper case like `PadButtonLabel`, for a rebinding screen. `KeyName` stays the saved name.
+
 ## [0.21.0] - 2026-12-17
 
 ### Breaking changes for game projects
