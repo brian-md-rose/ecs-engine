@@ -313,7 +313,7 @@ namespace engine::graphics
 		if (!loaded.value) return {.graph = {}, .errors = {core::FormatError(file.generic_string(), loaded.error)}};
 		AnimatorGraphResult result = ParseAnimatorGraph(*loaded.value, resolver);
 		for (std::string& error : result.errors)
-			error = file.generic_string() + ": " + error;
+			error.insert(0, file.generic_string() + ": ");
 		return result;
 	}
 } // namespace engine::graphics
