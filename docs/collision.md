@@ -69,3 +69,5 @@ Items come in the registry's iteration order, which shifts as entities are creat
 ## Not here yet
 
 Nothing from the Release A collision list; what is left of Release A is benchmarks, counters and the Lifetime component.
+
+Gravity, drag and bounce for entities are in [physics.md](physics.md).

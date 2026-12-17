@@ -11,6 +11,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 - **Camera effects**: `CameraShake` (`graphics/camerashake.hpp`, trauma-style, seeded, writes `Camera::offset`), `CameraFollowOptions::deadZone` (default 0, so following is unchanged), and `ScreenFade::Flash(colour, seconds)`. See [docs/camera-effects.md](docs/camera-effects.md).
+- **Physics bodies** (`collision/physics.hpp`, Provisional): `Velocity`, `RigidBody` (gravity scale, drag, bounce, speed limit), optional `BodyContacts`, a `PhysicsWorld` resource and `PhysicsSystem`. Bodies move a pixel at a time against the tile grid and solids, so nothing tunnels. Registered for scenes and the editor. See [docs/physics.md](docs/physics.md). Bodies pushing each other is not done yet.
 - **Particles** (`ecs/particles.hpp`, Provisional): a `ParticleEmitter` component (rate, burst, life, speed, cone, size, colour fade, gravity) and `ParticleSystem` for the scheduler. Particles are ordinary entities with a circle `Shape`, so they draw with everything else; `ParticleSettings` holds the cap and the seeded random numbers. `ecs::Burst(registry, emitter, n)` fires a one-off. `ParticleEmitter` is registered for scenes and the editor. See [docs/particles.md](docs/particles.md).
 
 ## [0.20.0] - 2026-12-16
