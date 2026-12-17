@@ -1,0 +1,116 @@
+#include <catch2/catch_approx.hpp>
+#include <catch2/catch_test_macros.hpp>
+
+#include "collision/colliders.hpp"
+#include "collision/physics.hpp"
+#include "collision/platforms.hpp"
+#include "ecs/registry.hpp"
+#include "graphics/transform.hpp"
+
+using namespace engine;
+using namespace engine::collision;
+using Catch::Approx;
+
+namespace
+{
+	ecs::Entity Make(ecs::Registry& r, float x, float y, float w, float h)
+	{
+		const ecs::Entity e = r.Create();
+		r.Add<graphics::Transform>(e, graphics::Transform{.position = {x, y}});
+		r.Add<Collider>(e, Collider{ColliderKind::Box, 0, 0, w, h, 0, 0});
+		return e;
+	}
+
+	float X(ecs::Registry& r, ecs::Entity e)
+	{
+		return r.GetComponent<graphics::Transform>(e).position.x;
+	}
+} // namespace
+
+TEST_CASE("A moving platform carries riders and pushes bodies in its way", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{0, 100, 40, 8}, false});
+	const ecs::Entity rider = Make(r, 10, 92, 8, 8); // standing on the platform
+	r.Add<PlatformRider>(rider);
+	const ecs::Entity ball = Make(r, 44, 96, 8, 8); // beside the platform's right edge
+	r.Add<Velocity>(ball, Velocity{});
+	r.Add<RigidBody>(ball, RigidBody{});
+	const ecs::Entity bystander = Make(r, 200, 92, 8, 8); // no RigidBody or PlatformRider: left alone
+	r.GetComponent<graphics::Transform>(bystander).position.x = 40.5f;
+
+	const auto crushed = MovePlatform(r, physics, 0, 6, 0);
+	CHECK(crushed.empty());
+	CHECK(physics.solids[0].box.x == 6);
+	CHECK(X(r, rider) == Approx(16.0f));
+	CHECK(X(r, ball) >= 46.0f); // pushed clear of the platform's new right edge (46)
+	CHECK(X(r, bystander) == Approx(40.5f));
+	CHECK(MovePlatform(r, physics, 5, 1, 0).empty()); // no such solid
+}
+
+TEST_CASE("A platform crushes a body that has nowhere to go", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{0, 100, 20, 8}, false});
+	physics.solids.push_back(Solid{{30, 90, 10, 30}, false}); // a wall
+	const ecs::Entity ball = Make(r, 22, 96, 8, 8);           // between the platform and the wall
+	r.Add<PlatformRider>(ball);
+	const auto crushed = MovePlatform(r, physics, 0, 4, 0);
+	REQUIRE(crushed.size() == 1);
+	CHECK(crushed[0] == ball);
+}
+
+TEST_CASE("PushMove shoves a crate, a chain of crates, and stops at a wall", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{60, 0, 10, 200}, false}); // wall at x 60
+	const ecs::Entity player = Make(r, 0, 0, 8, 16);
+	const ecs::Entity a = Make(r, 10, 0, 8, 8);
+	const ecs::Entity b = Make(r, 18, 0, 8, 8);
+	r.Add<Pushable>(a);
+	r.Add<Pushable>(b);
+
+	CHECK_FALSE(PushMove(r, physics, player, 5.0f).right);
+	CHECK(X(r, player) == Approx(5.0f));
+	CHECK(X(r, a) == Approx(13.0f)); // shoved ahead of the player (right edge 13)
+	CHECK(X(r, b) == Approx(21.0f)); // and it shoved the next one
+}
+
+TEST_CASE("PushMove keeps the fraction, and a crate against a wall blocks the pusher", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{60, 0, 10, 200}, false});
+	const ecs::Entity player = Make(r, 40, 0, 8, 16);
+	const ecs::Entity crate = Make(r, 50, 0, 8, 8); // 50..58, wall at 60
+	r.Add<Pushable>(crate);
+
+	CHECK_FALSE(PushMove(r, physics, player, 4.0f).right); // the crate is shoved to the wall, no further
+	CHECK(X(r, crate) <= 52.0f);
+	const Contacts hit = PushMove(r, physics, player, 20.0f);
+	CHECK(hit.right);
+	CHECK(X(r, crate) == Approx(52.0f));
+	CHECK(X(r, player) == Approx(44.0f));
+	// pushing the other way moves freely
+	CHECK_FALSE(PushMove(r, physics, player, -3.5f).left);
+	CHECK(X(r, player) == Approx(40.5f));
+}
+
+TEST_CASE("PushMove stops when too many crates are in a row", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	const ecs::Entity player = Make(r, 0, 0, 8, 8);
+	for (int i = 0; i < 4; ++i)
+	{
+		const ecs::Entity crate = Make(r, 8.0f + 8.0f * static_cast<float>(i), 0, 8, 8);
+		r.Add<Pushable>(crate);
+	}
+	CHECK(PushMove(r, physics, player, 3.0f, 3).right); // four in a row is more than 3
+	CHECK(X(r, player) == Approx(0.0f));
+	CHECK_FALSE(PushMove(r, physics, player, 3.0f, 4).right);
+	CHECK(X(r, player) == Approx(3.0f));
+}
