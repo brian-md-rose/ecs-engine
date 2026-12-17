@@ -41,7 +41,7 @@ namespace engine::ecs
 			transform.position = {particle.centre.x - radius, particle.centre.y - radius};
 		}
 
-		Particle Spawn(const ParticleEmitter& emitter, graphics::Position at, core::Random& random)
+		Particle Spawn(const ParticleEmitter& emitter, graphics::Position at, core::Random& random, Entity owner)
 		{
 			constexpr float kDegrees = std::numbers::pi_v<float> / 180.0f;
 			const float angle = (emitter.angle + (random.Unit() - 0.5f) * emitter.spread) * kDegrees;
@@ -55,7 +55,19 @@ namespace engine::ecs
 			particle.startRadius = Between(random, emitter.sizeMin, emitter.sizeMax) * 0.5f;
 			particle.endScale = emitter.endScale;
 			particle.life = std::max(0.001f, Between(random, emitter.lifeMin, emitter.lifeMax));
+			particle.owner = owner;
 			return particle;
+		}
+
+		void CreateParticle(Registry& registry, const Particle& particle, std::uint8_t layer)
+		{
+			const Entity entity = registry.Create();
+			graphics::Transform transform;
+			graphics::Shape shape{.kind = graphics::ShapeKind::Circle, .layer = layer};
+			Apply(particle, transform, shape);
+			registry.Add<Particle>(entity, particle);
+			registry.Add<graphics::Transform>(entity, transform);
+			registry.Add<graphics::Shape>(entity, shape);
 		}
 	} // namespace
 
@@ -72,6 +84,11 @@ namespace engine::ecs
 		registry.Each<Particle, graphics::Transform, graphics::Shape>(
 		    [&](Entity entity, Particle& particle, graphics::Transform& transform, graphics::Shape& shape)
 		{
+			if (!particle.owner.IsNull() && !registry.IsAlive(particle.owner))
+			{
+				commands.Destroy(entity);
+				return;
+			}
 			particle.age += step;
 			if (particle.age >= particle.life)
 			{
@@ -99,7 +116,7 @@ namespace engine::ecs
 		const float step = static_cast<float>(dt);
 		int room = settings.maxParticles - alive;
 		registry.Each<ParticleEmitter, graphics::Transform>(
-		    [&](Entity, ParticleEmitter& emitter, const graphics::Transform& transform)
+		    [&](Entity self, ParticleEmitter& emitter, const graphics::Transform& transform)
 		{
 			int owed = std::max(0, emitter.burst);
 			emitter.burst = 0;
@@ -116,19 +133,41 @@ namespace engine::ecs
 			}
 			for (int i = 0; i < owed && room > 0; ++i, --room)
 			{
-				spawns.push_back({Spawn(emitter, transform.position, settings.random), emitter.layer});
+				spawns.push_back(
+				    {Spawn(emitter, transform.position, settings.random, emitter.ownParticles ? self : Entity::Null),
+				     emitter.layer});
 			}
 		});
 		for (const Spawned& s : spawns)
+			CreateParticle(registry, s.particle, s.layer);
+	}
+
+	int BurstAt(World& world, const ParticleEmitter& look, graphics::Position at, int count, Entity owner)
+	{
+		if (count <= 0) return 0;
+		if (!world.resources.Has<ParticleSettings>()) world.resources.Emplace<ParticleSettings>();
+		ParticleSettings& settings = world.resources.Get<ParticleSettings>();
+		int alive = 0;
+		world.registry.Each<Particle>([&](Entity, const Particle&)
 		{
-			const Entity entity = registry.Create();
-			graphics::Transform transform;
-			graphics::Shape shape{.kind = graphics::ShapeKind::Circle, .layer = s.layer};
-			Apply(s.particle, transform, shape);
-			registry.Add<Particle>(entity, s.particle);
-			registry.Add<graphics::Transform>(entity, transform);
-			registry.Add<graphics::Shape>(entity, shape);
-		}
+			++alive;
+		});
+		const int made = std::clamp(settings.maxParticles - alive, 0, count);
+		for (int i = 0; i < made; ++i)
+			CreateParticle(world.registry, Spawn(look, at, settings.random, owner), look.layer);
+		return made;
+	}
+
+	std::size_t ClearParticles(Registry& registry)
+	{
+		std::vector<Entity> doomed;
+		registry.Each<Particle>([&](Entity entity, const Particle&)
+		{
+			doomed.push_back(entity);
+		});
+		for (const Entity entity : doomed)
+			registry.Destroy(entity);
+		return doomed.size();
 	}
 
 	void ParticleSystem(World& world, const FrameContext& context)

@@ -1,7 +1,6 @@
 #include "effects.hpp"
 
 #include "components.hpp"
-#include "ecs/lifetime.hpp"
 #include "ecs/particles.hpp"
 #include "graphics/renderer2d.hpp"
 #include "graphics/transform.hpp"
@@ -18,30 +17,20 @@ namespace game
 		using engine::graphics::Position;
 		using engine::graphics::Transform;
 
-		constexpr int kSparkLifeUpdates = 40; // an emitter that has fired its burst is gone well before this
-
-		// A one-off burst at the middle of the tile whose top-left is topLeft. The emitter is a throwaway entity:
-		// it never emits steadily (active is false), fires `count` particles on the next update, and Lifetime
-		// removes it.
+		// A one-off burst at the middle of the tile whose top-left is topLeft. BurstAt needs no emitter entity, so
+		// there is nothing to clean up afterwards.
 		void SparkBurst(World& world, Position topLeft, int count, Color start, Color end, float speedMax)
 		{
-			auto& registry = world.registry;
-			const Entity emitter = registry.Create();
-			registry.Add<Transform>(emitter,
-			                        Transform{.position = {topLeft.x + kTileSize / 2, topLeft.y + kTileSize / 2}});
-			registry.Add<engine::ecs::ParticleEmitter>(
-			    emitter, engine::ecs::ParticleEmitter{.active = false,
-			                                          .lifeMin = 0.2f,
-			                                          .lifeMax = 0.45f,
-			                                          .speedMin = 8.0f,
-			                                          .speedMax = speedMax,
-			                                          .sizeMin = 1.0f,
-			                                          .sizeMax = 2.0f,
-			                                          .startColor = start,
-			                                          .endColor = end,
-			                                          .layer = static_cast<std::uint8_t>(kHudLayer - 1)});
-			registry.Add<engine::ecs::Lifetime>(emitter, engine::ecs::Lifetime{.updates = kSparkLifeUpdates});
-			engine::ecs::Burst(registry, emitter, count);
+			const engine::ecs::ParticleEmitter look{.lifeMin = 0.2f,
+			                                        .lifeMax = 0.45f,
+			                                        .speedMin = 8.0f,
+			                                        .speedMax = speedMax,
+			                                        .sizeMin = 1.0f,
+			                                        .sizeMax = 2.0f,
+			                                        .startColor = start,
+			                                        .endColor = end,
+			                                        .layer = static_cast<std::uint8_t>(kHudLayer - 1)};
+			engine::ecs::BurstAt(world, look, {topLeft.x + kTileSize / 2, topLeft.y + kTileSize / 2}, count);
 		}
 
 		// Where the player is, if there is one (tests and menus have none).
