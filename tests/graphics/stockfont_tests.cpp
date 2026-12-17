@@ -28,7 +28,11 @@ namespace
 TEST_CASE("The stock font has a picture for every printable ASCII character but the space", "[font][stock]")
 {
 	const PixelSheet sheet = StockFontSheet();
-	CHECK(sheet.sprites.size() == 94);
+	CHECK(sheet.Find(" ") == nullptr);
+	int ascii = 0;
+	for (const SheetSprite& sprite : sheet.sprites)
+		if (sprite.name.size() == 1) ++ascii;
+	CHECK(ascii == 94);
 	for (char c = '!'; c <= '~'; ++c)
 	{
 		const SheetSprite* sprite = sheet.Find(std::string(1, c));
@@ -36,7 +40,8 @@ TEST_CASE("The stock font has a picture for every printable ASCII character but 
 		CHECK(sprite->image.Width() == kStockGlyphWidth);
 		CHECK(sprite->image.Height() == kStockGlyphHeight);
 		bool ink = false;
-		for (int y = 0; y < sprite->image.Height(); ++y) ink = ink || RowHasInk(sprite->image, y);
+		for (int y = 0; y < sprite->image.Height(); ++y)
+			ink = ink || RowHasInk(sprite->image, y);
 		CHECK(ink);
 	}
 }
@@ -68,11 +73,12 @@ TEST_CASE("Lower-case letters are shorter than capitals, and g j p q y hang belo
 TEST_CASE("MakeStockFont gives a font and an atlas that lay text out", "[font][stock]")
 {
 	const StockFont stock = MakeStockFont();
-	CHECK(stock.font.GlyphCount() == 94);
+	CHECK(stock.font.GlyphCount() == StockFontSheet().sprites.size());
 	CHECK(stock.font.advance == kStockFontAdvance);
 	CHECK(stock.font.Glyph('h') != nullptr);
 	CHECK(stock.font.Glyph(' ') == nullptr);
-	CHECK(stock.font.GlyphOrPlaceholder(static_cast<char32_t>(0x416)) != nullptr); // the '?' picture
+	CHECK(stock.font.GlyphOrPlaceholder(static_cast<char32_t>(0x416)) ==
+	      stock.font.Glyph('?')); // Cyrillic is not covered
 
 	std::vector<GlyphQuad> quads;
 	LayoutText(stock.font, "Hello, world", {0.0f, 0.0f}, 1, quads);
@@ -90,4 +96,40 @@ TEST_CASE("MakeStockFont gives a font and an atlas that lay text out", "[font][s
 	for (int y = 0; y < drawn.Height(); ++y)
 		for (int x = 0; x < drawn.Width(); ++x)
 			CHECK(stock.atlas.image.At(h->x + x, h->y + y) == drawn.At(x, y));
+}
+
+TEST_CASE("The stock font covers the Latin-1 letters and the punctuation Spanish and French need", "[font][stock]")
+{
+	const StockFont stock = MakeStockFont();
+	// Every accented letter of Latin-1, ¡ ¿ « » ß, the typographic quotes and dashes, the ellipsis and the euro.
+	const std::u32string wanted =
+	    U"ÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüýÿ¡¿«»ßÆæÐðØøÞþŒœŸ°±×÷£¥¢§µ¶·ªº¹²³´¨¸"
+	    U"\u2018\u2019\u201A\u201C\u201D\u201E\u2013\u2014\u2026\u2022\u20AC";
+	for (const char32_t c : wanted)
+		CHECK(stock.font.Glyph(c) != nullptr);
+	CHECK(stock.font.Glyph(static_cast<char32_t>(0x00A0)) == nullptr); // no-break space is not drawn
+}
+
+TEST_CASE("Accented letters keep the baseline of the letter they are made from", "[font][stock]")
+{
+	const PixelSheet sheet = StockFontSheet();
+	const auto glyph = [&](const char* utf8) -> const Image&
+	{
+		return sheet.Find(utf8)->image;
+	};
+	// The lower-case accents sit above the x-height; the base letter still starts at row 2.
+	CHECK(RowHasInk(glyph("\xC3\xA9"), 0)); // é
+	CHECK(RowHasInk(glyph("\xC3\xA9"), 1));
+	CHECK(RowHasInk(glyph("\xC3\xA9"), 6));
+	CHECK_FALSE(RowHasInk(glyph("\xC3\xA9"), 7));
+	// A capital keeps its bottom row on row 6 and puts the accent on row 0.
+	CHECK(RowHasInk(glyph("\xC3\x89"), 0)); // É
+	CHECK(RowHasInk(glyph("\xC3\x89"), 6));
+	CHECK_FALSE(RowHasInk(glyph("\xC3\x89"), 7));
+	// Ç and ç have a cedilla below the line; ñ and Ñ do not.
+	CHECK(RowHasInk(glyph("\xC3\x87"), 8));
+	CHECK(RowHasInk(glyph("\xC3\xA7"), 8));
+	CHECK_FALSE(RowHasInk(glyph("\xC3\xB1"), 8));
+	// An accented i has no dot of its own on row 0 beyond the accent mark: it is not the same as plain i.
+	CHECK_FALSE(SameImage(glyph("\xC3\xAD"), sheet.Find("i")->image)); // í
 }

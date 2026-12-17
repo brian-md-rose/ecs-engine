@@ -138,7 +138,10 @@ scale)` gives the size the text will take, which is how the demo works out each 
 ## The stock font
 
 A game with no font of its own yet can use the one the engine carries (`graphics/stockfont.hpp`): the printable ASCII
-characters, capitals and lower case, in a 5 x 7 face with descenders (advance 6, line height 10).
+characters, capitals and lower case, in a 5 x 7 face with descenders (advance 6, line height 10), plus most of Latin-1:
+the accented letters (`À` to `ÿ`, `Ÿ`), `ñ`, `ç`, `ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ ·`, the
+quotes `‘ ’ ‚ “ ” „`, the dashes `–` and `—`, `•`, `…` and `€`. Spanish, French, German, Portuguese and Italian text
+shows without a font of the game's own.
 
 ```cpp
 auto stock = graphics::MakeStockFont();
@@ -148,7 +151,9 @@ renderer2d.SetFont(stock.font);
 
 A game that also has sprites packs them with the font: `StockFontSheet()` is a `PixelSheet` of one sprite per
 character, named by it, which goes through `PackAtlas` and `GlyphNameCodePoint` like a font sheet (see
-[pixel-sheets.md](pixel-sheets.md)). It has no accents or other scripts; a game that needs them draws its own sheet.
+[pixel-sheets.md](pixel-sheets.md)). It has no Greek, Cyrillic or other scripts, and not the no-break space, soft hyphen, `© ® ¤ ¦ ¬ ¯ ¼ ½ ¾`; a game that
+needs them draws its own sprites, and a sprite of the same name replaces the stock one in a `SpriteLibrary`. A capital
+with an accent is one row shorter than a plain capital (the accent takes the top row of the 5 x 9 cell).
 
 ## A draw list for screens redrawn every frame
 
