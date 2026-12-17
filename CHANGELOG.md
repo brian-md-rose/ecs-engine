@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Camera effects**: `CameraShake` (`graphics/camerashake.hpp`, trauma-style, seeded, writes `Camera::offset`), `CameraFollowOptions::deadZone` (default 0, so following is unchanged), and `ScreenFade::Flash(colour, seconds)`. See [docs/camera-effects.md](docs/camera-effects.md).
 - **Particles** (`ecs/particles.hpp`, Provisional): a `ParticleEmitter` component (rate, burst, life, speed, cone, size, colour fade, gravity) and `ParticleSystem` for the scheduler. Particles are ordinary entities with a circle `Shape`, so they draw with everything else; `ParticleSettings` holds the cap and the seeded random numbers. `ecs::Burst(registry, emitter, n)` fires a one-off. `ParticleEmitter` is registered for scenes and the editor. See [docs/particles.md](docs/particles.md).
 - **Animator state graph** (`graphics/animator.hpp`, Provisional): an `Animator` component runs a shared `AnimatorGraph` of states (each a `Clip`) and transitions with parameter conditions (`Greater`, `Less`, `Equal`, `IsTrue`, `Trigger`, ...), optional exit times, and `AnimatorStateChanged` events. `AnimatorSystem` picks the clip; `AnimationSystem` draws it. Runtime only (built in code, not saved in scenes). See [docs/animator.md](docs/animator.md).
 
