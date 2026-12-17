@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "core/utf8.hpp"
 #include "graphics/stockfont.hpp"
 
 namespace
@@ -135,4 +136,30 @@ TEST_CASE("Accented letters keep the baseline of the letter they are made from",
 	for (int y = 2; y <= 8; ++y)
 		for (int x = 0; x < i.Width(); ++x)
 			CHECK(iAcute.At(x, y) == i.At(x, y));
+}
+
+TEST_CASE("Every accented capital and small letter keeps its baseline and shows its accent", "[font][stock]")
+{
+	const PixelSheet sheet = StockFontSheet();
+	const auto has = [&](char32_t c) -> const Image&
+	{
+		std::string name;
+		engine::core::AppendUtf8(name, c);
+		return sheet.Find(name)->image;
+	};
+	// Latin-1 letters with an accent, not the ones drawn whole (Æ Ð × Ø Þ ß and their small forms, ÷).
+	const auto drawnWhole = [](char32_t c)
+	{ return c == 0xC6 || c == 0xD0 || c == 0xD7 || c == 0xD8 || c == 0xDE || c == 0xDF; };
+	for (char32_t capital = 0xC0; capital <= 0xDD; ++capital)
+	{
+		if (drawnWhole(capital)) continue;
+		const Image& big = has(capital);
+		const Image& small = has(capital + 0x20);
+		CHECK(RowHasInk(big, 6));
+		if (capital != 0xC7) CHECK_FALSE(RowHasInk(big, 7));
+		CHECK(RowHasInk(small, 6));
+		if (capital != 0xC7) CHECK(RowHasInk(big, 0)); // the accent
+		if (capital != 0xC7) CHECK((RowHasInk(small, 0) || RowHasInk(small, 1)));
+		CHECK_FALSE(SameImage(big, small));
+	}
 }

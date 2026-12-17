@@ -10,7 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Changed
-- **The stock font covers most of Latin-1** (`graphics/stockfont.hpp`): accented letters (`À` to `ÿ`, `Ÿ`), `ñ ç ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ ·`, curly quotes, `–` `—`, `•`, `…` and `€`, so Spanish and French text shows without a hand-drawn font. `StockFontSheet()` now returns more than 94 sprites (ASCII first, then the rest, named by their UTF-8 characters), so code that counted them must not assume 94. Not covered: no-break space, soft hyphen, `© ® ¤ ¦ ¬ ¯ ¼ ½ ¾`, Greek and Cyrillic. A game's own sprite of the same name still replaces a stock glyph in a `SpriteLibrary`.
+- **The stock font covers most of Latin-1** (`graphics/stockfont.hpp`): accented letters (`À` to `ÿ`, `Ÿ`), `ñ ç ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ · ª º ¨ ´ ¸ ¹ ² ³`, curly quotes, `–` `—`, `•`, `…` and `€`, so Spanish and French text shows without a hand-drawn font. `StockFontSheet()` now returns more than 94 sprites (ASCII first, then the rest, named by their UTF-8 characters), so code that counted them must not assume 94. Not covered: no-break space, soft hyphen, `© ® ¤ ¦ ¬ ¯ ¼ ½ ¾`, Greek and Cyrillic. A game's own sprite of the same name still replaces a stock glyph in a `SpriteLibrary`.
 
 ## [0.21.0] - 2026-12-17
 

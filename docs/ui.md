@@ -139,7 +139,7 @@ scale)` gives the size the text will take, which is how the demo works out each 
 
 A game with no font of its own yet can use the one the engine carries (`graphics/stockfont.hpp`): the printable ASCII
 characters, capitals and lower case, in a 5 x 7 face with descenders (advance 6, line height 10), plus most of Latin-1:
-the accented letters (`À` to `ÿ`, `Ÿ`), `ñ`, `ç`, `ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ ·`, the
+the accented letters (`À` to `ÿ`, `Ÿ`), `ñ`, `ç`, `ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ · ª º ¨ ´ ¸ ¹ ² ³`, the
 quotes `‘ ’ ‚ “ ” „`, the dashes `–` and `—`, `•`, `…` and `€`. Spanish, French, German, Portuguese and Italian text
 shows without a font of the game's own.
 
