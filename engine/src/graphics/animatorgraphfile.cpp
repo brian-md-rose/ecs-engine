@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <array>
-#include <cstdint>
 #include <cmath>
+#include <cstdint>
 #include <initializer_list>
 #include <map>
 
@@ -17,6 +17,8 @@ namespace engine::graphics
 		{
 			const ClipResolver& resolver;
 			std::vector<std::string> errors{};
+
+			explicit Parser(const ClipResolver& clipResolver) : resolver(clipResolver) {}
 
 			void Error(const std::string& where, const std::string& message)
 			{
@@ -245,7 +247,7 @@ namespace engine::graphics
 
 	AnimatorGraphResult ParseAnimatorGraph(const core::JsonValue& json, const ClipResolver& resolver)
 	{
-		Parser parser{.resolver = resolver};
+		Parser parser(resolver);
 		auto graph = std::make_shared<AnimatorGraph>();
 
 		if (parser.Object(json, "graph", {"entry", "states", "anyState"}) != nullptr)
