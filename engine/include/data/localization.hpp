@@ -34,6 +34,15 @@ namespace engine::data
 	class Localization
 	{
 	public:
+		Localization() = default;
+		// A copy has its own languages, so its cached pointers are re-pointed at them.
+		Localization(const Localization& other) { *this = other; }
+		Localization& operator=(const Localization& other);
+		// A move keeps the map's nodes, so the pointers stay right.
+		Localization(Localization&&) noexcept = default;
+		Localization& operator=(Localization&&) noexcept = default;
+		~Localization() = default;
+
 		// Reads every <language id>.json in folder (through the current AssetSource). Only if all of them are good
 		// does anything change; otherwise the languages already loaded stay and issues says what is wrong. Keys that
 		// the fallback language has and another lacks are warnings. The current language is kept if it is still

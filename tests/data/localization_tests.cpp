@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <memory>
+
 #include "core/assetsource.hpp"
 #include "data/localization.hpp"
 #include "memorysource.hpp"
@@ -180,4 +182,20 @@ TEST_CASE("Localization with no files is an error")
 	ecs::Issues issues;
 	CHECK_FALSE(text.Load("empty", issues));
 	CHECK_FALSE(issues.Ok());
+}
+
+TEST_CASE("A copy of Localization has its own strings")
+{
+	Fixture f;
+	REQUIRE(f.text.Load("t", f.issues));
+	f.text.SetLanguage("fr");
+	auto copy = std::make_unique<data::Localization>(f.text);
+	data::Localization other;
+	other = f.text;
+	f.text = data::Localization{}; // the source is emptied
+	CHECK(copy->Text("a") == "Commencer");
+	CHECK(other.Text("a") == "Commencer");
+	data::Localization moved(std::move(*copy));
+	copy.reset();
+	CHECK(moved.Text("a") == "Commencer");
 }

@@ -213,6 +213,18 @@ namespace engine::data
 		return found == language->byKey.end() ? nullptr : &found->second;
 	}
 
+	Localization& Localization::operator=(const Localization& other)
+	{
+		if (this == &other) return *this;
+		languages = other.languages;
+		current = other.current;
+		fallback = other.fallback;
+		generation = other.generation;
+		missing = other.missing;
+		Refresh();
+		return *this;
+	}
+
 	void Localization::Refresh()
 	{
 		const auto cur = languages.find(current);
