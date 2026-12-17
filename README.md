@@ -14,12 +14,14 @@ thin layer on top. See [docs/ROADMAP.md](docs/ROADMAP.md) for the phases.
 
 Every roadmap phase is done, up to **v0.21.0**. The game is playable from title screen to game over,
 with enemies, scoring, a HUD, sound effects and music, sprites, mouse, keyboard and gamepad menus, and
-levels that get harder as you go. Phases 0 to 9 built the engine and the game; Phases 10 to 12 added what a
-second game (Project Babel, see [docs/babel-support.md](docs/babel-support.md)) needs: JSON and a
-seeded random number generator, mouse and text, camera zoom and clipping, UI building blocks, display
-settings, gamepads and audio files with a mixer and music. Since then the engine has gained a type registry and JSON scenes (v0.6.0),
-an optional Dear ImGui overlay with Hierarchy and Inspector panels (v0.7.0), and a standalone editor with Play and Stop, a viewport and undo
-(v0.8.0). Later releases added the Assets, Console, Profiler and Build settings panels, docking, drag and drop from the Assets panel, and rotation and scale on `Transform` (v0.9.0). v0.14.0 adds rotate and scale gizmos, basic prefabs, tile tools for the maze, C++ extension points for a game's own Inspector widgets and commands, and a Game panel that runs the game beside the Viewport. See [docs/editor.md](docs/editor.md) and the [changelog](CHANGELOG.md).
+levels that get harder as you go. Phases 0 to 9 built the engine and the game; Phases 10 to 12 added the
+general-purpose pieces a larger game needs: JSON and a seeded random number generator, mouse and text,
+camera zoom and clipping, UI building blocks, display settings, gamepads, and audio files with a mixer and
+music. Since then the engine has gained a type registry and JSON scenes, a Dear ImGui editor (hierarchy,
+inspector, viewport and gizmos, prefabs, asset browser, tile-map and data-table tools, Play in editor),
+tile maps and maps, collision and physics bodies, particles, camera effects and zones, an animator state
+graph, localization, data tables, Lua scripting, and encrypted asset packs. See [docs/editor.md](docs/editor.md)
+and the [changelog](CHANGELOG.md) for each release.
 
 ## Versions and releases
 
@@ -67,6 +69,17 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 - **Editor** (optional, off by default, Windows only in CI): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
   ([editor](docs/editor.md)).
 - **Lua scripting** (on in this repo's own build, because Tangle Run's rules are in Lua; off by default when the engine is used as a dependency): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks, validated entity handles, input, time and logging bindings ([scripting](docs/scripting.md)).
+- **Maps, grid and collision**: `maps/` loads and switches maps with spawn points and warps; `grid/` has grid movement
+  (`GridActor` for what a scene saves, `GridMotion` for the moving part), pathfinding and wandering; `collision/`
+  has colliders, a broad phase, tile shapes, a mover and physics bodies (`Velocity`, `RigidBody`)
+  ([maps](docs/maps.md), [collision](docs/collision.md), [physics](docs/physics.md)).
+- **Effects and animation**: particle emitters ([particles](docs/particles.md)), camera shake, dead zone, fades and
+  room-based camera zones ([camera effects](docs/camera-effects.md)), an animator state graph
+  ([animator](docs/animator.md)), and a sequencer with tweens and easing ([sequencer](docs/sequencer.md)).
+- **Data and text**: data tables ([data tables](docs/data-tables.md)), localization with run-time language switching
+  ([localization](docs/localization.md)), and dialogue ([dialogue](docs/dialogue.md)).
+- **Asset packs**: the whole assets folder can ship as one tamper-checked, optionally encrypted `.pak`, built by the
+  `engine_pack` tool or the editor's Build settings ([asset packs](docs/asset-packs.md)).
 - **Platform**: an SDL3 window and an application loop with a fixed 60 Hz update and variable-rate
   rendering. SDL types stay out of the public headers.
 - **Input**: one `Input` aggregate per update holding the keyboard (a full PC key set, plus the UTF-8 text typed
@@ -89,7 +102,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 - **Gamepads**: up to four pads with hotplug, deadzones, button names by position and focus navigation in the UI
   ([gamepads](docs/gamepad.md)).
 - **Audio**: an SDL3 audio device that plays synthesised sound effects and sound files (`.wav`, and `.ogg` through the vendored
-  stb_vorbis), each at its own sample rate and channel count, mixed on three buses with live volumes, plus streamed looping music that
+  stb_vorbis), each at its own sample rate and channel count, mixed on named buses with live volumes and fades, plus streamed looping music that
   crossfades ([audio](docs/audio.md)).
 - **Debug panel** (F3): frames per second, draw time, entity counts per component and the
   time each system takes, drawn on screen with the bitmap font. The scheduler times every system.
@@ -134,10 +147,13 @@ the keys or pad buttons of whichever device you used last.
 
 ```
 engine/   static libraries (engine::core, engine::platform)
-  include/  application/ audio/ core/ debug/ ecs/ graphics/ grid/ input/ ui/
+  include/  application/ audio/ collision/ content/ core/ data/ debug/ ecs/ graphics/ grid/ input/ maps/ save/ sequence/ tilemap/ ui/
   src/
 devui/    engine::devui, Dear ImGui overlay host and performance widget (ENGINE_BUILD_DEVUI)
 editor/   engine::editor, the optional Dear ImGui editor (ENGINE_BUILD_EDITOR)
+scripting/  engine::scripting, the optional Lua module (ENGINE_BUILD_SCRIPTING)
+tools/    engine_pack, the asset-pack tool
+scripts/  release and packaging batch scripts
 game/     Tangle Run, the game executable
   assets/   mazes, levels, scenes, sprites, font and music, copied next to the executable on every build
   include/ src/
