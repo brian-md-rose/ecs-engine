@@ -100,6 +100,8 @@ namespace game
 		{
 		case Sfx::Eat:
 			options.pitchVariance = 0.04f;
+			options.maxInstances = 3; // fast eating overlaps, but not into a buzz
+			options.cooldownSeconds = 0.04f;
 			break;
 		case Sfx::PowerUp:
 		case Sfx::EnemyEaten:
