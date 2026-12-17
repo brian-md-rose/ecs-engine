@@ -2,10 +2,12 @@
 
 // Provisional: may change in a minor release (docs/api-stability.md).
 
+#include <optional>
 #include <vector>
 
 #include "collision/mover.hpp"
 #include "collision/tileshapes.hpp"
+#include "ecs/registry.hpp"
 
 namespace engine::ecs
 {
@@ -83,6 +85,19 @@ namespace engine::collision
 		// jittering forever.
 		float restSpeed = 24.0f;
 	};
+
+	// What FindWaterZone found.
+	struct WaterHit
+	{
+		ecs::Entity entity = ecs::Entity::Null; // the WaterZone's entity
+		WaterZone zone;                         // a copy of its settings
+		float depth = 0.0f;                     // share of the box under the zone, 0 to 1
+	};
+
+	// For a body that is not a PhysicsSystem body (a plain Body stepped by your own code): the water zone whose area
+	// holds the centre of `box`, first by entity order, with how much of the box is inside it. nullopt if none. Zones
+	// are read each call, so a zone whose Transform y or height changes every frame (a room that floods) is followed.
+	[[nodiscard]] std::optional<WaterHit> FindWaterZone(const ecs::Registry& registry, const PixelBox& box);
 
 	// Moves every Velocity + RigidBody entity that has a Transform by `dt` seconds: gravity, drag, speed limit, then the
 	// move, a whole pixel at a time against the tiles and solids when the entity has a Collider (a circle collides as

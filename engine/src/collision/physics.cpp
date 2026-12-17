@@ -187,3 +187,35 @@ namespace engine::collision
 		if (physics != nullptr) StepPhysics(world.registry, *physics, context.dt);
 	}
 } // namespace engine::collision
+
+namespace engine::collision
+{
+	std::optional<WaterHit> FindWaterZone(const ecs::Registry& registry, const PixelBox& box)
+	{
+		const float top = static_cast<float>(box.y);
+		const float bottom = static_cast<float>(box.Bottom());
+		const float centreX = static_cast<float>(box.x) + static_cast<float>(box.w) * 0.5f;
+		const float centreY = (top + bottom) * 0.5f;
+		for (const ecs::Entity entity : registry.AllEntities())
+		{
+			const WaterZone* zone = registry.TryGetComponent<WaterZone>(entity);
+			const graphics::Transform* at = registry.TryGetComponent<graphics::Transform>(entity);
+			if (zone == nullptr || at == nullptr || !(zone->width > 0.0f) || !(zone->height > 0.0f)) continue;
+			const float left = at->position.x;
+			const float zoneTop = at->position.y;
+			if (centreX < left || centreX >= left + zone->width || centreY < zoneTop || centreY >= zoneTop + zone->height)
+				continue;
+			WaterHit hit;
+			hit.entity = entity;
+			hit.zone = *zone;
+			hit.depth = 1.0f;
+			if (box.h > 0)
+			{
+				const float overlap = std::min(bottom, zoneTop + zone->height) - std::max(top, zoneTop);
+				hit.depth = std::clamp(overlap / static_cast<float>(box.h), 0.0f, 1.0f);
+			}
+			return hit;
+		}
+		return std::nullopt;
+	}
+} // namespace engine::collision

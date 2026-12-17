@@ -283,3 +283,47 @@ TEST_CASE("Submerged depth is the share of the body under the zone, and zero gra
 	CHECK(registry.GetComponent<Submerged>(body).depth == Approx(0.5f));
 	CHECK(registry.GetComponent<Velocity>(body).y == Approx(0.0f));
 }
+
+TEST_CASE("FindWaterZone finds the zone for a plain box and follows a rising level", "[collision][physics][water]")
+{
+	Registry registry;
+	const Entity water = registry.Create();
+	registry.Add<Transform>(water, Transform{.position = {0, 100}});
+	registry.Add<WaterZone>(water, WaterZone{.width = 100, .height = 50, .drag = 5.0f});
+	const PixelBox player{40, 90, 8, 16}; // centre y 98: just above the surface at 100
+
+	CHECK_FALSE(FindWaterZone(registry, player).has_value());
+	CHECK_FALSE(FindWaterZone(registry, PixelBox{300, 120, 8, 16}).has_value()); // beside the zone
+
+	const PixelBox wading{40, 96, 8, 16}; // centre y 104, 12 of 16 pixels under the surface
+	auto hit = FindWaterZone(registry, wading);
+	REQUIRE(hit.has_value());
+	CHECK(hit->entity == water);
+	CHECK(hit->zone.drag == Approx(5.0f));
+	CHECK(hit->depth == Approx(0.75f));
+
+	// The room floods: the Transform y and the height change every frame, and the next query sees it.
+	registry.GetComponent<Transform>(water).position.y = 80.0f;
+	registry.GetComponent<WaterZone>(water).height = 70.0f;
+	hit = FindWaterZone(registry, player);
+	REQUIRE(hit.has_value());
+	CHECK(hit->depth == Approx(1.0f));
+	registry.GetComponent<WaterZone>(water).width = 0.0f; // a zone with no area is ignored
+	CHECK_FALSE(FindWaterZone(registry, player).has_value());
+}
+
+TEST_CASE("A zone that rises under a PhysicsSystem body is followed step by step", "[collision][physics][water]")
+{
+	Registry registry;
+	PhysicsWorld physics;
+	const Entity water = registry.Create();
+	registry.Add<Transform>(water, Transform{.position = {0, 200}});
+	registry.Add<WaterZone>(water, WaterZone{.width = 100, .height = 100});
+	const Entity body = MakeBall(registry, 20.0f, 100.0f);
+	registry.Add<Submerged>(body, Submerged{});
+	StepPhysics(registry, physics, 1.0 / 60.0);
+	CHECK_FALSE(registry.GetComponent<Submerged>(body).inWater);
+	registry.GetComponent<Transform>(water).position.y = 90.0f; // the surface passes the body
+	StepPhysics(registry, physics, 1.0 / 60.0);
+	CHECK(registry.GetComponent<Submerged>(body).inWater);
+}

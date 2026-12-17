@@ -35,3 +35,8 @@ inside it: gravity is times `gravityScale` (default 0.25; 0 floats), `drag` is a
 component gets `inWater` and `depth` (the share of its collider under the zone, 0 to 1) each step, so the game can
 switch to swim controls, or lower its jump, without testing boxes itself. Zones are registered for scenes as
 `WaterZone`; `Submerged` is runtime only. Swimming itself (stroke and surfacing) is the game's, using `Velocity`.
+
+A body you step yourself (a plain `Body` in your own code, not a `PhysicsSystem` body) asks directly:
+`collision::FindWaterZone(registry, pixelBox)` returns the zone (a `WaterHit` with its entity, a copy of its settings and
+`depth`) whose area holds the box's centre, or nothing. Zones are read on every call, so a flooding room can change a
+zone's Transform y and height each frame.
