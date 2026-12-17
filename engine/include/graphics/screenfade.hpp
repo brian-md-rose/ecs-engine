@@ -52,6 +52,15 @@ namespace engine::graphics
 			if (seconds <= 0.0f) Settle(0.0f);
 		}
 
+		// A flash: the whole screen is `flashColor` at once, then fades away over `seconds`. For a hit, a lightning
+		// strike or a pickup. Replaces whatever fade was running.
+		void Flash(Color flashColor, float seconds) noexcept
+		{
+			color = flashColor;
+			Settle(1.0f);
+			FadeIn(seconds);
+		}
+
 		// Covers the screen at once, with no fade, e.g. to start a game from black.
 		void Cover() noexcept { Settle(1.0f); }
 

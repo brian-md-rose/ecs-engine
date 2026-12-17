@@ -11,7 +11,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 - **Localization** (`data/localization.hpp`, Provisional): `data::Localization` loads one JSON string table per language (`en.json`, `fr.json`, ...), switches language at run time with `SetLanguage`, falls back to a fallback language and then to the key, fills `{0}` placeholders with `Format`, and reports missing translations as warnings. UTF-8 text, loads through the `AssetSource`. See [docs/localization.md](docs/localization.md).
+- **Camera effects**: `CameraShake` (`graphics/camerashake.hpp`, trauma-style, seeded, writes `Camera::offset`), `CameraFollowOptions::deadZone` (default 0, so following is unchanged), and `ScreenFade::Flash(colour, seconds)`. See [docs/camera-effects.md](docs/camera-effects.md).
+- **Camera zones** (`graphics/camerazones.hpp`, Provisional): `CameraZones` splits the world into rooms and gives `FollowCamera` the limits of the room the target is in, gliding (or cutting) between rooms. See [docs/camera-effects.md](docs/camera-effects.md).
 - **Particles** (`ecs/particles.hpp`, Provisional): a `ParticleEmitter` component (rate, burst, life, speed, cone, size, colour fade, gravity) and `ParticleSystem` for the scheduler. Particles are ordinary entities with a circle `Shape`, so they draw with everything else; `ParticleSettings` holds the cap and the seeded random numbers. `ecs::Burst(registry, emitter, n)` fires a one-off. `ParticleEmitter` is registered for scenes and the editor. See [docs/particles.md](docs/particles.md).
+- **Audio mixer groups** (`audio/`, Provisional additions): a `Bus::Voice` bus for spoken lines, `AudioDevice::FadeBusVolume` / `IsBusFading` to fade any bus's volume over time (moved along in `Update()`), and per-sound limits in `PlayOptions` (`maxInstances`, `cooldownSeconds`, `limitKey`) with a `PlayCounters::limited` count of the plays they refuse. `Bus::Voice` is added after the existing buses, so their values do not change. See [docs/audio.md](docs/audio.md).
 
 ## [0.20.0] - 2026-12-16
 

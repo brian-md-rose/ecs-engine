@@ -3,7 +3,10 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 
 #include "audio/mixing.hpp"
@@ -99,6 +102,31 @@ namespace engine::audio
 		const auto busIndex = static_cast<std::size_t>(options.bus);
 		if (busIndex >= kBusCount) return;
 
+		// The per-sound limits (Provisional): too many of it playing, or one too soon after the last.
+		const std::uint64_t key =
+		    options.limitKey != 0 ? options.limitKey
+		                          : static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(sound.samples.data()));
+		if (options.maxInstances > 0)
+		{
+			std::size_t playing = 0;
+			for (const Voice& v : voices)
+			{
+				if (v.key == key && IsBusy(v)) ++playing;
+			}
+			if (!UnderInstanceLimit(playing, options.maxInstances))
+			{
+				++counters.limited;
+				return;
+			}
+		}
+		const double nowSeconds =
+		    std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		if (!cooldowns.TryStart(key, nowSeconds, static_cast<double>(options.cooldownSeconds)))
+		{
+			++counters.limited;
+			return;
+		}
+
 		// Which voice: a free one, or else the oldest of the least important, if the sound matters as much as it.
 		std::array<VoiceState, kVoices> states{};
 		for (std::size_t i = 0; i < kVoices; ++i)
@@ -127,9 +155,11 @@ namespace engine::audio
 		voice.bus = options.bus;
 		voice.priority = options.priority;
 		voice.serial = nextSerial++;
+		voice.key = key;
 		voice.volume = detail::ClampVolume(options.volume);
 		ApplyGain(voice);
-		const float ratio = options.pitchVariance > 0.0f ? detail::PitchRatio(options.pitchVariance, NextRandom()) : 1.0f;
+		const float ratio =
+		    options.pitchVariance > 0.0f ? detail::PitchRatio(options.pitchVariance, NextRandom()) : 1.0f;
 		SDL_SetAudioStreamFrequencyRatio(voice.stream, ratio);
 
 		if (!SDL_PutAudioStreamData(voice.stream, sound.samples.data(), static_cast<int>(byteCount)))
@@ -143,12 +173,33 @@ namespace engine::audio
 		const auto index = static_cast<std::size_t>(bus);
 		if (index >= kBusCount) return;
 		busVolumes[index] = detail::ClampVolume(volume);
+		busFades[index].active = false;
 		if (device == 0) return;
 		for (const Voice& voice : voices)
 		{
 			if (voice.stream != nullptr && voice.bus == bus) ApplyGain(voice);
 		}
 		if (bus == Bus::Music) ApplyMusicVolume();
+	}
+
+	void AudioDevice::FadeBusVolume(Bus bus, float volume, float seconds)
+	{
+		const auto index = static_cast<std::size_t>(bus);
+		if (index >= kBusCount) return;
+		const float target = detail::ClampVolume(volume);
+		if (!(seconds > 0.0f) || target == busVolumes[index])
+		{
+			SetBusVolume(bus, target);
+			return;
+		}
+		busFades[index] = {
+		    .active = true, .target = target, .perSecond = std::abs(target - busVolumes[index]) / seconds};
+	}
+
+	bool AudioDevice::IsBusFading(Bus bus) const noexcept
+	{
+		const auto index = static_cast<std::size_t>(bus);
+		return index < kBusCount && busFades[index].active;
 	}
 
 	float AudioDevice::BusVolume(Bus bus) const noexcept
@@ -191,6 +242,14 @@ namespace engine::audio
 		                          ? 0.0f
 		                          : std::min(0.25f, std::chrono::duration<float>(now - lastUpdate).count());
 		lastUpdate = now;
+		for (std::size_t i = 0; i < kBusCount; ++i)
+		{
+			const BusFade fade = busFades[i]; // a copy: SetBusVolume ends the fade
+			if (!fade.active) continue;
+			const float next = StepToward(busVolumes[i], fade.target, fade.perSecond * seconds);
+			SetBusVolume(static_cast<Bus>(i), next); // ends the fade, so put it back unless it has arrived
+			if (next != fade.target) busFades[i] = fade;
+		}
 		if (device == 0) return;
 		bool jingle = false;
 		for (const Voice& voice : voices)

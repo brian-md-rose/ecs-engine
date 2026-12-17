@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <limits>
 
 #include "audio/mixing.hpp"
@@ -180,10 +181,10 @@ TEST_CASE("Play counters tell played, stolen and dropped apart", "[audio][mixing
 {
 	using engine::audio::PlayCounters;
 	const std::array<VoiceState, 2> free{{{.busy = true, .priority = 0, .serial = 1}, {.busy = false, .serial = 0}}};
-	const std::array<VoiceState, 2> full{{{.busy = true, .priority = 0, .serial = 1},
-	                                      {.busy = true, .priority = 0, .serial = 2}}};
-	const std::array<VoiceState, 2> important{{{.busy = true, .priority = 9, .serial = 1},
-	                                           {.busy = true, .priority = 9, .serial = 2}}};
+	const std::array<VoiceState, 2> full{
+	    {{.busy = true, .priority = 0, .serial = 1}, {.busy = true, .priority = 0, .serial = 2}}};
+	const std::array<VoiceState, 2> important{
+	    {{.busy = true, .priority = 9, .serial = 1}, {.busy = true, .priority = 9, .serial = 2}}};
 	PlayCounters counters;
 	counters.Record(free, ChooseVoice(free, 0));
 	CHECK(counters.played == 1);
@@ -194,4 +195,77 @@ TEST_CASE("Play counters tell played, stolen and dropped apart", "[audio][mixing
 	counters.Record(important, ChooseVoice(important, 0));
 	CHECK(counters.played == 2);
 	CHECK(counters.dropped == 1);
+}
+
+TEST_CASE("The instance limit allows a sound while fewer than the maximum are playing", "[audio][mixing][limit]")
+{
+	using engine::audio::UnderInstanceLimit;
+	CHECK(UnderInstanceLimit(100, 0)); // no limit
+	CHECK(UnderInstanceLimit(100, -1));
+	CHECK(UnderInstanceLimit(0, 1));
+	CHECK_FALSE(UnderInstanceLimit(1, 1));
+	CHECK(UnderInstanceLimit(2, 3));
+	CHECK_FALSE(UnderInstanceLimit(3, 3));
+}
+
+TEST_CASE("A cooldown holds a sound back until it has passed, per sound", "[audio][mixing][limit]")
+{
+	using engine::audio::CooldownTracker;
+	CooldownTracker tracker;
+	CHECK(tracker.TryStart(1, 10.0, 0.5));
+	CHECK_FALSE(tracker.TryStart(1, 10.2, 0.5)); // too soon
+	CHECK(tracker.TryStart(2, 10.2, 0.5));       // another sound is not held
+	CHECK_FALSE(tracker.TryStart(1, 10.49, 0.5));
+	CHECK(tracker.TryStart(1, 10.5, 0.5));       // exactly the cooldown later
+	CHECK_FALSE(tracker.TryStart(1, 10.6, 0.5)); // and the clock restarts from that one
+}
+
+TEST_CASE("A cooldown of zero or less, or NaN, records nothing and always allows", "[audio][mixing][limit]")
+{
+	using engine::audio::CooldownTracker;
+	CooldownTracker tracker;
+	for (const double cooldown : {0.0, -1.0, std::numeric_limits<double>::quiet_NaN()})
+	{
+		CHECK(tracker.TryStart(7, 1.0, cooldown));
+		CHECK(tracker.TryStart(7, 1.0, cooldown));
+	}
+	CHECK(tracker.Size() == 0);
+}
+
+TEST_CASE("The cooldown table drops expired entries and stays bounded", "[audio][mixing][limit]")
+{
+	using engine::audio::CooldownTracker;
+	CooldownTracker tracker;
+	CHECK(tracker.TryStart(1, 0.0, 1.0));
+	CHECK(tracker.TryStart(2, 5.0, 1.0)); // the first has expired by now and is dropped
+	CHECK(tracker.Size() == 1);
+	for (std::uint64_t key = 100; key < 100 + 3 * CooldownTracker::kMax; ++key)
+		CHECK(tracker.TryStart(key, 5.0, 10.0));
+	CHECK(tracker.Size() <= CooldownTracker::kMax);
+	tracker.Clear();
+	CHECK(tracker.Size() == 0);
+}
+
+TEST_CASE("A volume fade steps toward its target without overshooting", "[audio][mixing][fade]")
+{
+	using engine::audio::StepToward;
+	CHECK_THAT(StepToward(1.0f, 0.0f, 0.25f), WithinAbs(0.75f, 1e-6));
+	CHECK_THAT(StepToward(0.0f, 1.0f, 0.25f), WithinAbs(0.25f, 1e-6));
+	CHECK(StepToward(0.9f, 1.0f, 5.0f) == 1.0f);
+	CHECK(StepToward(0.1f, 0.0f, 5.0f) == 0.0f);
+	CHECK(StepToward(0.4f, 0.0f, 0.0f) == 0.4f);
+	CHECK(StepToward(0.4f, 0.0f, -1.0f) == 0.4f);
+	CHECK(StepToward(0.4f, 0.0f, std::numeric_limits<float>::quiet_NaN()) == 0.4f);
+	CHECK(StepToward(0.5f, 0.5f, 1.0f) == 0.5f);
+}
+
+TEST_CASE("The voice bus follows the first four, so their values do not move", "[audio][mixing]")
+{
+	using engine::audio::Bus;
+	CHECK(static_cast<int>(Bus::Music) == 0);
+	CHECK(static_cast<int>(Bus::Sfx) == 1);
+	CHECK(static_cast<int>(Bus::Ui) == 2);
+	CHECK(static_cast<int>(Bus::Jingle) == 3);
+	CHECK(static_cast<int>(Bus::Voice) == 4);
+	CHECK(engine::audio::kBusCount == 5);
 }
