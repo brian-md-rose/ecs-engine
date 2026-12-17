@@ -1,6 +1,6 @@
 # Collision shapes and overlap queries
 
-Part of the platformer and bullet-hell plan (`plans/stress-games-plan.md`, item PF-E1). This first part has the shapes, the tests between them, layer masks, a swept box test, and a direct pair query. A grid broad phase, a `Collider` component and tile shapes come in later parts.
+This first part has the shapes, the tests between them, layer masks, a swept box test, and a direct pair query. A grid broad phase, a `Collider` component and tile shapes come in later parts.
 
 Everything is in `engine::collision` (headers `collision/shapes.hpp` and `collision/pairs.hpp`). It is pure maths: no SDL, no ECS. Touching edges never count as overlap.
 
@@ -26,7 +26,7 @@ Everything is in `engine::collision` (headers `collision/shapes.hpp` and `collis
 - `ForEachOverlapWith(items, shape, mask, stats, hit)`: every item on a layer in `mask` that overlaps `shape`.
 - `ForEachOverlap(items, maskA, maskB, stats, hit)`: every overlapping pair with the first on a layer in `maskA` and the second in `maskB`. No allocation.
 
-These test items directly. That is the fastest way when one side is small: Project Atlas measured the player against 10k bullets at 0.09 ms this way, against 0.41 ms with a grid rebuilt each update. For many against many a grid wins (0.24 ms against 1.05 ms), and that comes in the next part with the same contract.
+These test items directly. That is the fastest way when one side is small: Measured: the player against 10k bullets at 0.09 ms this way, against 0.41 ms with a grid rebuilt each update. For many against many a grid wins (0.24 ms against 1.05 ms), and that comes in the next part with the same contract.
 
 ### Order of pairs
 
@@ -40,7 +40,7 @@ Items are visited in list order, with the A side outermost, so the pairs come ou
 
 **Size the area to the play field.** `Build` clears every cell each update, so a cell size that gives millions of cells costs time and memory even with few items (a side is capped at 2048 cells). A shape that covers many cells is listed in each of them, so very large shapes cost more to build.
 
-**Which to use:** the grid pays for its rebuild only when both sides are large. Project Atlas measured a swarm (many against many) at 0.24 ms with the grid against 1.05 ms directly, and the player against 10k bullets at 0.09 ms directly against 0.41 ms with a grid. Put the small group in `maskA`.
+**Which to use:** the grid pays for its rebuild only when both sides are large. Measured: a swarm (many against many) at 0.24 ms with the grid against 1.05 ms directly, and the player against 10k bullets at 0.09 ms directly against 0.41 ms with a grid. Put the small group in `maskA`.
 
 ## The Collider component
 

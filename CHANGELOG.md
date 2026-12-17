@@ -335,7 +335,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [0.3.0] - 2026-11-19
 
-The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/babel-support.md](docs/babel-support.md) in one release: there is no 0.2.0. Games moving from 0.1.0 should read the **Breaking** entries under Changed first.
+The JSON and random number work (Phase 10) and the UI work (Phase 11) of the roadmap in one release: there is no 0.2.0. Games moving from 0.1.0 should read the **Breaking** entries under Changed first.
 
 ### Added
 
@@ -344,7 +344,7 @@ The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/b
   SDL's log is routed through it. The game logs to `log.txt` next to its save file.
 - `core/json.hpp`: `JsonValue`, `ParseJson`, `LoadJson`, `FormatJson` and `WriteJson`. Objects keep their key
   order, integers are stored as `int64_t` apart from doubles, parse errors give a line and column, and nesting
-  is capped at 64 levels. Phase 10 of [docs/babel-support.md](docs/babel-support.md).
+  is capped at 64 levels. Phase 10 of the roadmap.
 - `core/files.hpp`: `WriteFileAtomic`, the temporary-file-then-rename write that `WriteSaveData` and
   `WriteJson` share.
 - `core/random.hpp`: `Random`, a PCG32 generator that gives the same numbers on MSVC, GCC and Clang (no `<random>`
@@ -382,7 +382,7 @@ The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/b
   `NinePatch` draws a stretchable panel from nine child sprites (`NinePatchLayout` is the pure part), and `ScrollView` scrolls
   its content child by wheel or drag, clamped. Systems: `UiPointerSystem`, `UiFocusSystem`, `ScrollViewSystem`,
   `NinePatchSystem` (which also destroys the pieces of a nine-patch whose entity is gone). Phase 11 of
-  [docs/babel-support.md](docs/babel-support.md); see [docs/ui.md](docs/ui.md).
+  see [docs/ui.md](docs/ui.md).
 - `Game::ShowSystemCursor()` (default `true`): return `false` to hide the operating system's mouse pointer while the game draws
   its own. `Application` applies it each frame and restores the pointer on exit.
 - Tangle Run: a UI demo screen (OPTIONS, then UI DEMO) with a nine-slice panel, three buttons, a clipped list of 30

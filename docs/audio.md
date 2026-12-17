@@ -40,7 +40,7 @@ audio.SetDuck({.level = 0.3f, .attackSeconds = 0.08f, .releaseSeconds = 0.8f}); 
 audio.Play(levelUp, {.bus = Bus::Jingle});   // the music drops to 30% while it plays, then swells back
 ```
 
-`Bus::Jingle` is for short fanfares (a level-up, a caught monster, an item). While any sound on it is playing, the music
+`Bus::Jingle` is for short fanfares (a level-up, an item pickup). While any sound on it is playing, the music
 is scaled down to `level` over `attackSeconds`, and back up over `releaseSeconds` once the jingle is over (`StepDuck`,
 straight lines, never overshooting). A time of 0 is instant. The Jingle bus has its own volume slider
 (`SetBusVolume(Bus::Jingle, ...)`), and the Music bus and master volumes still apply on top of the duck. The ducking moves

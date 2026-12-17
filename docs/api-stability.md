@@ -3,7 +3,7 @@
 **Status: accepted.** Section 3 lists the code moves; group A was moved and its old names are
 `[[deprecated]]` forwarders for one release (section 3.2). Section 4 is the deprecation process.
 
-Games (Critter, Cliff, Atlas, Tangle Run) build on tagged releases. Until now nothing said what a
+Games build on tagged releases. Until now nothing said what a
 game may rely on, so each minor release could break one without warning (v0.16 `engine::devui`, v0.19
 required scripting and key files, #241 made mutation inside `Each` abort in Release). This document
 says what is promised and what happens when a promise has to change.
@@ -54,7 +54,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `input/` | Stable | |
 | `graphics/` | Stable | `renderer`/`renderer2d`/`window` are Stable as classes. Anything that names SDL types is a bug. |
 | `audio/` | Stable | New after v0.20 and Provisional inside it: `Bus::Voice`, `AudioDevice::FadeBusVolume`/`IsBusFading`, `PlayOptions::maxInstances`/`cooldownSeconds`/`limitKey`, `PlayCounters::limited`, `UnderInstanceLimit`, `CooldownTracker`, `StepToward`. |
-| `collision/` | Provisional | New in v0.18. Promote after a release of real use by Cliff and Atlas. |
+| `collision/` | Provisional | New in v0.18. Promote after a release of real use in games. |
 | `ecs/particles.hpp` | Provisional | New after v0.20. Particle emitter and system; promote after a game has used it. |
 | `data/localization.hpp` | Provisional | New after v0.20. String tables and language switching; the rest of `data/` stays Stable. Promote after a game has used it. |
 | `graphics/animator.hpp` | Provisional | New after v0.20. State graph over animation clips; promote after a game has used it. |
@@ -63,7 +63,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
 | `application/application.hpp`, `scheduledgame.hpp` | Stable | |
 | `application/editorhost.hpp` | Provisional | A seam for `engine::editor`, not for games. |
-| `grid/`, `maps/` | Provisional | Written for tile games (the monster RPG). General, but young. |
+| `grid/`, `maps/` | Provisional | Written for tile games. General, but young. |
 | `content/` (validator, sheetcheck) | Provisional | | |
 | `debug/debugpanel.hpp` | Provisional | |
 | `core/internal/typename.hpp` | Internal | Moved here from `core/typename.hpp`, which forwards to it for one release. Stable headers may include it; the name inside is what is Internal. |
@@ -206,7 +206,7 @@ The one-release deprecation applies before 1.0 too (decided 2026-12-15). A minor
 1. `grid/`, `maps/` and `content/` are **Provisional**.
 2. Tangle Run **stays in the repo**; it must not shape engine defaults (3.3).
 3. **Deprecate for one release before removing, starting now**, not only near 1.0 (section 4). Chosen on the
-   recommendation that it builds the habit while the cost is small, and Critter, Cliff and Atlas already
+   recommendation that it builds the habit while the cost is small, and games already
    depend on releases.
 4. **The Lua API follows the same rules**: `kScriptApiVersion` bumps on a Lua-visible break, and the break is
    also in the CHANGELOG.
