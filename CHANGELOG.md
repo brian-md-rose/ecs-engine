@@ -21,6 +21,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Audio mixer groups** (`audio/`, Provisional additions): a `Bus::Voice` bus for spoken lines, `AudioDevice::FadeBusVolume` / `IsBusFading` to fade any bus's volume over time (moved along in `Update()`), and per-sound limits in `PlayOptions` (`maxInstances`, `cooldownSeconds`, `limitKey`) with a `PlayCounters::limited` count of the plays they refuse. `Bus::Voice` is added after the existing buses, so their values do not change. See [docs/audio.md](docs/audio.md).
 
 ### Fixed
+- **Data tables: the first Save no longer reformats every row.** `WriteTableFile` keeps the line of each row that did not change, as it was written (hand alignment, spacing); only changed rows take the written form. `FormatTableFile` has an overload that takes the previous text.
 - **The engine's own build on MSVC 14.51**: braces on the `kMagic` initialiser in `core/assetpack.cpp` (C5246 under `/Wall /WX`), so the engine builds on its own, not only inside a game.
 - **docs/api-stability.md** no longer says nothing is marked `[[deprecated]]`.
 

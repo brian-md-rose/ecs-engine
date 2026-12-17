@@ -220,7 +220,7 @@ TEST_CASE("Saving checks the schema, writes one row to a line, and keeps unknown
 		REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
 		const std::string once = f.Read("monsters.json");
 		editor::TableEdit again = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
-		CHECK(data::FormatTableFile(again.Document()) + "\n" == once);
+		CHECK(data::FormatTableFile(again.Document(), once) + "\n" == once); // stable once written
 	}
 }
 
@@ -327,4 +327,21 @@ TEST_CASE("Integer lists and JSON cells are read from text", "[editor][data]")
 	CHECK(edit.Cell(0, 1) == "3, 5, 8");
 	CHECK_FALSE(edit.SetCell(0, 1, "3, x", none, error));
 	CHECK(edit.Cell(0, 1) == "3, 5, 8");
+}
+
+TEST_CASE("Saving one cell leaves the other rows' hand formatting alone", "[editor][data]")
+{
+	Fixture f;
+	f.Write("monsters.json",
+	        "{\n  \"rows\": {\n    \"embat\":  { \"name\":  \"Embat\",  \"hp\": 20 },\n"
+	        "    \"mossle\": { \"name\":  \"Mossle\", \"hp\": 35 }\n  }\n}\n");
+	std::string error;
+	editor::TableEdit edit = *editor::TableEdit::Open(f.Monsters(), f.folder, error);
+	REQUIRE(edit.SetCell(0, 2, "21", f.tables, error));
+	ecs::Issues issues;
+	REQUIRE(edit.Save(f.Monsters(), f.folder, issues));
+
+	CHECK(f.Read("monsters.json") ==
+	      "{\n  \"rows\": {\n    \"embat\": {\"name\":\"Embat\",\"hp\":21},\n"
+	      "    \"mossle\": { \"name\":  \"Mossle\", \"hp\": 35 }\n  }\n}\n");
 }
