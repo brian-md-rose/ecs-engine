@@ -18,6 +18,7 @@ Each particle is an entity with a `Transform`, a circle `Shape` and a `Particle`
 - `angle` is in degrees, 0 pointing right and clockwise on screen (-90 is up); `spread` is the cone width (360 goes every way).
 - `active = false` stops the steady stream; a burst still goes off.
 - The `ParticleSettings` resource (created on first use) has `maxParticles` (default 4000: no emitter spawns past it) and a seeded `random`. Seed it and the same sparks come every run.
+- Particles over the cap are dropped, not saved up for later. A burst on an emitter with no `Transform` waits until it has one.
 - Emitters are saved in scenes. `Particle` is runtime only.
 
 Not here yet: sprite particles, emitter shapes (a line or a ring), and sub-emitters.

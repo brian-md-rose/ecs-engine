@@ -90,36 +90,36 @@ namespace engine::ecs
 
 	void EmitParticles(Registry& registry, ParticleSettings& settings, double dt, int alive)
 	{
-		struct Spawn1
+		struct Spawned
 		{
 			Particle particle;
 			std::uint8_t layer;
 		};
-		std::vector<Spawn1> spawns;
+		std::vector<Spawned> spawns;
 		const float step = static_cast<float>(dt);
 		int room = settings.maxParticles - alive;
 		registry.Each<ParticleEmitter, graphics::Transform>(
 		    [&](Entity, ParticleEmitter& emitter, const graphics::Transform& transform)
 		{
-			float owed = static_cast<float>(emitter.burst);
+			int owed = std::max(0, emitter.burst);
 			emitter.burst = 0;
 			if (emitter.active && emitter.rate > 0.0f)
 			{
 				emitter.carry += emitter.rate * step;
 				const float whole = std::floor(emitter.carry);
-				owed += whole;
+				owed += static_cast<int>(whole);
 				emitter.carry -= whole;
 			}
 			else
 			{
 				emitter.carry = 0.0f;
 			}
-			for (int i = 0; i < static_cast<int>(owed) && room > 0; ++i, --room)
+			for (int i = 0; i < owed && room > 0; ++i, --room)
 			{
 				spawns.push_back({Spawn(emitter, transform.position, settings.random), emitter.layer});
 			}
 		});
-		for (const Spawn1& s : spawns)
+		for (const Spawned& s : spawns)
 		{
 			const Entity entity = registry.Create();
 			graphics::Transform transform;
