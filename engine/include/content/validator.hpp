@@ -3,6 +3,7 @@
 // Provisional: may change in a minor release (docs/api-stability.md).
 
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <span>
 #include <string>
@@ -36,6 +37,14 @@ namespace engine::content
 	// Fills a fresh world with the entities of the map called `map`, as the game would when it enters it, and
 	// reports why if it can't (false).
 	using MapLoader = std::function<bool(std::string_view map, ecs::World& world, ecs::Issues& issues)>;
+
+	// A MapLoader for maps that are scene files: it loads fileFor(map) into the world with maps::LoadMapScene (so
+	// the entities carry MapOwner) and passes on every issue the load found, warnings included. `types` must
+	// outlive the loader. Fails (false) when the load has an error.
+	//
+	//     options.load = content::SceneMapLoader(types, [](std::string_view map) { return MapFile(map); });
+	[[nodiscard]] MapLoader SceneMapLoader(const ecs::TypeRegistry& types,
+	                                       std::function<std::filesystem::path(std::string_view)> fileFor);
 
 	struct MapCheckOptions
 	{

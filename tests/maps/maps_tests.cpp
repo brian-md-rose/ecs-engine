@@ -1,5 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "ecs/hierarchy.hpp"
@@ -383,4 +385,73 @@ TEST_CASE("The map components save and load in scenes", "[maps][scene]")
 	CHECK(warp.toSpawn == "entrance");
 	CHECK(loaded.GetComponent<MapOwner>(result.entities[0]).map == "town");
 	CHECK(loaded.GetComponent<maps::SpawnPoint>(result.entities[0]).facing == Direction::Up);
+}
+
+namespace
+{
+	// A scene file with two spawn points and a Warp, one entity that already has a MapOwner, and an unknown component
+	// (a warning).
+	std::filesystem::path WriteTownScene()
+	{
+		const auto folder = std::filesystem::temp_directory_path() / "ecs_engine_maps_tests";
+		std::filesystem::create_directories(folder);
+		const auto file = folder / "town.scene.json";
+		std::ofstream out(file, std::ios::trunc);
+		out << R"({"format": 1, "entities": [
+		  {"id": 1, "components": {"SpawnPoint": {"name": "gate", "column": 3, "row": 4, "facing": "Up"}}},
+		  {"id": 2, "components": {"SpawnPoint": {"name": "home", "column": 1, "row": 1}, "NotAComponent": {}}},
+		  {"id": 3, "components": {"MapOwner": {"map": "elsewhere"}}}
+		]})";
+		return file;
+	}
+} // namespace
+
+TEST_CASE("LoadMapScene tags what it loads and keeps an existing owner", "[maps][scene]")
+{
+	ecs::TypeRegistry types;
+	ecs::RegisterEngineComponents(types);
+	ecs::Registry registry;
+	const auto result = maps::LoadMapScene(registry, types, WriteTownScene(), "town");
+	REQUIRE(result.Ok());
+	REQUIRE(result.entities.size() == 3);
+	CHECK_FALSE(result.issues.warnings.empty()); // the unknown component is reported, not dropped
+	CHECK(registry.GetComponent<MapOwner>(result.entities[0]).map == "town");
+	CHECK(registry.GetComponent<MapOwner>(result.entities[1]).map == "town");
+	CHECK(registry.GetComponent<MapOwner>(result.entities[2]).map == "elsewhere");
+
+	CHECK(maps::DespawnMap(registry, "town") == 2);
+}
+
+TEST_CASE("A scene that fails to load creates and tags nothing", "[maps][scene]")
+{
+	ecs::TypeRegistry types;
+	ecs::RegisterEngineComponents(types);
+	ecs::Registry registry;
+	const auto result = maps::LoadMapScene(registry, types, "no/such/file.scene.json", "town");
+	CHECK_FALSE(result.Ok());
+	CHECK(result.entities.empty());
+	CHECK(Count(registry) == 0);
+}
+
+TEST_CASE("FirstSpawn is the first spawn point in the registry, and PlaceActor takes its cell", "[maps]")
+{
+	ecs::TypeRegistry types;
+	ecs::RegisterEngineComponents(types);
+	ecs::Registry registry;
+	CHECK_FALSE(maps::FirstSpawn(registry).has_value());
+
+	(void)maps::LoadMapScene(registry, types, WriteTownScene(), "town");
+	const auto first = maps::FirstSpawn(registry);
+	REQUIRE(first.has_value());
+	CHECK(first->column == 3);
+	CHECK(first->row == 4);
+	CHECK(first->facing == Direction::Up);
+
+	const Entity player = registry.Create();
+	registry.Add<grid::GridActor>(player, grid::GridActor{});
+	maps::PlaceActorAt(registry, player, *first);
+	const auto& actor = registry.GetComponent<grid::GridActor>(player);
+	CHECK(actor.column == 3);
+	CHECK(actor.row == 4);
+	CHECK(actor.facing == Direction::Up);
 }
