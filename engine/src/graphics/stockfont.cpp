@@ -133,7 +133,7 @@ namespace engine::graphics
 
 		Rows BlankRows()
 		{
-			return Rows{".....", ".....", ".....", ".....", ".....", ".....", ".....", ".....", "....."};
+			return Rows{{".....", ".....", ".....", ".....", ".....", ".....", ".....", ".....", "....."}};
 		}
 
 		// The nine rows of an ASCII character: 'X' for ink, '.' for none.
@@ -266,21 +266,21 @@ namespace engine::graphics
 			switch (accent)
 			{
 			case Accent::Grave:
-				return {".X...", "..X.."};
+				return {{".X...", "..X.."}};
 			case Accent::Acute:
-				return {"...X.", "..X.."};
+				return {{"...X.", "..X.."}};
 			case Accent::Circumflex:
-				return {"..X..", ".X.X."};
+				return {{"..X..", ".X.X."}};
 			case Accent::Tilde:
-				return {".....", "X.XX."};
+				return {{".....", "X.XX."}};
 			case Accent::Diaeresis:
-				return {".....", ".X.X."};
+				return {{".....", ".X.X."}};
 			case Accent::Ring:
-				return {".XXX.", ".X.X."};
+				return {{".XXX.", ".X.X."}};
 			case Accent::Cedilla:
 				break;
 			}
-			return {".....", "....."};
+			return {{".....", "....."}};
 		}
 
 		// ... and as one row above a capital that has been squashed to six rows.
