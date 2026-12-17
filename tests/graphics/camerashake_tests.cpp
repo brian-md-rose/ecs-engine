@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <optional>
 
 #include "graphics/camera.hpp"
@@ -68,6 +69,7 @@ TEST_CASE("The same seed shakes the same way", "[graphics][camera][shake]")
 		return sum;
 	};
 	CHECK(run(1) == run(1));
+	CHECK(run(1) != run(2)); // the seed is used
 }
 
 TEST_CASE("A dead zone lets the target roam and then pushes the view", "[graphics][camera][follow]")

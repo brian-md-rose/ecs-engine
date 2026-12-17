@@ -1,4 +1,6 @@
 #pragma once
+#include <cstdint>
+
 #include "core/random.hpp"
 #include "graphics/camera.hpp"
 
