@@ -43,7 +43,8 @@ namespace engine::grid
 		        graphics::Animation& animation)
 		{
 			const GridMotion* motion = world.registry.TryGetComponent<GridMotion>(entity);
-			animation = graphics::Play(animation, ClipFor(animations, actor, motion != nullptr ? *motion : GridMotion{}));
+			animation =
+			    graphics::Play(animation, ClipFor(animations, actor, motion != nullptr ? *motion : GridMotion{}));
 			if (auto* sprite = world.registry.TryGetComponent<graphics::Sprite>(entity))
 				sprite->flipX = IsMirrored(animations, actor);
 		});
