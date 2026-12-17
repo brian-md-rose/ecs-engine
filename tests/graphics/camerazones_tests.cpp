@@ -157,7 +157,7 @@ TEST_CASE("Zones work with a dead zone and smoothing", "[graphics][camera][zones
 	z.Update(target, 0.016);
 	for (int i = 0; i < 300; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
 	const Position start = camera.position;
-	target = {510, 250}; // inside the dead zone: the view stays
+	target = {490, 250}; // the view centre is still inside the dead zone box around it: the view stays
 	FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
 	CHECK(camera.position.x == start.x);
 	target = {900, 250}; // pushes past the edge: the view moves toward it, never past the room
