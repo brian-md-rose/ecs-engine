@@ -9,6 +9,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **`input::KeyLabel` and `input::FindKeyByLabel`** (`input/names.hpp`): player-facing text for a key ("SPACE", "PAGE UP", "ESC", "1"), upper case like `PadButtonLabel`, for a rebinding screen. `KeyName` stays the saved name.
+- **Particle ownership** (Provisional): a particle is destroyed once its emitter is gone, so unloading a room (`DespawnMap`) clears its sparks (`ParticleEmitter::ownParticles`, default true; `Particle::owner`). New `ecs::BurstAt(world, look, position, count, owner)` fires a one-off burst with no throwaway emitter entity, optionally owned by a room entity, and `ecs::ClearParticles(registry)` removes every particle. Behaviour change: a one-shot emitter that is destroyed right after its burst now takes the burst with it; set `ownParticles = false` or use `BurstAt`. Tangle Run's sparks use `BurstAt`.
+
 ### Changed
 - **The stock font covers most of Latin-1** (`graphics/stockfont.hpp`): accented letters (`À` to `ÿ`, `Ÿ`), `ñ ç ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ · ª º ¨ ´ ¸ ¹ ² ³`, curly quotes, `–` `—`, `•`, `…` and `€`, so Spanish and French text shows without a hand-drawn font. `StockFontSheet()` now returns more than 94 sprites (ASCII first, then the rest, named by their UTF-8 characters), so code that counted them must not assume 94. Not covered: no-break space, soft hyphen, `© ® ¤ ¦ ¬ ¯ ¼ ½ ¾`, Greek and Cyrillic. A game's own sprite of the same name still replaces a stock glyph in a `SpriteLibrary`.
 

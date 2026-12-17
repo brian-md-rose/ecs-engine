@@ -21,4 +21,10 @@ Each particle is an entity with a `Transform`, a circle `Shape` and a `Particle`
 - Particles over the cap are dropped, not saved up for later. A burst on an emitter with no `Transform` waits until it has one.
 - Emitters are saved in scenes. `Particle` is runtime only.
 
+## Cleaning up
+
+- **Emitters own their particles.** A particle is destroyed on the first update after its emitter is gone, so a room that unloads (`maps::DespawnMap` removes the emitter with everything else it owns) takes its sparks along. Set `ownParticles = false` on an emitter to let its particles finish their life instead.
+- **Fire and forget.** `ecs::BurstAt(world, look, position, count, owner)` spawns a one-off burst with no emitter entity, so there is nothing to clean up. `look` is a `ParticleEmitter` used only for its look (life, speed, cone, size, colours, gravity, layer). Pass an `owner` (any entity of the room) and the burst is cleared when that entity is destroyed; with no owner the particles live out their life. It returns how many were spawned (fewer than `count` at the cap).
+- **Clear everything.** `ecs::ClearParticles(registry)` destroys every particle at once, for a restart or scene change.
+
 Not here yet: sprite particles, emitter shapes (a line or a ring), and sub-emitters.
