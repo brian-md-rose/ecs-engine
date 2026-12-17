@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -12,18 +13,22 @@ struct stb_vorbis;
 
 namespace engine::audio
 {
-	// One piece of music streaming from an Ogg Vorbis file. SDL asks for more samples from its audio thread, and the
-	// track decodes them there, a few thousand at a time, so a slow frame on the main thread can't starve it. It
-	// loops without a gap (when the decoder reaches the end it starts again inside the same buffer), and it fades
-	// in or out sample by sample, so two tracks fading in opposite directions make a crossfade with no click.
+	// One piece of music, from an Ogg Vorbis file (streamed) or a WAV file (decoded once, then played from memory). SDL
+	// asks for more samples from its audio thread, and the track decodes them there, a few thousand at a time, so a
+	// slow frame on the main thread can't starve it. It loops without a gap (when the decoder reaches the end it starts
+	// again inside the same buffer), and it fades in or out sample by sample, so two tracks fading in opposite
+	// directions make a crossfade with no click.
 	//
 	// The main thread makes it, sets its fades and volume, and destroys it. Everything in between is the audio
 	// thread's.
 	class MusicTrack
 	{
 		// What the audio thread works from. Set once, in Open.
-		std::vector<unsigned char> file; // the whole compressed file, which the decoder reads from
-		stb_vorbis* decoder = nullptr;
+		std::vector<unsigned char> file; // Ogg: the whole compressed file, which the decoder reads from
+		stb_vorbis* decoder = nullptr;   // Ogg only; null for a WAV
+		std::vector<float> pcm;          // WAV: the decoded samples, interleaved
+		std::size_t pcmFrames = 0;
+		std::size_t pcmPos = 0; // audio thread only
 		SDL_AudioStream* stream = nullptr;
 		int channels = 0;
 		int sampleRate = 0;
@@ -48,11 +53,15 @@ namespace engine::audio
 
 		MusicTrack() = default;
 		void Fill(int additionalBytes) noexcept;
+		int Decode(float* out, int frames) noexcept;
+		bool Rewind() noexcept;
 		static void OnStreamNeedsData(void* userdata, SDL_AudioStream* audioStream, int additional, int total) noexcept;
 
 	public:
 		// Opens the file and starts a stream bound to `device` that plays, from silence, once SetFade raises the gain.
-		// Returns null with `error` set if the file can't be read as Ogg Vorbis or the stream can't be made.
+		// The format is the file's extension: .ogg or .wav (any case). Anything else is refused with an error that
+		// names the extension and the two that work. Returns null with `error` set if the file can't be read or decoded
+		// or the stream can't be made.
 		[[nodiscard]] static std::unique_ptr<MusicTrack> Open(std::uint32_t device, const std::filesystem::path& path,
 		                                                      std::string& error);
 		~MusicTrack();

@@ -34,7 +34,30 @@ namespace engine::audio
 		int maxInstances = 0;         // at most this many of it playing at once; 0 for no limit
 		float cooldownSeconds = 0.0f; // no new one sooner than this after the last started; 0 for none
 		std::uint64_t limitKey = 0;
+
+		// Provisional: play the sound over and over, without a gap, until StopVoice (room ambience, an engine hum).
+		// Play returns the VoiceHandle to stop or fade it with. A looping sound holds a voice for as long as it
+		// plays, so give it a priority above the short sounds (or it is the oldest of the lowest and gets cut off
+		// first), and call AudioDevice::Update() once a frame: that is what keeps the loop topped up.
+		bool loop = false;
 	};
+
+	// Provisional: names one playing sound, returned by AudioDevice::Play. It stays safe to use after the sound ends or
+	// its voice is taken by another sound: the calls that take one then do nothing, and IsVoicePlaying says false.
+	struct VoiceHandle
+	{
+		std::uint32_t index = 0;
+		std::uint64_t serial = 0; // 0 means no sound was started (refused, dropped, or no audio device)
+
+		[[nodiscard]] explicit operator bool() const noexcept { return serial != 0; }
+	};
+
+	// Provisional: how many copies of a looping sound to queue for a voice that has `queuedBytes` waiting. None while
+	// at least `lowWaterBytes` are queued; otherwise enough whole copies of `soundBytes` to reach `targetBytes`, and at
+	// least one (at most kMaxLoopCopies). 0 when the sound has no bytes.
+	inline constexpr std::size_t kMaxLoopCopies = 64;
+	[[nodiscard]] std::size_t LoopCopiesToQueue(std::size_t queuedBytes, std::size_t soundBytes,
+	                                            std::size_t lowWaterBytes, std::size_t targetBytes) noexcept;
 
 	// What the mixer knows of each voice when it has to pick one for a new sound.
 	struct VoiceState

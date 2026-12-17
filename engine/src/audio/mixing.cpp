@@ -20,6 +20,15 @@ namespace engine::audio
 		return best;
 	}
 
+	std::size_t LoopCopiesToQueue(std::size_t queuedBytes, std::size_t soundBytes, std::size_t lowWaterBytes,
+	                              std::size_t targetBytes) noexcept
+	{
+		if (soundBytes == 0 || queuedBytes >= lowWaterBytes) return 0;
+		const std::size_t missing = targetBytes > queuedBytes ? targetBytes - queuedBytes : 0;
+		const std::size_t copies = (missing + soundBytes - 1) / soundBytes;
+		return std::clamp<std::size_t>(copies, 1, kMaxLoopCopies);
+	}
+
 	float detail::ClampVolume(float volume) noexcept
 	{
 		if (!(volume > 0.0f)) return 0.0f; // also NaN

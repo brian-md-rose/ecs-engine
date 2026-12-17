@@ -102,7 +102,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 - **Gamepads**: up to four pads with hotplug, deadzones, button names by position and focus navigation in the UI
   ([gamepads](docs/gamepad.md)).
 - **Audio**: an SDL3 audio device that plays synthesised sound effects and sound files (`.wav`, and `.ogg` through the vendored
-  stb_vorbis), each at its own sample rate and channel count, mixed on named buses with live volumes and fades, plus streamed looping music that
+  stb_vorbis), each at its own sample rate and channel count, mixed on named buses with live volumes and fades, plus looping sounds and looping music (`.ogg` streamed, or `.wav`) that
   crossfades ([audio](docs/audio.md)).
 - **Debug panel** (F3): frames per second, draw time, entity counts per component and the
   time each system takes, drawn on screen with the bitmap font. The scheduler times every system.

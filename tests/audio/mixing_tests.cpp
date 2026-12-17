@@ -269,3 +269,16 @@ TEST_CASE("The voice bus follows the first four, so their values do not move", "
 	CHECK(static_cast<int>(Bus::Voice) == 4);
 	CHECK(engine::audio::kBusCount == 5);
 }
+
+TEST_CASE("A looping sound is topped up only when the queue runs low", "[audio][mixing][loop]")
+{
+	using engine::audio::LoopCopiesToQueue;
+	// 4-second target, 1.5-second low water, 1-second sound (in bytes, 100 a second to keep it plain).
+	CHECK(LoopCopiesToQueue(0, 100, 150, 400) == 4);
+	CHECK(LoopCopiesToQueue(100, 100, 150, 400) == 3);
+	CHECK(LoopCopiesToQueue(149, 100, 150, 400) == 3);
+	CHECK(LoopCopiesToQueue(150, 100, 150, 400) == 0); // enough queued
+	CHECK(LoopCopiesToQueue(0, 1000, 150, 400) == 1);  // a sound longer than the target: one copy at a time
+	CHECK(LoopCopiesToQueue(0, 0, 150, 400) == 0);     // nothing to repeat
+	CHECK(LoopCopiesToQueue(0, 1, 150, 1000000) == engine::audio::kMaxLoopCopies);
+}

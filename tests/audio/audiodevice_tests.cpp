@@ -267,3 +267,95 @@ TEST_CASE("A sound's instance limit and cooldown refuse the extra plays and coun
 	audio.Play(ogg.sound);
 	CHECK(audio.Counters().played == 4);
 }
+
+TEST_CASE("A looping sound keeps playing until it is stopped, and its handle goes stale afterwards",
+          "[audio][device][loop]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+	const auto wav = engine::audio::LoadSound(kData / "audio" / "tone_stereo_22050.wav");
+	REQUIRE(wav.Ok());
+
+	const auto once = audio.Play(wav.sound, {.bus = Bus::Sfx});
+	CHECK(once);
+	const auto handle = audio.Play(wav.sound, {.bus = Bus::Sfx, .priority = 5, .loop = true});
+	REQUIRE(handle);
+	CHECK(handle.serial != once.serial);
+	CHECK(audio.IsVoicePlaying(handle));
+
+	// Several times the length of the sound later, with Update called as a game does, it is still going.
+	for (int i = 0; i < 20; ++i)
+	{
+		Wait(20);
+		audio.Update();
+	}
+	CHECK(audio.IsVoicePlaying(handle));
+
+	// A fade down and back up does not stop it.
+	audio.FadeVoice(handle, 0.0f, 0.02f);
+	Wait(60);
+	audio.Update();
+	CHECK(audio.IsVoicePlaying(handle));
+	audio.FadeVoice(handle, 1.0f, 0.0f);
+
+	// A stop with a fade ends once the fade has run.
+	audio.StopVoice(handle, 0.05f);
+	CHECK(audio.IsVoicePlaying(handle)); // still fading out
+	for (int i = 0; i < 50 && audio.IsVoicePlaying(handle); ++i)
+	{
+		Wait(10);
+		audio.Update();
+	}
+	CHECK_FALSE(audio.IsVoicePlaying(handle));
+
+	// Stopping at once, and calls on a handle that has ended or was never given, are harmless.
+	const auto second = audio.Play(wav.sound, {.priority = 5, .loop = true});
+	REQUIRE(second);
+	audio.StopVoice(second);
+	CHECK_FALSE(audio.IsVoicePlaying(second));
+	audio.StopVoice(second, 1.0f);
+	audio.FadeVoice(second, 0.5f, 1.0f);
+	audio.StopVoice({});
+	CHECK_FALSE(audio.IsVoicePlaying({}));
+}
+
+TEST_CASE("A sound that is refused gives an empty handle", "[audio][device][loop]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+	CHECK_FALSE(audio.Play({}));
+	const auto wav = engine::audio::LoadSound(kData / "audio" / "tone_stereo_22050.wav");
+	REQUIRE(wav.Ok());
+	CHECK(audio.Play(wav.sound, {.cooldownSeconds = 5.0f, .limitKey = 77}));
+	CHECK_FALSE(audio.Play(wav.sound, {.cooldownSeconds = 5.0f, .limitKey = 77}));
+}
+
+TEST_CASE("Music plays from a WAV file, and an unsupported format is a clear error", "[audio][device][music]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+	std::string error;
+	REQUIRE(audio.PlayMusic(kData / "audio" / "tone_stereo_22050.wav", 0.02f, error));
+	CHECK(error.empty());
+	CHECK(audio.IsMusicPlaying());
+	Wait(300); // several times the length of the 0.1 s file: it loops
+	audio.Update();
+	CHECK(audio.IsMusicPlaying());
+
+	// A crossfade from the WAV to an Ogg and back.
+	REQUIRE(audio.PlayMusic(kData / "audio" / "tone_mono_44100.ogg", 0.02f, error));
+	REQUIRE(audio.PlayMusic(kData / "audio" / "tone_stereo_22050.wav", 0.02f, error));
+
+	// The extension decides; anything else says what is allowed, and the music carries on.
+	CHECK_FALSE(audio.PlayMusic(kData / "audio" / "song.mp3", 0.02f, error));
+	CHECK(error.find("unsupported music format \".mp3\"") != std::string::npos);
+	CHECK(error.find(".ogg or .wav") != std::string::npos);
+	CHECK_FALSE(audio.PlayMusic(kData / "audio" / "song", 0.02f, error));
+	CHECK(error.find("no file extension") != std::string::npos);
+	CHECK(audio.IsMusicPlaying());
+
+	// A file that is not what its extension says is a read error, not a crash.
+	CHECK_FALSE(audio.PlayMusic(kData / "audio" / "tone_mono_44100.ogg.missing.wav", 0.02f, error));
+	CHECK_FALSE(error.empty());
+	audio.StopMusic(0.0f);
+}

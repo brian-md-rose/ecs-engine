@@ -9,6 +9,13 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Looping sounds and voice handles** (Provisional, `audio/`): `PlayOptions::loop` repeats a sound with no gap, `AudioDevice::Play` now returns a `VoiceHandle` (ignoring it still compiles), and `StopVoice(handle, fadeSeconds)`, `FadeVoice(handle, level, seconds)` and `IsVoicePlaying(handle)` control it. A stale handle is harmless. The loop is kept topped up by `AudioDevice::Update()`, so call that once a frame. Room ambience no longer needs restarting on a timer. See [docs/audio.md](docs/audio.md).
+- **WAV music** (Provisional): `PlayMusic` plays `.wav` files as well as `.ogg`. A WAV is decoded when it starts, so long tracks are better as Ogg.
+
+### Changed
+- `PlayMusic` with an unsupported file type (`.mp3`, `.flac`, no extension) now fails with an error that names the extension and says `use .ogg or .wav`, instead of "not a readable Ogg Vorbis file".
+
 ## [0.21.0] - 2026-12-17
 
 ### Breaking changes for game projects

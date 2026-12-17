@@ -33,6 +33,17 @@ namespace engine::audio
 			std::uint64_t serial = 0;
 			float volume = 1.0f;
 			std::uint64_t key = 0; // PlayOptions::limitKey, resolved
+			// Looping (Provisional): the sound is kept so Update can queue more of it before the stream runs dry.
+			bool loop = false;
+			std::vector<float> loopSamples;
+			int loopRate = 44100;
+			int loopChannels = 1;
+			// A fade of the voice on its own (FadeVoice, StopVoice): a level multiplying its volume.
+			float fadeLevel = 1.0f;
+			float fadeTarget = 1.0f;
+			float fadePerSecond = 0.0f;
+			bool fading = false;
+			bool stopWhenFaded = false;
 		};
 		struct BusFade
 		{
@@ -65,6 +76,11 @@ namespace engine::audio
 
 		[[nodiscard]] bool IsBusy(const Voice& voice) const;
 		void ApplyGain(const Voice& voice) const;
+		[[nodiscard]] Voice* Find(VoiceHandle handle) noexcept;
+		[[nodiscard]] const Voice* Find(VoiceHandle handle) const noexcept;
+		void StopNow(Voice& voice);
+		void TopUpLoop(Voice& voice);
+		void UpdateVoices(float seconds);
 		void ApplyMusicVolume() const;
 		PlayCounters counters;
 		void ReapMusic();
@@ -88,7 +104,20 @@ namespace engine::audio
 		// oldest of the lowest priority, or is dropped if all of them matter more (see ChooseVoice). The samples are
 		// copied, so sound needn't outlive the call. The sound plays at its own sample rate and channel count; SDL
 		// converts.
-		void Play(const Sound& sound, const PlayOptions& options = {});
+		// Returns a handle to the voice (Provisional; callers that ignore it are unaffected), which is empty (false) if
+		// nothing was started. With PlayOptions::loop the sound repeats until StopVoice.
+		VoiceHandle Play(const Sound& sound, const PlayOptions& options = {});
+
+		// Provisional: stops the sound `handle` names, fading it out over `fadeSeconds` first (0 or less stops it at
+		// once). Does nothing for a handle whose sound has ended or whose voice was taken by another sound. Fades
+		// advance in Update().
+		void StopVoice(VoiceHandle handle, float fadeSeconds = 0.0f);
+		// Provisional: moves the sound's own level (0 to 1, on top of its volume and its bus) to `level` in a straight
+		// line over `seconds`; 0 seconds or less sets it at once. A fade of a looping sound to 0 does not stop it
+		// (use StopVoice for that).
+		void FadeVoice(VoiceHandle handle, float level, float seconds);
+		// Provisional: true while the sound `handle` names is still playing (a looping one, until it is stopped).
+		[[nodiscard]] bool IsVoicePlaying(VoiceHandle handle) const noexcept;
 
 		// How many sounds were started, cut off an older one, or were dropped for lack of a voice since the last reset
 		// (see PlayCounters). A game that floods the mixer reads these to see how much it is losing.
@@ -119,7 +148,9 @@ namespace engine::audio
 		// How many tracks are still fading out, for tests.
 		[[nodiscard]] std::size_t FadingTrackCount() const noexcept { return leaving.size(); }
 
-		// Starts music from an Ogg Vorbis file, streamed from memory in small pieces on the audio thread, and looped.
+		// Starts music from an .ogg (Ogg Vorbis, streamed from memory in small pieces on the audio thread) or a .wav
+		// (decoded once, so a long one costs memory; Provisional), and looped. Any other extension is refused with
+		// an error that says so.
 		// Any music already playing fades out over the same time as the new one fades in (a crossfade); with none, the
 		// new one just fades in. Asking for the music that is already playing does nothing. Returns false, with the
 		// reason in `error`, if the file can't be played (the old music then carries on).
