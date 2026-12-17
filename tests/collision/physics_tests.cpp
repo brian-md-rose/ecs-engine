@@ -6,6 +6,8 @@
 #include "collision/colliders.hpp"
 #include "collision/physics.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scheduler.hpp"
+#include "ecs/world.hpp"
 #include "graphics/transform.hpp"
 
 namespace
@@ -133,4 +135,91 @@ TEST_CASE("A circle collides as its bounding box and collide = false ignores the
 	for (int i = 0; i < 120; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Transform>(circle).position.y == Approx(64.0f - 8.0f));
 	CHECK(registry.GetComponent<Transform>(ghost).position.y > 100.0f);
+}
+
+TEST_CASE("A body resting on the floor reports down without gravity", "[collision][physics]")
+{
+	Registry registry;
+	TileGrid grid = FloorGrid();
+	PhysicsWorld physics;
+	physics.tiles = &grid; // no gravity: a top-down style world
+	const Entity e = MakeBall(registry, 20.0f, 56.0f);
+	StepPhysics(registry, physics, 1.0 / 60.0);
+	CHECK(registry.GetComponent<BodyContacts>(e).down);
+	const Entity up = MakeBall(registry, 40.0f, 30.0f);
+	StepPhysics(registry, physics, 1.0 / 60.0);
+	CHECK_FALSE(registry.GetComponent<BodyContacts>(up).down);
+}
+
+TEST_CASE("Ceilings, left walls and bounces off walls", "[collision][physics]")
+{
+	Registry registry;
+	TileGrid grid(10, 5, 16);
+	grid.Set(2, 2, Shapes::Solid()); // wall at x 32..48, y 32..48
+	grid.Set(6, 0, Shapes::Solid()); // ceiling block at x 96..112, y 0..16
+	PhysicsWorld physics;
+	physics.tiles = &grid;
+	const Entity left = MakeBall(registry, 60.0f, 36.0f, RigidBody{.bounce = 1.0f});
+	registry.GetComponent<Velocity>(left).x = -120.0f;
+	const Entity head = MakeBall(registry, 100.0f, 30.0f);
+	registry.GetComponent<Velocity>(head).y = -120.0f;
+	StepPhysics(registry, physics, 0.5);
+	CHECK(registry.GetComponent<Transform>(left).position.x == Approx(48.0f)); // flush against the wall's right side
+	CHECK(registry.GetComponent<Velocity>(left).x == Approx(120.0f));          // bounced back at the same speed
+	CHECK(registry.GetComponent<BodyContacts>(left).left);
+	CHECK(registry.GetComponent<Transform>(head).position.y == Approx(16.0f)); // under the ceiling block
+	CHECK(registry.GetComponent<BodyContacts>(head).up);
+	CHECK(registry.GetComponent<Velocity>(head).y == 0.0f);
+}
+
+TEST_CASE("A hit slower than restSpeed does not bounce", "[collision][physics]")
+{
+	Registry registry;
+	TileGrid grid = FloorGrid();
+	PhysicsWorld physics;
+	physics.tiles = &grid;
+	physics.restSpeed = 50.0f;
+	const Entity slow = MakeBall(registry, 20.0f, 50.0f, RigidBody{.bounce = 1.0f});
+	registry.GetComponent<Velocity>(slow).y = 40.0f;
+	const Entity fast = MakeBall(registry, 60.0f, 20.0f, RigidBody{.bounce = 1.0f});
+	registry.GetComponent<Velocity>(fast).y = 100.0f;
+	StepPhysics(registry, physics, 0.5);
+	CHECK(registry.GetComponent<Velocity>(slow).y == 0.0f);
+	CHECK(registry.GetComponent<Velocity>(fast).y == Approx(-100.0f));
+}
+
+TEST_CASE("Solids stop bodies, and a grid origin shifts the world", "[collision][physics]")
+{
+	Registry registry;
+	PhysicsWorld physics;
+	physics.gravityY = 600.0f;
+	physics.solids.push_back(Solid{{0, 40, 100, 8}, false});
+	const Entity onSolid = MakeBall(registry, 10.0f, 0.0f);
+	for (int i = 0; i < 90; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
+	CHECK(registry.GetComponent<Transform>(onSolid).position.y == Approx(32.0f));
+	CHECK(registry.GetComponent<BodyContacts>(onSolid).down);
+
+	TileGrid grid = FloorGrid();
+	grid.SetOrigin(1000.0f, 500.0f); // the floor's top is at world y 564
+	PhysicsWorld shifted;
+	shifted.gravityY = 600.0f;
+	shifted.tiles = &grid;
+	const Entity inWorld = MakeBall(registry, 1020.0f, 500.0f);
+	for (int i = 0; i < 120; ++i) StepPhysics(registry, shifted, 1.0 / 60.0);
+	CHECK(registry.GetComponent<Transform>(inWorld).position.y == Approx(556.0f));
+	CHECK(registry.GetComponent<Transform>(inWorld).position.x == Approx(1020.0f));
+}
+
+TEST_CASE("PhysicsSystem does nothing without a PhysicsWorld, and does with one", "[collision][physics]")
+{
+	engine::ecs::World world;
+	const Entity e = MakeBall(world.registry, 0.0f, 0.0f, {}, false);
+	world.registry.GetComponent<Velocity>(e).x = 60.0f;
+	engine::ecs::FrameContext context;
+	context.dt = 1.0;
+	PhysicsSystem(world, context);
+	CHECK(world.registry.GetComponent<Transform>(e).position.x == 0.0f);
+	world.resources.Emplace<PhysicsWorld>();
+	PhysicsSystem(world, context);
+	CHECK(world.registry.GetComponent<Transform>(e).position.x == Approx(60.0f));
 }

@@ -127,7 +127,7 @@ namespace engine::collision
 			{
 				// Probed after the move, so a body resting against a wall still reports it once its speed is 0.
 				*contacts = BodyContacts{Blocked(mover.box.Moved(-1, 0), scene), Blocked(mover.box.Moved(1, 0), scene),
-				                         Blocked(mover.box.Moved(0, -1), scene), hitY.down};
+				                         Blocked(mover.box.Moved(0, -1), scene), BlockedBelow(mover, scene)};
 			}
 		});
 	}
