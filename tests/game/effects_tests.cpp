@@ -59,16 +59,16 @@ TEST_CASE("Being caught shakes the camera, and the shake dies away", "[game][eff
 	CHECK(camera.offset.y == 0.0f);
 }
 
-TEST_CASE("Spark bursts last a moment and clean up after themselves", "[game][effects]")
+TEST_CASE("Spark bursts last a moment and leave no emitter behind", "[game][effects]")
 {
 	game::MazeGame maze = MakeGame();
 	const Entity player = maze.world.registry.Create();
 	maze.world.registry.Add<game::PlayerControlled>(player);
 	maze.world.registry.Add<engine::graphics::Transform>(player, engine::graphics::Transform{.position = {16, 16}});
-	const int emittersBefore = Count(maze, false);
 	maze.world.events.Publish(game::PelletEaten{});
 	maze.world.events.Deliver(maze.world);
-	CHECK(Count(maze, false) == emittersBefore + 1);
+	CHECK(Count(maze, true) > 0);
+	CHECK(Count(maze, false) == 0);
 
 	engine::input::Input input;
 	maze.Update(kStep, input);
@@ -81,5 +81,5 @@ TEST_CASE("Spark bursts last a moment and clean up after themselves", "[game][ef
 		input.EndUpdate();
 	}
 	CHECK(Count(maze, true) == 0);
-	CHECK(Count(maze, false) == emittersBefore);
+	CHECK(Count(maze, false) == 0);
 }
