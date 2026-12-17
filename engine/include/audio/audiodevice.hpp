@@ -19,8 +19,8 @@ namespace engine::audio
 	class MusicTrack;
 
 	// Owns SDL's audio subsystem and the default playback device, and plays Sounds on it, several at once, in three
-	// buses (music, effects, UI) with a volume each. If there is no device (a machine without sound, a CI runner), the
-	// reason is logged once and everything does nothing, so a game runs the same with or without sound.
+	// buses (music, effects, UI, jingles, voice) with a volume each. If there is no device (a machine without sound, a
+	// CI runner), the reason is logged once and everything does nothing, so a game runs the same with or without sound.
 	class AudioDevice
 	{
 		static constexpr std::size_t kVoices = 32; // sounds that can play at the same time
@@ -32,6 +32,13 @@ namespace engine::audio
 			int priority = 0;
 			std::uint64_t serial = 0;
 			float volume = 1.0f;
+			std::uint64_t key = 0; // PlayOptions::limitKey, resolved
+		};
+		struct BusFade
+		{
+			bool active = false;
+			float target = 1.0f;
+			float perSecond = 0.0f;
 		};
 
 		std::uint32_t device = 0; // SDL_AudioDeviceID; 0 when there is none
@@ -44,6 +51,8 @@ namespace engine::audio
 			all.fill(1.0f);
 			return all;
 		}();
+		std::array<BusFade, kBusCount> busFades{};
+		CooldownTracker cooldowns;
 		DuckSettings duckSettings;
 		float duckGain = 1.0f; // what the music is scaled by now (1 when no jingle plays)
 		std::chrono::steady_clock::time_point lastUpdate{};
@@ -74,9 +83,11 @@ namespace engine::audio
 		// False if no device could be opened; everything is then silent.
 		[[nodiscard]] bool IsAvailable() const noexcept { return device != 0; }
 
-		// Starts sound now, alongside whatever is playing. With every voice busy, it replaces the oldest of the lowest
-		// priority, or is dropped if all of them matter more (see ChooseVoice). The samples are copied, so sound
-		// needn't outlive the call. The sound plays at its own sample rate and channel count; SDL converts.
+		// Starts sound now, alongside whatever is playing. A sound over its PlayOptions::maxInstances or still in its
+		// cooldownSeconds is not started and is counted in Counters().limited. With every voice busy, it replaces the
+		// oldest of the lowest priority, or is dropped if all of them matter more (see ChooseVoice). The samples are
+		// copied, so sound needn't outlive the call. The sound plays at its own sample rate and channel count; SDL
+		// converts.
 		void Play(const Sound& sound, const PlayOptions& options = {});
 
 		// How many sounds were started, cut off an older one, or were dropped for lack of a voice since the last reset
@@ -87,6 +98,11 @@ namespace engine::audio
 		// The volume of a bus, 0 to 1, applied at once to what is playing on it. And a master volume over all of them.
 		void SetBusVolume(Bus bus, float volume);
 		[[nodiscard]] float BusVolume(Bus bus) const noexcept;
+		// Provisional: moves a bus's volume to `volume` in a straight line over `seconds` (a fade out when going
+		// down, in when going up), from wherever it is now. 0 seconds or less sets it at once. SetBusVolume on the
+		// same bus cancels a fade under way. The fade advances in Update(), so call that once a frame.
+		void FadeBusVolume(Bus bus, float volume, float seconds);
+		[[nodiscard]] bool IsBusFading(Bus bus) const noexcept;
 		void SetMasterVolume(float volume);
 		[[nodiscard]] float MasterVolume() const noexcept { return masterVolume; }
 

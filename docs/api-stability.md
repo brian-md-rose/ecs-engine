@@ -53,7 +53,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `core/` (clock, fixedtimestep, json, log, random, files, paths, assetsource, assetpack, timecontrol, version, ...) | Stable | Exceptions below. |
 | `input/` | Stable | |
 | `graphics/` | Stable | `renderer`/`renderer2d`/`window` are Stable as classes. Anything that names SDL types is a bug. |
-| `audio/` | Stable | |
+| `audio/` | Stable | New after v0.20 and Provisional inside it: `Bus::Voice`, `AudioDevice::FadeBusVolume`/`IsBusFading`, `PlayOptions::maxInstances`/`cooldownSeconds`/`limitKey`, `PlayCounters::limited`, `UnderInstanceLimit`, `CooldownTracker`, `StepToward`. |
 | `collision/` | Provisional | New in v0.18. Promote after a release of real use by Cliff and Atlas. |
 | `ecs/particles.hpp` | Provisional | New after v0.20. Particle emitter and system; promote after a game has used it. |
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
