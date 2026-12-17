@@ -48,6 +48,11 @@ back. While `Busy()` the game should skip reading input, and `WarpSystem` ignore
 taken into a map that is about to go. `load` runs inside the update and must not touch the `MapTransition` resource itself. Without a `ScreenFade` resource the change simply happens at once. Game code can also call `Request` (a cutscene, a teleport spell).
 `PlaceActor` also sets the actor's `Interpolation` so it is drawn on its new cell at once; reset a
 `FollowCamera`'s `CameraFollowState` after a change too, so the camera cuts to the new map instead of gliding
+
+For maps stored as scene files, `maps::LoadMapScene(registry, types, file, map)` loads one and tags every entity
+that has no `MapOwner` with `MapOwner{map}`, so `DespawnMap` removes it all later; the result carries the load's
+errors and warnings. `maps::FirstSpawn(registry)` is the first `SpawnPoint` the scene listed (for a new game, where no
+warp names one), and `PlaceActorAt(registry, actor, cell)` stands an actor on a cell you already have.
 across it.
 
 Maps joined at their edges (walking off one map into the next with no fade) are not part of this yet.

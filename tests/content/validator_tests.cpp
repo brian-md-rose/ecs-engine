@@ -1,10 +1,13 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <filesystem>
+#include <fstream>
 #include <map>
 #include <string>
 #include <vector>
 
 #include "content/validator.hpp"
+#include "ecs/enginecomponents.hpp"
 #include "ecs/name.hpp"
 #include "graphics/font.hpp"
 #include "graphics/transform.hpp"
@@ -372,4 +375,32 @@ TEST_CASE("Warps are still checked in a map that has no tile layer", "[content]"
 	CHECK(Has(issues.errors, "maps.bare", "no tile layer"));
 	CHECK(Has(issues.errors, "maps.bare.warps[0]", "'castle'"));
 	CHECK_FALSE(Has(issues.errors, "maps.bare.warps[0]", "outside the map"));
+}
+
+TEST_CASE("SceneMapLoader loads map scene files and keeps their warnings", "[content]")
+{
+	const auto folder = std::filesystem::temp_directory_path() / "ecs_engine_content_scene_loader";
+	std::filesystem::create_directories(folder);
+	{
+		std::ofstream out(folder / "town.scene.json", std::ios::trunc);
+		out << R"({"format": 1, "entities": [
+		  {"id": 1, "components": {"SpawnPoint": {"name": "home", "column": 1, "row": 1}, "NotAComponent": {}}}
+		]})";
+	}
+	ecs::TypeRegistry types;
+	ecs::RegisterEngineComponents(types);
+	const content::MapLoader load = content::SceneMapLoader(
+	    types, [folder](std::string_view map) { return folder / (std::string(map) + ".scene.json"); });
+
+	ecs::World world;
+	ecs::Issues issues;
+	CHECK(load("town", world, issues));
+	CHECK(issues.errors.empty());
+	CHECK_FALSE(issues.warnings.empty());
+	CHECK(maps::FindSpawn(world.registry, "home").has_value());
+
+	ecs::World missing;
+	ecs::Issues missingIssues;
+	CHECK_FALSE(load("nowhere", missing, missingIssues));
+	CHECK_FALSE(missingIssues.errors.empty());
 }

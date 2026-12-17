@@ -201,6 +201,11 @@ namespace engine::core
 	public:
 		PackSource(std::unique_ptr<AssetPack> pack, std::filesystem::path root);
 
+		// Paths outside root (a game's own `data/` folder beside `assets/`) are normally "not there". With this on they
+		// are read from the plain files instead, so a game can pack only its assets folder. Paths under root still come
+		// from the pack alone: a file missing from the pack does not fall back to a loose one. Off by default.
+		void SetLooseOutsideRoot(bool on) noexcept { looseOutsideRoot = on; }
+
 		[[nodiscard]] BytesResult ReadBytes(const std::filesystem::path& file, std::uintmax_t maxBytes) const override;
 		[[nodiscard]] bool Exists(const std::filesystem::path& file) const override;
 		[[nodiscard]] std::optional<std::vector<std::filesystem::path>> ListFiles(const std::filesystem::path& folder,
@@ -210,6 +215,10 @@ namespace engine::core
 	private:
 		std::unique_ptr<AssetPack> pack;
 		std::filesystem::path root;
+		bool looseOutsideRoot = false;
+		LooseFolderSource loose;
+
+		[[nodiscard]] bool Loose(const std::filesystem::path& file) const;
 	};
 } // namespace engine::core
 
@@ -219,9 +228,10 @@ namespace engine::core
 	// with (for a game: its assets folder next to the executable). The pack stays open for the rest of the run; calling
 	// this again replaces it. `key` is the game's key (see AssetPack::OpenFile). False, with the reason in `error`, if the
 	// file isn't a good pack; the asset source is then unchanged. Call it once at start-up, before anything loads (not
-	// thread-safe).
+	// thread-safe). With looseOutsideRoot, paths outside `root` (a `data/` folder beside `assets/`) are read as plain
+	// files while everything under `root` still comes from the pack alone (see PackSource::SetLooseOutsideRoot).
 	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error,
-	                  const PackKey* key = nullptr);
+	                  const PackKey* key = nullptr, bool looseOutsideRoot = false);
 
 	// Stops using the pack UseAssetPack opened and closes its file (the loose-folder source is current again). Does
 	// nothing if there is none. A pack file stays open, and on Windows locked, until this or the end of the run.

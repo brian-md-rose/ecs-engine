@@ -93,6 +93,29 @@ namespace engine::maps
 		return found;
 	}
 
+	std::optional<SpawnCell> FirstSpawn(ecs::Registry& registry)
+	{
+		std::optional<SpawnCell> found;
+		registry.Each<SpawnPoint>(
+		    [&](ecs::Entity, const SpawnPoint& spawn)
+		    {
+			    if (!found) found = SpawnCell{.column = spawn.column, .row = spawn.row, .facing = spawn.facing};
+		    });
+		return found;
+	}
+
+	ecs::SceneLoadResult LoadMapScene(ecs::Registry& registry, const ecs::TypeRegistry& types,
+	                                  const std::filesystem::path& file, std::string_view map,
+	                                  ecs::SceneSettings* settings)
+	{
+		ecs::SceneLoadResult result = ecs::LoadSceneFile(registry, types, file, settings);
+		for (const ecs::Entity entity : result.entities)
+		{
+			if (!registry.HasComponent<MapOwner>(entity)) registry.Add<MapOwner>(entity, MapOwner{std::string(map)});
+		}
+		return result;
+	}
+
 	SpawnCell ResolveTarget(ecs::Registry& registry, const WarpTarget& target)
 	{
 		if (!target.spawn.empty())
@@ -104,8 +127,12 @@ namespace engine::maps
 
 	void PlaceActor(ecs::Registry& registry, ecs::Entity actor, const WarpTarget& target)
 	{
+		PlaceActorAt(registry, actor, ResolveTarget(registry, target));
+	}
+
+	void PlaceActorAt(ecs::Registry& registry, ecs::Entity actor, const SpawnCell& cell)
+	{
 		if (!registry.IsAlive(actor) || !registry.HasComponent<grid::GridActor>(actor)) return;
-		const SpawnCell cell = ResolveTarget(registry, target);
 		grid::GridActor& grid = registry.GetComponent<grid::GridActor>(actor);
 		grid.column = cell.column;
 		grid.row = cell.row;

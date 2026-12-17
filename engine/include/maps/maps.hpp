@@ -3,12 +3,14 @@
 // Provisional: may change in a minor release (docs/api-stability.md).
 
 #include <cstddef>
+#include <filesystem>
 #include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
 
 #include "ecs/entity.hpp"
+#include "ecs/scene.hpp"
 #include "grid/direction.hpp"
 
 namespace engine::ecs
@@ -105,6 +107,18 @@ namespace engine::maps
 	};
 	[[nodiscard]] std::optional<SpawnCell> FindSpawn(ecs::Registry& registry, std::string_view name);
 
+	// The first SpawnPoint in the registry (the first one the scene listed), whatever its name, or nullopt. For a
+	// new game's first map, where there is no warp to say which spawn to use.
+	[[nodiscard]] std::optional<SpawnCell> FirstSpawn(ecs::Registry& registry);
+
+	// Loads the scene file `file` into registry and gives every entity it created that has no MapOwner one,
+	// MapOwner{map}, so DespawnMap(registry, map) later removes them all. An entity that already has a MapOwner
+	// keeps it. Issues (errors and warnings) come back in the result as from ecs::LoadSceneFile; if the load
+	// fails, nothing is created or tagged. settings, if given, is filled as LoadSceneFile does.
+	[[nodiscard]] ecs::SceneLoadResult LoadMapScene(ecs::Registry& registry, const ecs::TypeRegistry& types,
+	                                                const std::filesystem::path& file, std::string_view map,
+	                                                ecs::SceneSettings* settings = nullptr);
+
 	// Where target puts an actor in the map now loaded: its spawn point if it names one that exists, else its own
 	// cell and facing. A spawn name that is not found falls back to the cell.
 	[[nodiscard]] SpawnCell ResolveTarget(ecs::Registry& registry, const WarpTarget& target);
@@ -112,6 +126,8 @@ namespace engine::maps
 	// Puts actor (a GridActor) on the cell target resolves to, facing as it says, standing still, and drawn there
 	// at once (no slide from where it was). Does nothing if actor has no GridActor.
 	void PlaceActor(ecs::Registry& registry, ecs::Entity actor, const WarpTarget& target);
+	// The same for a cell already chosen, such as FirstSpawn's.
+	void PlaceActorAt(ecs::Registry& registry, ecs::Entity actor, const SpawnCell& cell);
 
 	// The warp under a WarpTrigger actor that has just finished a step (GridActor::arrived), if any. nullopt
 	// when no actor arrived on a warp.

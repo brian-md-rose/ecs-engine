@@ -4,9 +4,11 @@
 #include <array>
 #include <cstdio>
 #include <deque>
+#include <functional>
 #include <map>
 #include <optional>
 #include <unordered_set>
+#include <utility>
 
 #include "core/utf8.hpp"
 #include "ecs/name.hpp"
@@ -277,6 +279,20 @@ namespace engine::content
 				}
 			}
 		}
+	}
+
+	MapLoader SceneMapLoader(const ecs::TypeRegistry& types,
+	                         std::function<std::filesystem::path(std::string_view)> fileFor)
+	{
+		return [&types, fileFor = std::move(fileFor)](std::string_view map, ecs::World& world, ecs::Issues& issues)
+		{
+			ecs::SceneLoadResult result = maps::LoadMapScene(world.registry, types, fileFor(map), map);
+			for (ecs::Issue& issue : result.issues.errors)
+				issues.errors.push_back(std::move(issue));
+			for (ecs::Issue& issue : result.issues.warnings)
+				issues.warnings.push_back(std::move(issue));
+			return result.Ok();
+		};
 	}
 
 	void CheckMaps(const MapCheckOptions& options, ecs::Issues& issues)

@@ -18,6 +18,10 @@ ecs::Issues issues;
 content::CheckMaps(options, issues);
 ```
 
+If every map is a scene file, `options.load = content::SceneMapLoader(types, [](std::string_view map) { return path; })`
+does it: it loads with `maps::LoadMapScene` and passes on every error and warning of the load (so scene warnings
+show up in the report).
+
 ## What `CheckMaps` checks
 
 Each map is loaded into a fresh `ecs::World` by your `load`, read, and dropped. Paths look like `maps.cave.warps[1]`;

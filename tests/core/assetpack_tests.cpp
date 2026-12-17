@@ -561,6 +561,43 @@ TEST_CASE("UseAssetPack makes a pack file the asset source, and a bad pack chang
 	CHECK_FALSE(ReadAssetText(root / "data" / "greeting.txt").has_value());
 }
 
+TEST_CASE("A pack can leave paths outside its root to the plain files", "[core][pack][packer]")
+{
+	const TempFolder folder("packloose");
+	PackWriter writer;
+	std::string error;
+	REQUIRE(writer.Add("a.txt", Bytes(std::string("packed")), error));
+	const std::filesystem::path pak = folder.path / "assets.pak";
+	REQUIRE(writer.WriteFile(pak, error));
+	const std::filesystem::path root = folder.path / "assets";
+	WriteTestFile(folder.path / "data" / "rules.txt", "loose");
+	WriteTestFile(root / "b.txt", "loose inside root"); // under root, not in the pack
+
+	SECTION("by default everything outside root is gone, as before")
+	{
+		REQUIRE(UseAssetPack(pak, root, error));
+		CHECK_FALSE(Assets().Exists(folder.path / "data" / "rules.txt"));
+		CHECK_FALSE(ReadAssetText(folder.path / "data" / "rules.txt").has_value());
+	}
+	SECTION("with the option, outside root reads loose and inside root stays the pack alone")
+	{
+		REQUIRE(UseAssetPack(pak, root, error, nullptr, true));
+		CHECK(ReadAssetText(folder.path / "data" / "rules.txt") == "loose");
+		CHECK(Assets().Exists(folder.path / "data" / "rules.txt"));
+		CHECK(ReadAssetText(root / "a.txt") == "packed");
+		CHECK_FALSE(Assets().Exists(root / "b.txt"));
+		CHECK_FALSE(ReadAssetText(root / "b.txt").has_value());
+	}
+	SECTION("a path that cannot be related to the root is not read loose")
+	{
+		// A relative root with an absolute lookup: the paths can't be compared, so the pack alone answers.
+		REQUIRE(UseAssetPack(pak, "assets", error, nullptr, true));
+		CHECK_FALSE(Assets().Exists(root / "b.txt"));
+		CHECK_FALSE(ReadAssetText(root / "b.txt").has_value());
+	}
+	ReleaseAssetPack();
+}
+
 namespace
 {
 	PackKey MakeKey(std::uint32_t id, unsigned char seed)

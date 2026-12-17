@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "core/assetsource.hpp"
@@ -280,8 +283,30 @@ namespace engine::data
 
 	std::string FormatTableFile(const core::JsonValue& doc)
 	{
+		return FormatTableFile(doc, {});
+	}
+
+	std::string FormatTableFile(const core::JsonValue& doc, std::string_view previous)
+	{
 		// Each top-level key on its own line, in the document's order; "rows" has one row to a line, any other key
 		// is written on one line. A document without "rows" gets an empty one first.
+		// Rows of the previous text that are unchanged keep their line as it was (a hand-aligned file is not
+		// reformatted by saving one cell). A line counts when it reads as one `"id": value` entry.
+		std::unordered_map<std::string, std::pair<std::string, core::JsonValue>> oldRows;
+		for (std::size_t start = 0; start < previous.size();)
+		{
+			std::size_t end = previous.find('\n', start);
+			if (end == std::string_view::npos) end = previous.size();
+			std::string_view line = previous.substr(start, end - start);
+			start = end + 1;
+			while (!line.empty() && (line.front() == ' ' || line.front() == '\t')) line.remove_prefix(1);
+			while (!line.empty() && (line.back() == ' ' || line.back() == '\r' || line.back() == ',')) line.remove_suffix(1);
+			if (line.empty() || line.front() != '"') continue;
+			const core::JsonResult entry = core::ParseJson("{" + std::string(line) + "}");
+			const core::JsonObject* object = entry.value ? entry.value->AsObject() : nullptr;
+			if (object == nullptr || object->size() != 1) continue;
+			oldRows[(*object)[0].first] = {std::string(line), (*object)[0].second};
+		}
 		std::vector<std::string> parts;
 		const core::JsonObject* top = doc.AsObject();
 		bool wroteRows = false;
@@ -304,7 +329,11 @@ namespace engine::data
 			for (std::size_t i = 0; i < objects->size(); ++i)
 			{
 				const auto& [id, row] = (*objects)[i];
-				text += "    " + core::FormatJson(core::JsonValue(id), 0) + ": " + core::FormatJson(row, 0);
+				const auto old = oldRows.find(id);
+				if (old != oldRows.end() && old->second.second == row)
+					text += "    " + old->second.first;
+				else
+					text += "    " + core::FormatJson(core::JsonValue(id), 0) + ": " + core::FormatJson(row, 0);
 				text += i + 1 < objects->size() ? ",\n" : "\n";
 			}
 			text += "  }";
@@ -319,6 +348,9 @@ namespace engine::data
 
 	bool WriteTableFile(const std::filesystem::path& file, const core::JsonValue& doc)
 	{
-		return core::WriteFileAtomic(file, FormatTableFile(doc) + "\n");
+		std::string previous;
+		if (std::ifstream in(file, std::ios::binary); in)
+			previous.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+		return core::WriteFileAtomic(file, FormatTableFile(doc, previous) + "\n");
 	}
 } // namespace engine::data

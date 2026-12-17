@@ -82,6 +82,8 @@ How it works: the index (with every file name) and each file are sealed with XCh
 Monocypher (`thirdparty/monocypher`), 40 bytes added per piece. A file is bound to its path, so a sealed file copied
 under another name fails to open, and the header can't be altered. The same files and key give the same bytes. A game
 **with** a key opens only packs sealed with that key and id, and refuses a plain pack, so nobody can swap one in.
+If your game keeps its own files beside `assets/` (a `data/` folder), pass `looseOutsideRoot = true` as the last argument of `UseAssetPack`: paths outside the root then read as plain files, while everything under the root still comes from the pack alone. Or pack both folders.
+
 `UseAssetPack` with no key opens only plain packs. The editor's packaged game is a build you made, so build it with the
 same key (`-DENGINE_PACK_KEY_FILE`) or it refuses the encrypted pack. Tamper detection, not signatures: someone who has the key can make a pack the
 game accepts, and a user can still edit the executable itself. Signed packs are a possible later step.

@@ -500,6 +500,9 @@ namespace engine::data
 	// The text of a table file for doc ({ "rows": { id: row, ... } }): one row to a line, in order, so a change to
 	// one row is a change to one line of a diff. Reads back as the same document.
 	[[nodiscard]] std::string FormatTableFile(const core::JsonValue& doc);
-	// Writes FormatTableFile(doc) and a final newline to file, atomically. False if anything failed.
+	// The same, with the text of the file as it was: a row that has not changed keeps its line exactly as it was
+	// written (alignment, spacing), so saving one cell of a hand-formatted table changes one line of a diff.
+	[[nodiscard]] std::string FormatTableFile(const core::JsonValue& doc, std::string_view previous);
+	// Writes FormatTableFile(doc, the file's current text) and a final newline to file, atomically. False if anything failed.
 	bool WriteTableFile(const std::filesystem::path& file, const core::JsonValue& doc);
 } // namespace engine::data

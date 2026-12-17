@@ -1,7 +1,7 @@
 # API stability and versioning
 
-**Status: draft for review.** Nothing in this file is enforced yet. Section 3 lists code moves
-that are only *proposed*; no code has been moved and nothing is marked `[[deprecated]]`.
+**Status: accepted.** Section 3 lists the code moves; group A was moved and its old names are
+`[[deprecated]]` forwarders for one release (section 3.2). Section 4 is the deprecation process.
 
 Games (Critter, Cliff, Atlas, Tangle Run) build on tagged releases. Until now nothing said what a
 game may rely on, so each minor release could break one without warning (v0.16 `engine::devui`, v0.19
@@ -185,7 +185,7 @@ alias, since nothing outside the engine uses them (the CHANGELOG still says so).
 - `tests/consumer` now compiles every public header on its own against the documented targets: Stable headers must build (CI fails otherwise), Provisional headers are checked in a separate CI step that may fail without failing the job, and `core/internal/` is skipped. A new header is picked up automatically (module lists are in `tests/consumer/CMakeLists.txt`).
 
 ### 3.5 Deprecation (after approval)
-- See section 4. No `[[deprecated]]` attribute is added by this PR.
+- See section 4. Group A (3.2) already carries `[[deprecated]]` forwarders.
 
 ## 4. Deprecation process (from the first release after this is accepted)
 
