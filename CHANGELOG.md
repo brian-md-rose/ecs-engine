@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Stable ids for scene entities** (`ecs/stableid.hpp`, Provisional): a `StableId` component (registered for scenes), `FindByStableId`, `MaxStableId`, `AssignStableId`, `EnsureStableIds` and `RenumberStableIds`. The editor assigns an id to each entity it creates, renumbers duplicates and pastes, and gives an old scene its ids on its first save, so a game can key save data on an id instead of a tile position. Scenes without ids load unchanged. See [docs/scenes.md](docs/scenes.md).
 - **`input::KeyLabel` and `input::FindKeyByLabel`** (`input/names.hpp`): player-facing text for a key ("SPACE", "PAGE UP", "ESC", "1"), upper case like `PadButtonLabel`, for a rebinding screen. `KeyName` stays the saved name.
 - **Particle ownership** (Provisional): a particle is destroyed once its emitter is gone, so unloading a room (`DespawnMap`) clears its sparks (`ParticleEmitter::ownParticles`, default true; `Particle::owner`). New `ecs::BurstAt(world, look, position, count, owner)` fires a one-off burst with no throwaway emitter entity, optionally owned by a room entity, and `ecs::ClearParticles(registry)` removes every particle. Behaviour change: a one-shot emitter that is destroyed right after its burst now takes the burst with it; set `ownParticles = false` or use `BurstAt`. Tangle Run's sparks use `BurstAt`.
 

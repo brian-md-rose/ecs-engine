@@ -20,6 +20,7 @@
 #include "core/log.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/scene.hpp"
+#include "ecs/stableid.hpp"
 #include "ecs/typeregistry.hpp"
 #include "editor/assetbrowser.hpp"
 #include "editor/assetdrag.hpp"
@@ -857,6 +858,7 @@ namespace engine::editor
 		std::error_code ignored;
 		std::filesystem::create_directories(config.sceneFolder, ignored);
 		ecs::Issues issues;
+		(void)ecs::EnsureStableIds(edit->world.registry, true); // an old scene gets its ids on its first save
 		if (!ecs::SaveSceneFile(edit->world.registry, EnsureTypes(edit->world), config.sceneFolder / file, issues,
 		                        &SettingsOf(edit->world)))
 		{

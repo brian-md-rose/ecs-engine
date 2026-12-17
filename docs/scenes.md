@@ -122,3 +122,20 @@ missing or broken the game doesn't start (as for any asset); if the scene itself
 empty and the errors, with their paths, go to the log.
 
 The title, how-to-play, options, name entry, level transition and pause screens are laid out the same way, by `title.json`, `help.json`, `options.json`, `nameentry.json`, `leveltransition.json` and `pause.json`, with their changing text written by `ScreenTextSystem` (see [screens.md](screens.md#layouts-are-scenes)). The playing field (maze, pellets, enemies, HUD) is still built from code.
+
+## Stable ids
+
+The `id` in a scene file is only an entity's place in the file and is renumbered on every save, so it can't name
+an entity in a save game. For that, give the entity a `StableId` component (`ecs/stableid.hpp`):
+
+```json
+{ "id": 3, "name": "Door", "components": { "StableId": { "value": 7 } } }
+```
+
+- `ecs::FindByStableId(registry, 7)` returns the entity, or `Entity::Null`. It scans, so keep the result.
+- An id is unique within the entities loaded together. Two scenes may use the same number, so a game keys saved
+  state by the scene's name and the id (`"cave-1/7"`).
+- The editor gives every entity it creates the next free id, gives duplicates and pastes new ids, and gives every
+  entity of an old scene an id the first time the scene is saved (`ecs::EnsureStableIds(registry, true)`). Saving
+  keeps ids, so editing a room's layout does not change them.
+- A scene with no `StableId` components loads as before.
