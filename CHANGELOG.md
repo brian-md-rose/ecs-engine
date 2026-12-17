@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Stable ids for scene entities** (`ecs/stableid.hpp`, Provisional): a `StableId` component (registered for scenes), `FindByStableId`, `MaxStableId`, `AssignStableId`, `EnsureStableIds` and `RenumberStableIds`. The editor assigns an id to each entity it creates, renumbers duplicates and pastes, and gives an old scene its ids on its first save, so a game can key save data on an id instead of a tile position. Scenes without ids load unchanged. See [docs/scenes.md](docs/scenes.md).
+
 ## [0.21.0] - 2026-12-17
 
 ### Breaking changes for game projects
