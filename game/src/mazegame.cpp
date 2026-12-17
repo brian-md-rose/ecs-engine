@@ -18,7 +18,10 @@
 #include "debug/debugpanel.hpp"
 #include "difficulty.hpp"
 #include "displaysettings.hpp"
+#include "effects.hpp"
 #include "ecs/enginecomponents.hpp"
+#include "ecs/lifetime.hpp"
+#include "ecs/particles.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
@@ -172,6 +175,7 @@ namespace game
 		world.resources.Emplace<SoundBank>();
 		world.resources.Emplace<MusicState>(); // no file: MazeGame() points it at assets/music/theme.ogg
 		world.resources.Emplace<SoundQueue>();
+		world.resources.Emplace<ScreenShake>();
 		world.resources.Emplace<DifficultyTable>(assets.difficulty);
 		auto& renderer2D = world.resources.Emplace<engine::graphics::Renderer2D>(
 		    engine::graphics::Camera{.logicalWidth = kLogicalWidth, .logicalHeight = kLogicalHeight});
@@ -214,6 +218,10 @@ namespace game
 		scheduler.Add(Phase::LateUpdate, "EnemyLook", EnemyLookSystem);
 		scheduler.Add(Phase::LateUpdate, "PlayerLook", PlayerLookSystem);
 		scheduler.Add(Phase::LateUpdate, "Animation", engine::graphics::AnimationSystem, NotInState<Pause::Paused>);
+		// Sparks (effects.hpp) stop with the game when it is paused; the shake just finishes dying away.
+		scheduler.Add(Phase::LateUpdate, "Lifetime", engine::ecs::LifetimeSystem, NotInState<Pause::Paused>);
+		scheduler.Add(Phase::LateUpdate, "Particles", engine::ecs::ParticleSystem, NotInState<Pause::Paused>);
+		scheduler.Add(Phase::LateUpdate, "Effects", EffectsSystem);
 		scheduler.Add(Phase::LateUpdate, "Hud", HudSystem);
 		scheduler.Add(Phase::LateUpdate, "ScreenText", ScreenTextSystem);
 		scheduler.Add(Phase::LateUpdate, "Display", DisplaySystem);
@@ -233,6 +241,10 @@ namespace game
 		// Who reacts to what, in delivery order.
 		// The rules are in assets/scripts/rules.lua (luarules.hpp); they run before the sounds below.
 		AddLuaRules(world, scheduler, assets.rules);
+		world.events.Subscribe<PelletEaten>(OnPelletEatenEffects);
+		world.events.Subscribe<PowerPelletEaten>(OnPowerPelletEatenEffects);
+		world.events.Subscribe<EnemyEaten>(OnEnemyEatenEffects);
+		world.events.Subscribe<PlayerCaught>(OnPlayerCaughtEffects);
 		world.events.Subscribe<PelletEaten>(QueueSound<PelletEaten>);
 		world.events.Subscribe<PowerPelletEaten>(QueueSound<PowerPelletEaten>);
 		world.events.Subscribe<EnemyEaten>(QueueSound<EnemyEaten>);
