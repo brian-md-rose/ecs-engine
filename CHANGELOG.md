@@ -9,8 +9,13 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-17
+
 ### Breaking changes for game projects
 - **`grid::GridActor` is split: the moving part is a new `grid::GridMotion` component** (Provisional API, so no deprecation period). `GridActor` keeps what a scene saves: `column`, `row`, `facing`, `speed`, `runSpeed`, `solid`, `blockedBy`. `wanted`, `running`, `bumped`, `arrived`, `stepping` and `progress` moved to `GridMotion`, which `Request(registry, entity, direction, run)` or `UpdateGridActors` adds when it is missing; the game writes only `wanted` and `running` (through `Request`), and the rest is the system's. Scene files are unchanged. To update: `Request(actor, d)` becomes `Request(registry, entity, d)` (or `Request(motion, d)` on a `GridMotion&`); `actor.arrived`, `actor.bumped`, `actor.stepping` become the same names on `GridMotion` (`MotionOf(registry, entity)` gives a standing one if there is none); `CellInFront`, `ActorPosition`, `ActorCentre` and `ClipFor` take the `GridMotion` as an extra argument.
+
+### Deprecated
+- Removal of the `detail` move forwarders and `core/typename.hpp` is postponed from v0.21.0 to v0.22.0 (v0.20.0 said "next minor"). They still work and warn.
 
 ### Added
 - **Map loading helpers** (from the Critter v0.20.0 release-candidate run, Provisional): `maps::LoadMapScene` loads a scene file and tags its entities with `MapOwner`; `content::SceneMapLoader` is a ready `MapLoader` for scene-file maps that keeps the load's warnings (hand-written loaders tended to copy only the errors); `maps::FirstSpawn` and `maps::PlaceActorAt` place the player on a map's first spawn point. See [docs/maps.md](docs/maps.md).
@@ -330,7 +335,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [0.3.0] - 2026-11-19
 
-The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/babel-support.md](docs/babel-support.md) in one release: there is no 0.2.0. Games moving from 0.1.0 should read the **Breaking** entries under Changed first.
+The JSON and random number work (Phase 10) and the UI work (Phase 11) of the roadmap in one release: there is no 0.2.0. Games moving from 0.1.0 should read the **Breaking** entries under Changed first.
 
 ### Added
 
@@ -339,7 +344,7 @@ The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/b
   SDL's log is routed through it. The game logs to `log.txt` next to its save file.
 - `core/json.hpp`: `JsonValue`, `ParseJson`, `LoadJson`, `FormatJson` and `WriteJson`. Objects keep their key
   order, integers are stored as `int64_t` apart from doubles, parse errors give a line and column, and nesting
-  is capped at 64 levels. Phase 10 of [docs/babel-support.md](docs/babel-support.md).
+  is capped at 64 levels. Phase 10 of the roadmap.
 - `core/files.hpp`: `WriteFileAtomic`, the temporary-file-then-rename write that `WriteSaveData` and
   `WriteJson` share.
 - `core/random.hpp`: `Random`, a PCG32 generator that gives the same numbers on MSVC, GCC and Clang (no `<random>`
@@ -377,7 +382,7 @@ The JSON and random number work (Phase 10) and the UI work (Phase 11) of [docs/b
   `NinePatch` draws a stretchable panel from nine child sprites (`NinePatchLayout` is the pure part), and `ScrollView` scrolls
   its content child by wheel or drag, clamped. Systems: `UiPointerSystem`, `UiFocusSystem`, `ScrollViewSystem`,
   `NinePatchSystem` (which also destroys the pieces of a nine-patch whose entity is gone). Phase 11 of
-  [docs/babel-support.md](docs/babel-support.md); see [docs/ui.md](docs/ui.md).
+  see [docs/ui.md](docs/ui.md).
 - `Game::ShowSystemCursor()` (default `true`): return `false` to hide the operating system's mouse pointer while the game draws
   its own. `Application` applies it each frame and restores the pointer on exit.
 - Tangle Run: a UI demo screen (OPTIONS, then UI DEMO) with a nine-slice panel, three buttons, a clipped list of 30
@@ -410,7 +415,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.17.0...v0.18.0

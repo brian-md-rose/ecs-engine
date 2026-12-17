@@ -116,11 +116,10 @@ See [screens.md](screens.md).
 
 ---
 
-## Phases 10 to 12 – Features for the Project Babel port
+## Phases 10 to 12 – General-purpose features for larger games
 
 JSON and a seeded RNG; mouse, more keys, full-ASCII text, camera zoom, clipping and UI
-mechanisms; then window settings, gamepads and audio files. See
-[babel-support.md](babel-support.md). All three phases shipped as v0.2.0 to v0.5.0.
+mechanisms; then window settings, gamepads and audio files. All three phases shipped as v0.2.0 to v0.5.0.
 
 ---
 

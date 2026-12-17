@@ -1,4 +1,4 @@
-# Two libraries (see docs/babel-support.md, PR 11.0):
+# Two libraries:
 #
 #   engine::core    The ECS, data, text, input types, draw batching and everything else that needs no
 #                   platform. It does NOT link SDL and has no SDL include path, so an SDL include there
