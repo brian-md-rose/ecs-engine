@@ -359,3 +359,21 @@ TEST_CASE("Music plays from a WAV file, and an unsupported format is a clear err
 	CHECK_FALSE(error.empty());
 	audio.StopMusic(0.0f);
 }
+
+TEST_CASE("A very short loop is still topped up", "[audio][device][loop]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+	engine::audio::Sound blip;
+	blip.samples.assign(441, 0.1f); // 10 ms
+	const auto handle = audio.Play(blip, {.priority = 5, .loop = true});
+	REQUIRE(handle);
+	for (int i = 0; i < 10; ++i)
+	{
+		Wait(30);
+		audio.Update();
+	}
+	CHECK(audio.IsVoicePlaying(handle));
+	audio.StopVoice(handle);
+	CHECK_FALSE(audio.IsVoicePlaying(handle));
+}

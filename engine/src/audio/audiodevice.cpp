@@ -165,7 +165,13 @@ namespace engine::audio
 		std::vector<float>().swap(voice.loopSamples); // release a previous loop's memory
 		if (options.loop)
 		{
-			voice.loopSamples = sound.samples; // kept so Update can queue more before the stream runs dry
+			// Kept so Update can queue more before the stream runs dry. A very short sound is repeated into a buffer of
+			// about half a second, so a top-up is a few calls and not hundreds.
+			voice.loopSamples = sound.samples;
+			const std::size_t minSamples =
+			    static_cast<std::size_t>(sound.sampleRate) * static_cast<std::size_t>(sound.channels) / 2;
+			while (voice.loopSamples.size() < minSamples)
+				voice.loopSamples.insert(voice.loopSamples.end(), sound.samples.begin(), sound.samples.end());
 			voice.loopRate = sound.sampleRate;
 			voice.loopChannels = sound.channels;
 		}
