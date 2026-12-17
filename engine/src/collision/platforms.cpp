@@ -123,7 +123,8 @@ namespace engine::collision
 		registry.Each<graphics::Transform, Collider>(
 		    [&](ecs::Entity entity, const graphics::Transform& transform, const Collider& collider)
 		{
-			if (registry.HasComponent<RigidBody>(entity) || registry.HasComponent<PlatformRider>(entity))
+			if (registry.HasComponent<RigidBody>(entity) || registry.HasComponent<PlatformRider>(entity) ||
+			    registry.HasComponent<Pushable>(entity))
 				placed.push_back(Place(entity, collider, transform, originX, originY));
 		});
 		std::vector<Body> bodies;

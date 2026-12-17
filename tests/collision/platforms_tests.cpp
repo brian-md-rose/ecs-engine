@@ -22,6 +22,11 @@ namespace
 		r.Add<Collider>(e, Collider{ColliderKind::Box, 0, 0, w, h, 0, 0});
 		return e;
 	}
+	float Y(ecs::Registry& r, ecs::Entity e)
+	{
+		return r.GetComponent<graphics::Transform>(e).position.y;
+	}
+
 
 	float X(ecs::Registry& r, ecs::Entity e)
 	{
@@ -176,4 +181,15 @@ TEST_CASE("A one-way platform carries a rider on top and ignores a body beside i
 	CHECK(physics.solids[0].oneWay);
 	CHECK(X(r, rider) == Approx(15.0f));
 	CHECK(X(r, inside) == Approx(20.0f));
+}
+
+TEST_CASE("A platform carries a Pushable crate that has no RigidBody", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{0, 100, 40, 8}, false});
+	const ecs::Entity crate = Make(r, 10, 92, 8, 8);
+	r.Add<Pushable>(crate);
+	CHECK(MovePlatform(r, physics, 0, 0, -4).empty()); // up: the crate on top rides with it
+	CHECK(Y(r, crate) == Approx(88.0f));
 }
