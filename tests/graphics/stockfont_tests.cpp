@@ -40,8 +40,7 @@ TEST_CASE("The stock font has a picture for every printable ASCII character but 
 		CHECK(sprite->image.Width() == kStockGlyphWidth);
 		CHECK(sprite->image.Height() == kStockGlyphHeight);
 		bool ink = false;
-		for (int y = 0; y < sprite->image.Height(); ++y)
-			ink = ink || RowHasInk(sprite->image, y);
+		for (int y = 0; y < sprite->image.Height(); ++y) ink = ink || RowHasInk(sprite->image, y);
 		CHECK(ink);
 	}
 }
@@ -77,8 +76,7 @@ TEST_CASE("MakeStockFont gives a font and an atlas that lay text out", "[font][s
 	CHECK(stock.font.advance == kStockFontAdvance);
 	CHECK(stock.font.Glyph('h') != nullptr);
 	CHECK(stock.font.Glyph(' ') == nullptr);
-	CHECK(stock.font.GlyphOrPlaceholder(static_cast<char32_t>(0x416)) ==
-	      stock.font.Glyph('?')); // Cyrillic is not covered
+	CHECK(stock.font.GlyphOrPlaceholder(static_cast<char32_t>(0x416)) == stock.font.Glyph('?')); // Cyrillic: not covered
 
 	std::vector<GlyphQuad> quads;
 	LayoutText(stock.font, "Hello, world", {0.0f, 0.0f}, 1, quads);
@@ -130,6 +128,11 @@ TEST_CASE("Accented letters keep the baseline of the letter they are made from",
 	CHECK(RowHasInk(glyph("\xC3\x87"), 8));
 	CHECK(RowHasInk(glyph("\xC3\xA7"), 8));
 	CHECK_FALSE(RowHasInk(glyph("\xC3\xB1"), 8));
-	// An accented i has no dot of its own on row 0 beyond the accent mark: it is not the same as plain i.
-	CHECK_FALSE(SameImage(glyph("\xC3\xAD"), sheet.Find("i")->image)); // í
+	// í keeps the stem of i (rows 2 to 6) and swaps the dot for the accent.
+	const Image& i = sheet.Find("i")->image;
+	const Image& iAcute = glyph("\xC3\xAD"); // í
+	CHECK_FALSE(SameImage(iAcute, i));
+	for (int y = 2; y <= 8; ++y)
+		for (int x = 0; x < i.Width(); ++x)
+			CHECK(iAcute.At(x, y) == i.At(x, y));
 }

@@ -336,7 +336,6 @@ namespace engine::graphics
 				squashed[0] = std::string(CapitalAccent(accent));
 				return squashed;
 			}
-			if (base == 'i') rows[0] = rows[1] = ".....";
 			const auto marks = SmallAccent(accent);
 			rows[0] = std::string(marks[0]);
 			rows[1] = std::string(marks[1]);
@@ -387,8 +386,7 @@ namespace engine::graphics
 	{
 		const PixelSheet sheet = StockFontSheet();
 		std::vector<const Image*> images;
-		for (const SheetSprite& sprite : sheet.sprites)
-			images.push_back(&sprite.image);
+		for (const SheetSprite& sprite : sheet.sprites) images.push_back(&sprite.image);
 		StockFont stock;
 		stock.atlas = PackAtlas(images);
 		stock.font.advance = kStockFontAdvance;
