@@ -8,6 +8,7 @@
 #include "ecs/lifetime.hpp"
 #include "ecs/locked.hpp"
 #include "ecs/name.hpp"
+#include "ecs/particles.hpp"
 #include "ecs/prefabinstance.hpp"
 #include "graphics/clip.hpp"
 #include "graphics/font.hpp"
@@ -303,6 +304,25 @@ namespace engine::ecs
 		    .Field("layer", &ui::NinePatch::layer);
 		types.Register<Lifetime>("Lifetime")
 		    .Field("updates", &Lifetime::updates, {.tooltip = "fixed updates left; destroyed when it reaches 0"});
+		types.Register<ParticleEmitter>("ParticleEmitter")
+		    .Field("active", &ParticleEmitter::active, {.tooltip = "false stops the steady stream; bursts still go off"})
+		    .Field("rate", &ParticleEmitter::rate, {.tooltip = "particles per second"})
+		    .Field("lifeMin", &ParticleEmitter::lifeMin)
+		    .Field("lifeMax", &ParticleEmitter::lifeMax)
+		    .Field("speedMin", &ParticleEmitter::speedMin)
+		    .Field("speedMax", &ParticleEmitter::speedMax)
+		    .Field("angle", &ParticleEmitter::angle, {.tooltip = "degrees, 0 is right, clockwise; -90 is up"})
+		    .Field("spread", &ParticleEmitter::spread, {.tooltip = "width of the cone in degrees; 360 is every way"})
+		    .Field("sizeMin", &ParticleEmitter::sizeMin)
+		    .Field("sizeMax", &ParticleEmitter::sizeMax)
+		    .Field("endScale", &ParticleEmitter::endScale, {.tooltip = "size at the end of life, times the size at birth"})
+		    .Field("startColor", &ParticleEmitter::startColor)
+		    .Field("endColor", &ParticleEmitter::endColor)
+		    .Field("gravityX", &ParticleEmitter::gravityX)
+		    .Field("gravityY", &ParticleEmitter::gravityY)
+		    .Field("layer", &ParticleEmitter::layer)
+		    .Field("burst", &ParticleEmitter::burst, {.tooltip = "particles to spawn on the next update"});
+		types.Register<Particle>("Particle").Runtime();
 		types.Register<KillOutside>("KillOutside")
 		    .Field("margin", &KillOutside::margin, {.tooltip = "world units outside the kill area before it is destroyed"});
 		types.Register<collision::Collider>("Collider")
