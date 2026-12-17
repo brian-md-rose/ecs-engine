@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -8,6 +9,7 @@
 
 #include "core/assetpack.hpp"
 #include "core/json.hpp"
+#include "core/version.hpp"
 #include "editor/buildsettings.hpp"
 
 namespace fs = std::filesystem;
@@ -81,9 +83,37 @@ TEST_CASE("Build settings round-trip through a file", "[buildsettings]")
 	const Sandbox box;
 	const fs::path file = box.root / "settings.json";
 	CHECK(LoadBuildSettings(file) == BuildSettings{}); // missing: the defaults
-	const BuildSettings settings = box.Settings();
+	BuildSettings settings = box.Settings();
+	settings.keyId = 7;
 	REQUIRE(SaveBuildSettings(file, settings));
+	// Paths are written with forward slashes (the same place, however they were typed).
+	std::replace(settings.gameExe.begin(), settings.gameExe.end(), '\\', '/');
+	std::replace(settings.outputFolder.begin(), settings.outputFolder.end(), '\\', '/');
 	CHECK(LoadBuildSettings(file) == settings);
+}
+
+TEST_CASE("The settings file has forward slashes only and a whole-number key id", "[buildsettings]")
+{
+	const Sandbox box;
+	const fs::path file = box.root / "settings.json";
+	BuildSettings settings = box.Settings();
+	settings.outputFolder = box.root.generic_string() + "\\out/mixed";
+	settings.keyFile = box.root.generic_string() + "/game.packkey";
+	settings.keyId = 1;
+	REQUIRE(SaveBuildSettings(file, settings));
+	const engine::core::JsonResult parsed = engine::core::LoadJson(file);
+	REQUIRE(parsed.value.has_value());
+	CHECK(parsed.value->Find("keyId")->AsInt() == 1); // an integer in the file, not 1.0
+	CHECK(parsed.value->Find("outputFolder")->AsString()->find('\\') == std::string_view::npos);
+}
+
+TEST_CASE("The manifest records the engine version even when the game does not pass one", "[buildsettings]")
+{
+	const Sandbox box;
+	BuildSettingsConfig config = box.Config();
+	config.engineVersion.clear();
+	const auto manifest = BuildManifest(config, box.Settings(), {});
+	CHECK(*manifest.Find("engineVersion")->AsString() == engine::kVersionString);
 }
 
 TEST_CASE("Build problems name what is wrong", "[buildsettings]")

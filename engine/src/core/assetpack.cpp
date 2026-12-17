@@ -742,8 +742,16 @@ namespace engine::core
 	{
 	}
 
+	bool PackSource::Loose(const std::filesystem::path& file) const
+	{
+		if (!looseOutsideRoot) return false;
+		const std::filesystem::path relative = file.lexically_normal().lexically_relative(root.lexically_normal());
+		return relative.empty() || *relative.begin() == "..";
+	}
+
 	BytesResult PackSource::ReadBytes(const std::filesystem::path& file, std::uintmax_t maxBytes) const
 	{
+		if (Loose(file)) return loose.ReadBytes(file, maxBytes);
 		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		if (!path) return {.bytes = std::nullopt, .error = "not in the pack"};
 		return pack->Read(*path, maxBytes);
@@ -751,6 +759,7 @@ namespace engine::core
 
 	bool PackSource::Exists(const std::filesystem::path& file) const
 	{
+		if (Loose(file)) return loose.Exists(file);
 		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		return path && pack->Find(*path) != nullptr;
 	}
@@ -758,6 +767,7 @@ namespace engine::core
 	std::optional<std::vector<std::filesystem::path>> PackSource::ListFiles(const std::filesystem::path& folder,
 	                                                                        std::string& error) const
 	{
+		if (Loose(folder)) return loose.ListFiles(folder, error);
 		std::string prefix; // the folder as a pack path; empty for the root itself
 		// "game/assets/" and "game/assets" are the same folder: compare by how one is relative to the other.
 		if (folder.lexically_normal().lexically_relative(root.lexically_normal()) != ".")
@@ -791,6 +801,7 @@ namespace engine::core
 
 	std::optional<std::int64_t> PackSource::Stamp(const std::filesystem::path& file) const
 	{
+		if (Loose(file)) return loose.Stamp(file);
 		const std::optional<std::string> path = detail::PackPathOf(file, root);
 		if (!path) return std::nullopt;
 		const AssetPack::Entry* entry = pack->Find(*path);
@@ -807,11 +818,12 @@ namespace engine::core
 	} // namespace
 
 	bool UseAssetPack(const std::filesystem::path& pakFile, const std::filesystem::path& root, std::string& error,
-	                  const PackKey* key)
+	                  const PackKey* key, bool looseOutsideRoot)
 	{
 		std::unique_ptr<AssetPack> pack = AssetPack::OpenFile(pakFile, error, key);
 		if (!pack) return false;
 		auto source = std::make_unique<PackSource>(std::move(pack), root);
+		source->SetLooseOutsideRoot(looseOutsideRoot);
 		SetAssetSource(source.get());
 		usedPack = std::move(source); // the old pack is closed only now that nothing points at it
 		return true;

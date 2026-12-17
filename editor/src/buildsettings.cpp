@@ -14,6 +14,7 @@
 #include "core/assetpack.hpp"
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
+#include "core/version.hpp"
 
 namespace engine::editor
 {
@@ -345,12 +346,19 @@ namespace engine::editor
 			scenes.Append(name);
 		root.Set("scenes", std::move(scenes));
 		root.Set("startupScene", settings.startupScene);
-		root.Set("gameExe", settings.gameExe);
-		root.Set("outputFolder", settings.outputFolder);
+		// Paths with forward slashes only, so the file reads the same whichever way the dialog or the user wrote them
+		// (Windows takes both).
+		const auto slashes = [](std::string path)
+		{
+			std::replace(path.begin(), path.end(), '\\', '/');
+			return path;
+		};
+		root.Set("gameExe", slashes(settings.gameExe));
+		root.Set("outputFolder", slashes(settings.outputFolder));
 		root.Set("packAssets", settings.packAssets);
 		root.Set("encryptPack", settings.encryptPack);
-		root.Set("keyFile", settings.keyFile);
-		root.Set("keyId", static_cast<double>(settings.keyId));
+		root.Set("keyFile", slashes(settings.keyFile));
+		root.Set("keyId", static_cast<std::int64_t>(settings.keyId)); // a whole number, not 1.0
 		return core::WriteJson(file, root);
 	}
 
@@ -393,7 +401,7 @@ namespace engine::editor
 	{
 		core::JsonValue root = core::JsonValue::Object();
 		root.Set("game", config.gameName);
-		root.Set("engineVersion", config.engineVersion);
+		root.Set("engineVersion", config.engineVersion.empty() ? std::string(kVersionString) : config.engineVersion);
 		root.Set("startupScene", settings.startupScene);
 		core::JsonValue scenes = core::JsonValue::Array();
 		for (const std::string& name : settings.scenes)

@@ -23,6 +23,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ### Fixed
 - **Data tables: the first Save no longer reformats every row.** `WriteTableFile` keeps the line of each row that did not change, as it was written (hand alignment, spacing); only changed rows take the written form. `FormatTableFile` has an overload that takes the previous text.
 - **Tile-map editor**: the Properties overlays and the warp, spawn and character markers now show with the Select tool too, not only with a paint tool. Marker labels have a dark backing and are pulled left at the map's right edge instead of being cut off. Needs a look in a live window.
+- **Asset packs and loose files outside the pack's root**: `UseAssetPack(..., key, looseOutsideRoot)` (default `false`, so nothing changes) lets a game pack only its `assets/` folder and still read its own `data/` folder beside it as plain files. Anything under the root still comes from the pack alone, so a file missing from the pack is not found loose. `PackSource::SetLooseOutsideRoot` is the same switch.
+- **scripts\\pack-assets.bat** finds `engine_pack.exe` through the `ENGINE_PACK` environment variable, this checkout's `build\msvc`, or a search of the `build` folder under the folder you run it from; relative paths now mean the folder you run it from. Not run on Windows yet.
+- **Build settings file**: paths are written with forward slashes, `keyId` is written as a whole number (`1`, not `1.0`), and the manifest's `engineVersion` is the engine's version when the game does not pass one.
 - **The engine's own build on MSVC 14.51**: braces on the `kMagic` initialiser in `core/assetpack.cpp` (C5246 under `/Wall /WX`), so the engine builds on its own, not only inside a game.
 - **docs/api-stability.md** no longer says nothing is marked `[[deprecated]]`.
 
