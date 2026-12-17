@@ -124,7 +124,7 @@ Tangle Run's continuous, Pac-Man style movement in `game/` is separate and uncha
 ```cpp
 // In a Render-phase system, each frame, with the player's drawn (interpolated) position:
 const auto grid = tilemap::FindMapGrid(world.registry);
-const Position target = engine::grid::ActorCentre(*grid, actor);     // or any world point
+const Position target = engine::grid::ActorCentre(*grid, actor, motion);     // or any world point
 FollowCamera(camera, followState, target, tilemap::MapBounds(world.registry), {.smoothing = 0.0f}, dt);
 ```
 

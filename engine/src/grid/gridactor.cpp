@@ -66,7 +66,8 @@ namespace engine::grid
 	{
 		const GridActor* actor = registry.TryGetComponent<GridActor>(entity);
 		if (actor == nullptr || direction == Direction::None) return false;
-		const Direction stepping = MotionOf(registry, entity).stepping;
+		const GridMotion* motion = registry.TryGetComponent<GridMotion>(entity);
+		const Direction stepping = motion != nullptr ? motion->stepping : Direction::None;
 		const tilemap::Cell from = stepping == Direction::None ? CellOf(*actor) : Neighbour(CellOf(*actor), stepping);
 		const tilemap::Cell target = Neighbour(from, direction);
 		return CanEnterCell(registry, target, direction, actor->blockedBy) &&
