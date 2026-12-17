@@ -15,7 +15,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **`grid::GridActor` is split: the moving part is a new `grid::GridMotion` component** (Provisional API, so no deprecation period). `GridActor` keeps what a scene saves: `column`, `row`, `facing`, `speed`, `runSpeed`, `solid`, `blockedBy`. `wanted`, `running`, `bumped`, `arrived`, `stepping` and `progress` moved to `GridMotion`, which `Request(registry, entity, direction, run)` or `UpdateGridActors` adds when it is missing; the game writes only `wanted` and `running` (through `Request`), and the rest is the system's. Scene files are unchanged. To update: `Request(actor, d)` becomes `Request(registry, entity, d)` (or `Request(motion, d)` on a `GridMotion&`); `actor.arrived`, `actor.bumped`, `actor.stepping` become the same names on `GridMotion` (`MotionOf(registry, entity)` gives a standing one if there is none); `CellInFront`, `ActorPosition`, `ActorCentre` and `ClipFor` take the `GridMotion` as an extra argument.
 
 ### Deprecated
-- The `detail` moves and `core/typename.hpp` forwarders from v0.20.0 still work and warn; they are removed in the next minor release.
+- Removal of the `detail` move forwarders and `core/typename.hpp` is postponed from v0.21.0 to v0.22.0 (v0.20.0 said "next minor"). They still work and warn.
 
 ### Added
 - **Map loading helpers** (from the Critter v0.20.0 release-candidate run, Provisional): `maps::LoadMapScene` loads a scene file and tags its entities with `MapOwner`; `content::SceneMapLoader` is a ready `MapLoader` for scene-file maps that keeps the load's warnings (hand-written loaders tended to copy only the errors); `maps::FirstSpawn` and `maps::PlaceActorAt` place the player on a map's first spawn point. See [docs/maps.md](docs/maps.md).
