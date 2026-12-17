@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 
 #include "core/random.hpp"
@@ -35,23 +36,25 @@ namespace engine::ecs
 	// Transform::rotation, so -90 is up.
 	struct ParticleEmitter
 	{
-		bool active = true;     // false: no steady stream (bursts still go off)
-		float rate = 20.0f;     // particles per second while active
-		float lifeMin = 0.4f;   // seconds a particle lives, picked between the two
+		bool active = true;   // false: no steady stream (bursts still go off)
+		float rate = 20.0f;   // particles per second while active
+		float lifeMin = 0.4f; // seconds a particle lives, picked between the two
 		float lifeMax = 0.8f;
 		float speedMin = 20.0f; // world units per second
 		float speedMax = 60.0f;
-		float angle = -90.0f;   // the middle of the cone particles fly in
-		float spread = 360.0f;  // width of the cone: 360 goes every way, 0 is a straight line
-		float sizeMin = 2.0f;   // diameter at birth
+		float angle = -90.0f;  // the middle of the cone particles fly in
+		float spread = 360.0f; // width of the cone: 360 goes every way, 0 is a straight line
+		float sizeMin = 2.0f;  // diameter at birth
 		float sizeMax = 4.0f;
-		float endScale = 0.0f;  // size at the end of life as a multiple of the size at birth
+		float endScale = 0.0f; // size at the end of life as a multiple of the size at birth
 		graphics::Color startColor{255, 200, 60, 255};
 		graphics::Color endColor{255, 60, 0, 0};
 		float gravityX = 0.0f; // world units per second per second
 		float gravityY = 0.0f;
-		std::uint8_t layer = 0; // Shape layer the particles draw on
-		int burst = 0;          // particles to spawn on the next update, then back to 0; see Burst
+		std::uint8_t layer = 0;   // Shape layer the particles draw on
+		int burst = 0;            // particles to spawn on the next update, then back to 0; see Burst
+		bool ownParticles = true; // particles die with the emitter (a room unloading takes its sparks along); false
+		                          // lets them finish their life after the emitter is gone
 
 		float carry = 0.0f; // runtime: the part of a particle not yet due
 	};
@@ -66,8 +69,9 @@ namespace engine::ecs
 		graphics::Color endColor{};
 		float startRadius = 1.0f;
 		float endScale = 0.0f;
-		float age = 0.0f;  // seconds
-		float life = 1.0f; // seconds; destroyed when age reaches it
+		float age = 0.0f;            // seconds
+		float life = 1.0f;           // seconds; destroyed when age reaches it
+		Entity owner = Entity::Null; // destroyed with the first update after this entity is gone; null for no owner
 	};
 
 	// Resource: shared particle settings. UpdateParticles and ParticleSystem create one with these defaults if the
@@ -81,6 +85,17 @@ namespace engine::ecs
 	// Asks an emitter for `count` particles on the next update, on top of its steady stream. Does nothing for an
 	// entity without a ParticleEmitter.
 	void Burst(Registry& registry, Entity emitter, int count);
+
+	// Fire and forget: spawns `count` particles shaped by `look` at `at` (the centre of each), with no emitter entity
+	// to clean up. `look`'s rate, active and burst are ignored. If `owner` is not null the particles are destroyed once
+	// it is gone, so pass an entity of the room (anything DespawnMap removes) and a room change clears them. Returns
+	// how many were spawned, fewer than count when ParticleSettings::maxParticles is reached. Call between updates,
+	// outside Each.
+	int BurstAt(World& world, const ParticleEmitter& look, graphics::Position at, int count,
+	            Entity owner = Entity::Null);
+
+	// Destroys every particle at once (a scene change, a restart). Returns how many.
+	std::size_t ClearParticles(Registry& registry);
 
 	// Moves every Particle by dt seconds, fades it and destroys those that are out of time. Returns how many are
 	// still alive.
