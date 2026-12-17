@@ -44,8 +44,8 @@ namespace engine::graphics
 		// Seconds for a glide between rooms when a zone does not say.
 		float defaultTransition = 0.5f;
 
-		// Adds a zone and returns its index. Zones with no area are ignored (returns the count unchanged).
-		std::size_t Add(const CameraZone& zone);
+		// Adds a zone and returns its index, or nullopt (and adds nothing) for a zone with no area.
+		std::optional<std::size_t> Add(const CameraZone& zone);
 		void Clear() noexcept;
 
 		[[nodiscard]] std::size_t Count() const noexcept { return zones.size(); }
@@ -55,8 +55,9 @@ namespace engine::graphics
 		// small zone can sit inside a big one. nullopt when none holds it.
 		[[nodiscard]] std::optional<std::size_t> Find(Position point) const noexcept;
 
-		// Picks the zone for `target` and advances any transition by `seconds`. The target leaving every zone
-		// keeps the current one (the camera never loses its room). The first zone found starts with no glide.
+		// Picks the zone for `target` and advances any transition by `seconds`. A target on an edge shared
+		// with the current room stays in it (no flicker along a border) unless a smaller zone holds it. The target
+		// leaving every zone keeps the current one (the camera never loses its room). The first zone found starts with no glide.
 		void Update(Position target, double seconds) noexcept;
 
 		// Starts in the zone holding `target` with no transition. For loading a map or teleporting.

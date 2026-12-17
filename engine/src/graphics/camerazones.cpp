@@ -6,12 +6,17 @@ namespace engine::graphics
 	{
 		[[nodiscard]] CameraBounds BoundsOf(const CameraZone& z) noexcept { return {z.topLeft, z.size}; }
 
+		[[nodiscard]] bool Holds(const CameraZone& z, Position p) noexcept
+		{
+			return p.x >= z.topLeft.x && p.x <= z.topLeft.x + z.size.x && p.y >= z.topLeft.y && p.y <= z.topLeft.y + z.size.y;
+		}
+
 		[[nodiscard]] float Lerp(float a, float b, float t) noexcept { return a + (b - a) * t; }
 	} // namespace
 
-	std::size_t CameraZones::Add(const CameraZone& zone)
+	std::optional<std::size_t> CameraZones::Add(const CameraZone& zone)
 	{
-		if (!(zone.size.x > 0.0f) || !(zone.size.y > 0.0f)) return zones.size();
+		if (!(zone.size.x > 0.0f) || !(zone.size.y > 0.0f)) return std::nullopt;
 		zones.push_back(zone);
 		return zones.size() - 1;
 	}
@@ -56,7 +61,12 @@ namespace engine::graphics
 			Snap(target);
 			return;
 		}
-		if (const auto found = Find(target); found && *found != *currentZone)
+		auto found = Find(target);
+		// On an edge shared with the current room (equal area), stay put rather than flip back and forth.
+		if (found && *found != *currentZone && Holds(zones[*currentZone], target) &&
+		    zones[*found].size.x * zones[*found].size.y >= zones[*currentZone].size.x * zones[*currentZone].size.y)
+			found = currentZone;
+		if (found && *found != *currentZone)
 		{
 			const CameraBounds now = *Bounds();
 			const CameraZone& zone = zones[*found];

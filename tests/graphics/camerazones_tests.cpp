@@ -20,7 +20,7 @@ namespace
 TEST_CASE("Zones ignore empty rectangles and find the smallest holder", "[graphics][camera][zones]")
 {
 	CameraZones z;
-	CHECK(z.Add({{0, 0}, {0, 10}}) == 0);
+	CHECK_FALSE(z.Add({{0, 0}, {0, 10}}).has_value());
 	CHECK(z.Count() == 0);
 	z.Add({{0, 0}, {1000, 1000}});
 	z.Add({{100, 100}, {50, 50}});
@@ -107,4 +107,15 @@ TEST_CASE("The camera follows the target inside the zone's limits", "[graphics][
 	const Position view = camera.ViewSize();
 	CHECK(camera.position.x == 1000.0f - view.x);
 	CHECK(camera.position.y == 1000.0f - view.y);
+}
+
+TEST_CASE("A target on the shared edge does not flip rooms back and forth", "[graphics][camera][zones]")
+{
+	CameraZones z = TwoRooms();
+	z.Update({700, 100}, 0.016); // room 1
+	for (int i = 0; i < 5; ++i) z.Update({640, 100}, 0.016); // exactly on the edge both rooms share
+	CHECK(*z.Current() == 1);
+	CHECK_FALSE(z.InTransition());
+	z.Update({600, 100}, 0.016); // really back in room 0
+	CHECK(*z.Current() == 0);
 }
