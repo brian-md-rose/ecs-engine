@@ -1,0 +1,79 @@
+#include <catch2/catch_test_macros.hpp>
+
+#include "collision/colliders.hpp"
+#include "collision/physics.hpp"
+#include "ecs/registry.hpp"
+#include "graphics/interpolation.hpp"
+#include "maps/portals.hpp"
+
+using namespace engine;
+using namespace engine::maps;
+
+namespace
+{
+	ecs::Entity AddPortal(ecs::Registry& r, graphics::Position at, float w, float h, const char* map, const char* spawn)
+	{
+		const ecs::Entity e = r.Create();
+		r.Add<graphics::Transform>(e, graphics::Transform{.position = at});
+		r.Add<Portal>(e, Portal{.width = w, .height = h, .toMap = map, .toSpawn = spawn});
+		return e;
+	}
+
+	ecs::Entity AddPlayer(ecs::Registry& r, graphics::Position at)
+	{
+		const ecs::Entity e = r.Create();
+		r.Add<graphics::Transform>(e, graphics::Transform{.position = at});
+		r.Add<collision::Collider>(e, collision::Collider{.width = 10, .height = 20});
+		r.Add<PortalTrigger>(e, PortalTrigger{});
+		return e;
+	}
+} // namespace
+
+TEST_CASE("A body touching a portal gets its target", "[maps][portals]")
+{
+	ecs::Registry r;
+	AddPortal(r, {100, 0}, 32, 64, "forest", "cave door");
+	const ecs::Entity player = AddPlayer(r, {0, 0});
+	CHECK_FALSE(TouchedPortal(r).has_value());
+	r.GetComponent<graphics::Transform>(player).position = {95, 10}; // 95..105 overlaps 100..132
+	const auto target = TouchedPortal(r);
+	REQUIRE(target.has_value());
+	CHECK(target->map == "forest");
+	CHECK(target->spawn == "cave door");
+}
+
+TEST_CASE("Only PortalTrigger bodies take portals, and a bare point must be inside", "[maps][portals]")
+{
+	ecs::Registry r;
+	AddPortal(r, {0, 0}, 10, 10, "a", "s");
+	const ecs::Entity npc = r.Create();
+	r.Add<graphics::Transform>(npc, graphics::Transform{.position = {5, 5}});
+	CHECK_FALSE(TouchedPortal(r).has_value());
+	const ecs::Entity point = r.Create();
+	r.Add<graphics::Transform>(point, graphics::Transform{.position = {50, 5}});
+	r.Add<PortalTrigger>(point, PortalTrigger{});
+	CHECK_FALSE(TouchedPortal(r).has_value());
+	r.GetComponent<graphics::Transform>(point).position = {5, 5};
+	CHECK(TouchedPortal(r).has_value());
+}
+
+TEST_CASE("PlaceAtFreeSpawn moves the body, stops it and drops the slide", "[maps][portals]")
+{
+	ecs::Registry r;
+	const ecs::Entity spawn = r.Create();
+	r.Add<graphics::Transform>(spawn, graphics::Transform{.position = {300, 40}});
+	r.Add<FreeSpawn>(spawn, FreeSpawn{.name = "cave door", .facing = -1});
+	const ecs::Entity player = AddPlayer(r, {0, 0});
+	r.Add<collision::Velocity>(player, collision::Velocity{50, 80});
+	r.Add<graphics::Interpolation>(player, graphics::Interpolation{.hasPrevious = true});
+
+	CHECK_FALSE(PlaceAtFreeSpawn(r, player, "missing").has_value());
+	CHECK(r.GetComponent<graphics::Transform>(player).position.x == 0.0f);
+	const auto used = PlaceAtFreeSpawn(r, player, "cave door");
+	REQUIRE(used.has_value());
+	CHECK(used->facing == -1);
+	CHECK(r.GetComponent<graphics::Transform>(player).position.x == 300.0f);
+	CHECK(r.GetComponent<collision::Velocity>(player).y == 0.0f);
+	CHECK_FALSE(r.GetComponent<graphics::Interpolation>(player).hasPrevious);
+	CHECK(FirstFreeSpawn(r)->position.y == 40.0f);
+}
