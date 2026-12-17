@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "collision/colliders.hpp"
+#include "collision/physics.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/lifetime.hpp"
 #include "ecs/locked.hpp"
@@ -334,6 +335,16 @@ namespace engine::ecs
 		    .Field("height", &collision::Collider::height)
 		    .Field("radius", &collision::Collider::radius)
 		    .Field("layer", &collision::Collider::layer);
+		types.Register<collision::Velocity>("Velocity")
+		    .Field("x", &collision::Velocity::x, {.tooltip = "world units per second"})
+		    .Field("y", &collision::Velocity::y);
+		types.Register<collision::RigidBody>("RigidBody")
+		    .Field("gravityScale", &collision::RigidBody::gravityScale)
+		    .Field("drag", &collision::RigidBody::drag, {.tooltip = "fraction of speed lost per second"})
+		    .Field("bounce", &collision::RigidBody::bounce, {.tooltip = "0 stops dead, 1 comes back as fast"})
+		    .Field("maxSpeed", &collision::RigidBody::maxSpeed, {.tooltip = "0 for no limit"})
+		    .Field("collide", &collision::RigidBody::collide);
+		types.Register<collision::BodyContacts>("BodyContacts").Runtime();
 		types.Register<ui::Hitbox>("Hitbox")
 		    .Field("width", &ui::Hitbox::width)
 		    .Field("height", &ui::Hitbox::height)
