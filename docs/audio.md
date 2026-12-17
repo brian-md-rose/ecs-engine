@@ -72,6 +72,33 @@ audio.Counters().limited;                                              // how ma
 - The limits run before voices are chosen, so a sound that is refused never cuts off an older one. A cooldown is recorded
   when the play passes the limits, even if the sound is then dropped for lack of a voice.
 
+## Looping sounds and voice handles (Provisional)
+
+New after v0.21; they may change in a minor release.
+
+```cpp
+const auto hum = audio.Play(ambience, {.bus = Bus::Sfx, .priority = 5, .loop = true});   // repeats with no gap
+audio.FadeVoice(hum, 0.4f, 1.0f);                  // the room gets noisier: its own level, over a second
+audio.StopVoice(hum, 1.5f);                        // fade out and stop (0 stops at once)
+audio.IsVoicePlaying(hum);
+audio.Update();                                    // once a frame: tops the loop up and moves the fades along
+```
+
+- `Play` now returns a `VoiceHandle` (empty, and false, if nothing started: refused by a limit, dropped, or no device).
+  Code that ignored the old `void` keeps working.
+- A handle names one sound. Once that sound has ended, been stopped, or had its voice taken by another sound, the calls that
+  take it do nothing and `IsVoicePlaying` is false, so a stale handle is safe to keep.
+- A looping sound keeps its samples and the device keeps about 4 seconds of it queued, topped up in `Update()`. Without
+  calls to `Update()` it plays out what was queued (a few seconds) and then stops, and a frame stalled for longer than that
+  would leave a gap.
+- A looping sound holds a voice until stopped. When every voice is busy, the oldest of the lowest priority is cut off
+  first, so give ambience a priority above the short effects. A loop on `Bus::Jingle` ducks the music for as long as it
+  plays.
+- `FadeVoice` is a level on the voice itself, on top of its volume and its bus's. `StopVoice(handle, seconds)` fades to 0
+  and then stops it; the fade runs in `Update()`.
+- `maxInstances` counts loops too, so `.maxInstances = 1` makes sure a room's ambience is started once however often the
+  room is entered; check `IsVoicePlaying` first if you need to know.
+
 ## Music
 
 ```cpp
@@ -82,7 +109,7 @@ audio.StopMusic(2.0f);
 audio.Update();                                      // once a frame: lets go of tracks that finished fading
 ```
 
-Music is Ogg Vorbis only. The track reads the compressed file into memory and decodes it a few thousand samples at a time
+Music is an `.ogg` (Ogg Vorbis) or a `.wav` file, chosen by the extension in any case; any other extension (`.mp3`, `.flac`) is refused with an error that names it and says `use .ogg or .wav`, so `PlayMusic` returns false and the old music carries on. A WAV is decoded once when it starts and played from memory (about 10 MB a minute at 44.1 kHz stereo, and it can't be a gap-free loop with padding any more than an Ogg can), so use Ogg for long tracks (Provisional). An Ogg track reads the compressed file into memory and decodes it a few thousand samples at a time
 inside SDL's audio callback, on the audio thread, so a slow frame on the main thread can't starve it. At the end of the file
 the decoder goes back to the start within the same buffer, so the loop has no gap (a file with encoder padding at its ends
 can still have a tiny seam; trim it when exporting).

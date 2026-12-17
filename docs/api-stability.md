@@ -53,7 +53,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `core/` (clock, fixedtimestep, json, log, random, files, paths, assetsource, assetpack, timecontrol, version, ...) | Stable | Exceptions below. |
 | `input/` | Stable | |
 | `graphics/` | Stable | `renderer`/`renderer2d`/`window` are Stable as classes. Anything that names SDL types is a bug. |
-| `audio/` | Stable | New after v0.20 and Provisional inside it: `Bus::Voice`, `AudioDevice::FadeBusVolume`/`IsBusFading`, `PlayOptions::maxInstances`/`cooldownSeconds`/`limitKey`, `PlayCounters::limited`, `UnderInstanceLimit`, `CooldownTracker`, `StepToward`. |
+| `audio/` | Stable | New after v0.20 and Provisional inside it: `Bus::Voice`, `AudioDevice::FadeBusVolume`/`IsBusFading`, `PlayOptions::maxInstances`/`cooldownSeconds`/`limitKey`, `PlayCounters::limited`, `UnderInstanceLimit`, `CooldownTracker`, `StepToward`. After v0.21, also Provisional: `PlayOptions::loop`, `VoiceHandle`, the `VoiceHandle` that `AudioDevice::Play` now returns (source compatible: ignoring it still works), `StopVoice`, `FadeVoice`, `IsVoicePlaying`, `LoopCopiesToQueue`, and WAV files for `PlayMusic`. |
 | `collision/` | Provisional | New in v0.18. Promote after a release of real use in games. |
 | `ecs/particles.hpp` | Provisional | New after v0.20. Particle emitter and system; promote after a game has used it. |
 | `data/localization.hpp` | Provisional | New after v0.20. String tables and language switching; the rest of `data/` stays Stable. Promote after a game has used it. |

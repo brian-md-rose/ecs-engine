@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstddef>
 #include <limits>
@@ -18,11 +19,32 @@ namespace engine::audio
 	namespace
 	{
 		constexpr int kChunkFrames = 2048; // frames decoded at a time on the audio thread
-	}
+
+		std::string LowerExtension(const std::filesystem::path& path)
+		{
+			std::string extension = path.extension().string();
+			std::ranges::transform(extension, extension.begin(), [](unsigned char c)
+			{
+				return static_cast<char>(std::tolower(c));
+			});
+			return extension;
+		}
+	} // namespace
 
 	std::unique_ptr<MusicTrack> MusicTrack::Open(std::uint32_t device, const std::filesystem::path& path,
 	                                             std::string& error)
 	{
+		// The format comes from the extension, and anything else is an error that says what is allowed (a .mp3 used to
+		// fail with only "not a readable Ogg Vorbis file").
+		const std::string extension = LowerExtension(path);
+		if (extension != ".ogg" && extension != ".wav")
+		{
+			error = path.string() + ": unsupported music format " +
+			        (extension.empty() ? std::string("(no file extension)") : "\"" + extension + "\"") +
+			        " (use .ogg or .wav)";
+			return nullptr;
+		}
+
 		core::BytesResult read = core::ReadAssetBytes(path, kMaxSoundFileBytes);
 		if (!read.bytes || read.bytes->empty() ||
 		    read.bytes->size() > static_cast<std::size_t>(std::numeric_limits<int>::max()))
@@ -32,19 +54,42 @@ namespace engine::audio
 		}
 
 		std::unique_ptr<MusicTrack> track(new MusicTrack());
-		track->file = std::move(*read.bytes);
-
-		int vorbisError = 0;
-		track->decoder =
-		    stb_vorbis_open_memory(track->file.data(), static_cast<int>(track->file.size()), &vorbisError, nullptr);
-		if (track->decoder == nullptr)
+		if (extension == ".wav")
 		{
-			error = path.string() + ": not a readable Ogg Vorbis file";
-			return nullptr;
+			// A WAV has nothing to stream from: it is decoded once, here, to float samples that Fill copies from. That
+			// takes memory in proportion to the length (about 10 MB a minute for 44.1 kHz stereo), so long tracks are
+			// better as Ogg.
+			SoundResult decoded = LoadSoundFromMemory(path, *read.bytes);
+			if (!decoded.Ok())
+			{
+				error = decoded.error;
+				return nullptr;
+			}
+			if (decoded.sound.channels < 1 || decoded.sound.samples.empty())
+			{
+				error = path.string() + ": the music file has no sound in it";
+				return nullptr;
+			}
+			track->channels = decoded.sound.channels;
+			track->sampleRate = decoded.sound.sampleRate;
+			track->pcm = std::move(decoded.sound.samples);
+			track->pcmFrames = track->pcm.size() / static_cast<std::size_t>(track->channels);
 		}
-		const stb_vorbis_info info = stb_vorbis_get_info(track->decoder);
-		track->channels = info.channels;
-		track->sampleRate = static_cast<int>(info.sample_rate);
+		else
+		{
+			track->file = std::move(*read.bytes);
+			int vorbisError = 0;
+			track->decoder =
+			    stb_vorbis_open_memory(track->file.data(), static_cast<int>(track->file.size()), &vorbisError, nullptr);
+			if (track->decoder == nullptr)
+			{
+				error = path.string() + ": not a readable Ogg Vorbis file";
+				return nullptr;
+			}
+			const stb_vorbis_info info = stb_vorbis_get_info(track->decoder);
+			track->channels = info.channels;
+			track->sampleRate = static_cast<int>(info.sample_rate);
+		}
 		if (track->channels < 1 || track->channels > 8 || track->sampleRate < 1)
 		{
 			error = path.string() + ": the music file has an unsupported format";
@@ -86,7 +131,8 @@ namespace engine::audio
 	{
 		const double frames = std::min(std::max(0.0, std::isfinite(seconds) ? seconds : 0.0) * sampleRate,
 		                               static_cast<double>(std::numeric_limits<std::uint32_t>::max()));
-		const auto level = static_cast<std::uint64_t>(std::lround(static_cast<double>(detail::ClampVolume(target)) * 65535.0));
+		const auto level =
+		    static_cast<std::uint64_t>(std::lround(static_cast<double>(detail::ClampVolume(target)) * 65535.0));
 		++requestSerial;
 		request.store((static_cast<std::uint64_t>(requestSerial) << 48) | (level << 32) |
 		                  static_cast<std::uint64_t>(frames),
@@ -101,6 +147,27 @@ namespace engine::audio
 	void MusicTrack::OnStreamNeedsData(void* userdata, SDL_AudioStream*, int additional, int) noexcept
 	{
 		static_cast<MusicTrack*>(userdata)->Fill(additional);
+	}
+
+	// Audio thread: up to `frames` frames from the source into `out`; 0 at the end of it.
+	int MusicTrack::Decode(float* out, int frames) noexcept
+	{
+		if (decoder != nullptr)
+			return stb_vorbis_get_samples_float_interleaved(decoder, channels, out, frames * channels);
+		const std::size_t left = pcmFrames - pcmPos;
+		const auto count = static_cast<int>(std::min<std::size_t>(left, static_cast<std::size_t>(frames)));
+		const auto perFrame = static_cast<std::size_t>(channels);
+		std::copy_n(pcm.data() + pcmPos * perFrame, static_cast<std::size_t>(count) * perFrame, out);
+		pcmPos += static_cast<std::size_t>(count);
+		return count;
+	}
+
+	// Audio thread: back to the start of the source. False if it can't (or has nothing in it).
+	bool MusicTrack::Rewind() noexcept
+	{
+		if (decoder != nullptr) return stb_vorbis_seek_start(decoder) != 0;
+		pcmPos = 0;
+		return pcmFrames > 0;
 	}
 
 	// Runs on SDL's audio thread. It touches only the audio thread's own members and the atomics.
@@ -131,17 +198,16 @@ namespace engine::audio
 			int restarts = 0;
 			while (filled < want)
 			{
-				const int got = stb_vorbis_get_samples_float_interleaved(
-				    decoder, channels,
-				    chunk.data() + static_cast<std::size_t>(filled) * static_cast<std::size_t>(channels),
-				    (want - filled) * channels);
+				const int got =
+				    Decode(chunk.data() + static_cast<std::size_t>(filled) * static_cast<std::size_t>(channels),
+				           want - filled);
 				if (got > 0)
 				{
 					filled += got;
 					restarts = 0;
 					continue;
 				}
-				if (++restarts > 1 || !stb_vorbis_seek_start(decoder))
+				if (++restarts > 1 || !Rewind())
 				{
 					// A file that gives nothing even from its start: stop rather than spin.
 					std::fill(chunk.begin() + static_cast<std::ptrdiff_t>(filled) * channels, chunk.end(), 0.0f);
