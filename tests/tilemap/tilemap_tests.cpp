@@ -459,3 +459,40 @@ TEST_CASE("ResolveTilesetSprites sets source from the library's sprite", "[tilem
 	REQUIRE(missing.size() == 1);
 	CHECK(missing[0] == "gone");
 }
+
+TEST_CASE("Tileset::sprite survives a scene round trip and resolves again after the library changes", "[tilemap][tileset][scene]")
+{
+	using namespace engine;
+	ecs::TypeRegistry types;
+	ecs::RegisterEngineComponents(types);
+	Registry registry;
+	const Entity entity = registry.Create();
+	Tileset saved;
+	saved.sprite = "tiles";
+	saved.tileWidth = saved.tileHeight = 8;
+	saved.source = {1, 2, 3, 4};
+	registry.Add<Tileset>(entity, saved);
+
+	ecs::Issues issues;
+	const auto scene = ecs::SaveScene(registry, types, issues);
+	REQUIRE(issues.Ok());
+	Registry loaded;
+	const auto result = ecs::LoadScene(loaded, types, scene);
+	REQUIRE(result.Ok());
+	REQUIRE(result.entities.size() == 1);
+	const Entity tilesetEntity = result.entities[0];
+	CHECK(loaded.GetComponent<Tileset>(tilesetEntity).sprite == "tiles");
+
+	graphics::SpriteLibrary library;
+	library.Add("pad", graphics::Image(20, 8)); // first, so the atlas offsets "tiles" away from 0 as it can
+	library.Add("tiles", graphics::Image(96, 8));
+	CHECK(ResolveTilesetSprites(loaded, library) == 1);
+	const graphics::PixelRect first = loaded.GetComponent<Tileset>(tilesetEntity).source;
+	CHECK(first.width == 96);
+	CHECK(first.x == library.Region("tiles")->x);
+	CHECK(first.y == library.Region("tiles")->y);
+
+	library.Add("tiles", graphics::Image(48, 8)); // the strip is replaced: a new size, maybe a new place
+	CHECK(ResolveTilesetSprites(loaded, library) == 1);
+	CHECK(loaded.GetComponent<Tileset>(tilesetEntity).source.width == 48);
+}
