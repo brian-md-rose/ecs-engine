@@ -47,3 +47,9 @@ const collision::Contacts hit = collision::PushMove(registry, physics, player, w
 `maxChain` (default 3) crates in a row; a crate against a wall (or too long a row) stops the pusher, and `hit.left` or
 `hit.right` says so. Crates do not push back, have no mass and slide with no friction; they fall under `PhysicsSystem`
 if they have a `RigidBody`. Both tags are registered for scenes.
+
+For code that keeps its own `Body` values (no Transform or Collider on the player), `PushMove(Body& pusher, dx,
+std::span<Body> crates, const Scene&, maxChain)` is the same push on plain bodies. `AppendBodySolids(registry, solids,
+grid, options)` appends the boxes of `Pushable` (and optionally `PlatformRider` or `RigidBody`) entities to a `Solid`
+list, so a `Scene` built for your own bodies collides with crates made as entities. A one-way `Solid` still works
+through `MovePlatform`: riders on top are carried, bodies inside it are not pushed.

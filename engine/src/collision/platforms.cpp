@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 #include "collision/colliders.hpp"
 #include "graphics/transform.hpp"
@@ -64,31 +65,51 @@ namespace engine::collision
 		}
 
 		// Whether `body` can shift one pixel by dir, pushing the crates in its way (not `self`), `depth` crates deep.
-		[[nodiscard]] bool CanShift(const Body& body, int dir, const std::vector<Placed>& crates, const Placed* self,
+		[[nodiscard]] bool CanShift(const Body& body, int dir, std::span<const Body> crates, const Body* self,
 		                            const Scene& scene, int depth, int maxChain)
 		{
 			const PixelBox next = body.box.Moved(dir, 0);
 			if (Blocked(next, scene)) return false;
-			for (const Placed& crate : crates)
+			for (const Body& crate : crates)
 			{
-				if (&crate == self || !Overlap(next, crate.body.box)) continue;
+				if (&crate == self || !Overlap(next, crate.box)) continue;
 				if (depth >= maxChain) return false;
-				if (!CanShift(crate.body, dir, crates, &crate, scene, depth + 1, maxChain)) return false;
+				if (!CanShift(crate, dir, crates, &crate, scene, depth + 1, maxChain)) return false;
 			}
 			return true;
 		}
 
-		void DoShift(Body& body, int dir, std::vector<Placed>& crates, const Placed* self)
+		void DoShift(Body& body, int dir, std::span<Body> crates, const Body* self)
 		{
 			const PixelBox next = body.box.Moved(dir, 0);
-			for (Placed& crate : crates)
+			for (Body& crate : crates)
 			{
-				if (&crate == self || !Overlap(next, crate.body.box)) continue;
-				DoShift(crate.body, dir, crates, &crate);
+				if (&crate == self || !Overlap(next, crate.box)) continue;
+				DoShift(crate, dir, crates, &crate);
 			}
 			body.box = next;
 		}
 	} // namespace
+
+	Contacts PushMove(Body& pusher, float dx, std::span<Body> crates, const Scene& scene, int maxChain)
+	{
+		Contacts contacts;
+		const float total = pusher.remainderX + dx;
+		const int pixels = static_cast<int>(std::trunc(total));
+		pusher.remainderX = total - static_cast<float>(pixels);
+		const int dir = pixels < 0 ? -1 : 1;
+		for (int i = 0; i < std::abs(pixels); ++i)
+		{
+			if (!CanShift(pusher, dir, crates, nullptr, scene, 0, maxChain))
+			{
+				pusher.remainderX = 0.0f; // flush against whatever stopped it
+				(dir < 0 ? contacts.left : contacts.right) = true;
+				break;
+			}
+			DoShift(pusher, dir, crates, nullptr);
+		}
+		return contacts;
+	}
 
 	std::vector<ecs::Entity> MovePlatform(ecs::Registry& registry, PhysicsWorld& physics, std::size_t solidIndex,
 	                                      int dx, int dy)
@@ -128,11 +149,10 @@ namespace engine::collision
 
 	Contacts PushMove(ecs::Registry& registry, const PhysicsWorld& physics, ecs::Entity pusher, float dx, int maxChain)
 	{
-		Contacts contacts;
-		if (!registry.IsAlive(pusher)) return contacts;
+		if (!registry.IsAlive(pusher)) return {};
 		const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(pusher);
 		const Collider* collider = registry.TryGetComponent<Collider>(pusher);
-		if (transform == nullptr || collider == nullptr) return contacts;
+		if (transform == nullptr || collider == nullptr) return {};
 		const float originX = physics.tiles != nullptr ? physics.tiles->OriginX() : 0.0f;
 		const float originY = physics.tiles != nullptr ? physics.tiles->OriginY() : 0.0f;
 
@@ -140,32 +160,46 @@ namespace engine::collision
 		std::vector<Placed> crates;
 		registry.Each<graphics::Transform, Collider, Pushable>(
 		    [&](ecs::Entity entity, const graphics::Transform& at, const Collider& box, const Pushable&)
-		{
-			if (entity != pusher) crates.push_back(Place(entity, box, at, originX, originY));
-		});
+		    {
+			    if (entity != pusher) crates.push_back(Place(entity, box, at, originX, originY));
+		    });
+		std::vector<Body> bodies;
+		bodies.reserve(crates.size());
+		for (const Placed& crate : crates)
+			bodies.push_back(crate.body);
 
 		Scene scene;
 		scene.grid = physics.tiles;
 		scene.solids = physics.solids;
-
-		const float total = self.body.remainderX + dx;
-		const int pixels = static_cast<int>(std::trunc(total));
-		self.body.remainderX = total - static_cast<float>(pixels);
-		const int dir = pixels < 0 ? -1 : 1;
-		for (int i = 0; i < std::abs(pixels); ++i)
-		{
-			if (!CanShift(self.body, dir, crates, nullptr, scene, 0, maxChain))
-			{
-				self.body.remainderX = 0.0f; // flush against whatever stopped it
-				(dir < 0 ? contacts.left : contacts.right) = true;
-				break;
-			}
-			DoShift(self.body, dir, crates, nullptr);
-		}
+		const Contacts contacts = PushMove(self.body, dx, bodies, scene, maxChain);
 
 		WriteBack(registry, self, originX, originY, true);
-		for (const Placed& crate : crates)
-			WriteBack(registry, crate, originX, originY);
+		for (std::size_t i = 0; i < crates.size(); ++i)
+		{
+			crates[i].body = bodies[i];
+			WriteBack(registry, crates[i], originX, originY);
+		}
 		return contacts;
+	}
+
+	std::size_t AppendBodySolids(const ecs::Registry& registry, std::vector<Solid>& solids, const TileGrid* grid,
+	                             const BodySolidOptions& options)
+	{
+		const float originX = grid != nullptr ? grid->OriginX() : 0.0f;
+		const float originY = grid != nullptr ? grid->OriginY() : 0.0f;
+		std::size_t added = 0;
+		for (const ecs::Entity entity : registry.AllEntities())
+		{
+			const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(entity);
+			const Collider* collider = registry.TryGetComponent<Collider>(entity);
+			if (transform == nullptr || collider == nullptr) continue;
+			const bool wanted = (options.pushables && registry.HasComponent<Pushable>(entity)) ||
+			                    (options.riders && registry.HasComponent<PlatformRider>(entity)) ||
+			                    (options.rigidBodies && registry.HasComponent<RigidBody>(entity));
+			if (!wanted) continue;
+			solids.push_back(Solid{Place(entity, *collider, *transform, originX, originY).body.box, false});
+			++added;
+		}
+		return added;
 	}
 } // namespace engine::collision

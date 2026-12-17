@@ -4,6 +4,8 @@
 #include "collision/colliders.hpp"
 #include "collision/physics.hpp"
 #include "collision/platforms.hpp"
+#include <vector>
+
 #include "ecs/registry.hpp"
 #include "graphics/transform.hpp"
 
@@ -113,4 +115,65 @@ TEST_CASE("PushMove stops when too many crates are in a row", "[collision][platf
 	CHECK(X(r, player) == Approx(0.0f));
 	CHECK_FALSE(PushMove(r, physics, player, 3.0f, 4).right);
 	CHECK(X(r, player) == Approx(3.0f));
+}
+
+TEST_CASE("PushMove works on plain Bodies, with no entities", "[collision][platforms]")
+{
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{60, 0, 10, 200}, false});
+	Scene scene;
+	scene.solids = physics.solids;
+	Body player;
+	player.box = {40, 0, 8, 16};
+	std::vector<Body> crates(1);
+	crates[0].box = {50, 0, 8, 8};
+	CHECK_FALSE(PushMove(player, 4.0f, crates, scene).right);
+	CHECK(player.box.x == 44);
+	CHECK(crates[0].box.x == 52); // 52 + 8 = 60, flush with the wall; the player's edge is 52
+	const Contacts hit = PushMove(player, 10.0f, crates, scene);
+	CHECK(hit.right);
+	CHECK(player.box.x == 44);
+	CHECK_FALSE(PushMove(player, -3.0f, crates, scene).left);
+	CHECK(player.box.x == 41);
+}
+
+TEST_CASE("AppendBodySolids turns crates and riders into Solids for a plain-Body scene", "[collision][platforms]")
+{
+	ecs::Registry r;
+	const ecs::Entity crate = Make(r, 10, 20, 8, 8);
+	r.Add<Pushable>(crate);
+	const ecs::Entity rider = Make(r, 30, 40, 6, 6);
+	r.Add<PlatformRider>(rider);
+	Make(r, 50, 60, 4, 4); // a plain collider: left out
+
+	std::vector<Solid> solids{Solid{{0, 0, 1, 1}, true}};
+	CHECK(AppendBodySolids(r, solids) == 1); // pushables only by default
+	REQUIRE(solids.size() == 2);
+	CHECK(solids[1].box == PixelBox{10, 20, 8, 8});
+	CHECK_FALSE(solids[1].oneWay);
+	CHECK(solids[0].oneWay); // what was there is untouched
+	CHECK(AppendBodySolids(r, solids, nullptr, BodySolidOptions{.pushables = false, .riders = true}) == 1);
+	CHECK(solids[2].box == PixelBox{30, 40, 6, 6});
+
+	Scene scene;
+	scene.solids = solids;
+	Body walker;
+	walker.box = {0, 20, 8, 8};
+	CHECK(Blocked(walker.box.Moved(6, 0), scene)); // the crate stops a body stepped by other code
+}
+
+TEST_CASE("A one-way platform carries a rider on top and ignores a body beside it", "[collision][platforms]")
+{
+	ecs::Registry r;
+	PhysicsWorld physics;
+	physics.solids.push_back(Solid{{0, 100, 40, 4}, true});
+	const ecs::Entity rider = Make(r, 10, 92, 8, 8);
+	r.Add<PlatformRider>(rider);
+	const ecs::Entity inside = Make(r, 20, 100, 8, 8); // overlapping the one-way box: it passes through, not pushed
+	r.Add<PlatformRider>(inside);
+	const auto crushed = MovePlatform(r, physics, 0, 5, 0);
+	CHECK(crushed.empty());
+	CHECK(physics.solids[0].oneWay);
+	CHECK(X(r, rider) == Approx(15.0f));
+	CHECK(X(r, inside) == Approx(20.0f));
 }
