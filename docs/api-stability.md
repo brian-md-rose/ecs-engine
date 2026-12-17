@@ -56,6 +56,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `audio/` | Stable | |
 | `collision/` | Provisional | New in v0.18. Promote after a release of real use by Cliff and Atlas. |
 | `ecs/particles.hpp` | Provisional | New after v0.20. Particle emitter and system; promote after a game has used it. |
+| `data/localization.hpp` | Provisional | New after v0.20. String tables and language switching; the rest of `data/` stays Stable. Promote after a game has used it. |
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
 | `application/application.hpp`, `scheduledgame.hpp` | Stable | |
 | `application/editorhost.hpp` | Provisional | A seam for `engine::editor`, not for games. |

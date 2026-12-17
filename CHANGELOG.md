@@ -10,6 +10,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Localization** (`data/localization.hpp`, Provisional): `data::Localization` loads one JSON string table per language (`en.json`, `fr.json`, ...), switches language at run time with `SetLanguage`, falls back to a fallback language and then to the key, fills `{0}` placeholders with `Format`, and reports missing translations as warnings. UTF-8 text, loads through the `AssetSource`. See [docs/localization.md](docs/localization.md).
 - **Particles** (`ecs/particles.hpp`, Provisional): a `ParticleEmitter` component (rate, burst, life, speed, cone, size, colour fade, gravity) and `ParticleSystem` for the scheduler. Particles are ordinary entities with a circle `Shape`, so they draw with everything else; `ParticleSettings` holds the cap and the seeded random numbers. `ecs::Burst(registry, emitter, n)` fires a one-off. `ParticleEmitter` is registered for scenes and the editor. See [docs/particles.md](docs/particles.md).
 
 ## [0.20.0] - 2026-12-16
