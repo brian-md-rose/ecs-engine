@@ -42,6 +42,7 @@ zones.Add({{640, 0}, {640, 360}, 0.0f});        // optional third value: seconds
 zones.Update(targetPos, dt);                    // each fixed update
 FollowCamera(camera, followState, targetPos, zones.Bounds(), options, dt);
 if (zones.InTransition()) { /* e.g. ignore input */ }
+if (const auto change = zones.Update(targetPos, dt)) { /* change->from / change->to: load the next room, switch music */ }
 ```
 
 - Where zones overlap, the smallest holder wins, so a small zone can sit inside a big one.

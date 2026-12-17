@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <optional>
 
 #include "graphics/camera.hpp"
 #include "graphics/camerafollow.hpp"
@@ -113,7 +114,8 @@ TEST_CASE("A target on the shared edge does not flip rooms back and forth", "[gr
 {
 	CameraZones z = TwoRooms();
 	z.Update({700, 100}, 0.016); // room 1
-	for (int i = 0; i < 5; ++i) z.Update({640, 100}, 0.016); // exactly on the edge both rooms share
+	for (int i = 0; i < 5; ++i)
+		z.Update({640, 100}, 0.016); // exactly on the edge both rooms share
 	CHECK(*z.Current() == 1);
 	CHECK_FALSE(z.InTransition());
 	z.Update({600, 100}, 0.016); // really back in room 0
@@ -155,13 +157,15 @@ TEST_CASE("Zones work with a dead zone and smoothing", "[graphics][camera][zones
 	CameraFollowState state;
 	Position target{500, 250};
 	z.Update(target, 0.016);
-	for (int i = 0; i < 300; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
+	for (int i = 0; i < 300; ++i)
+		FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
 	const Position start = camera.position;
 	target = {490, 250}; // the view centre is still inside the dead zone box around it: the view stays
 	FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
 	CHECK(camera.position.x == start.x);
 	target = {900, 250}; // pushes past the edge: the view moves toward it, never past the room
-	for (int i = 0; i < 600; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
+	for (int i = 0; i < 600; ++i)
+		FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
 	CHECK(camera.position.x > start.x);
 	CHECK(camera.position.x <= 1000.0f - 200.0f);
 }
@@ -182,4 +186,26 @@ TEST_CASE("A glide interrupted by a third room starts from where the limits are"
 	CHECK(z.Bounds()->topLeft.x == mid);
 	z.Update({410, 10}, 5.0);
 	CHECK(z.Bounds()->topLeft.x == 400.0f);
+}
+
+TEST_CASE("Update and Snap report a room change once", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	z.Add({{0, 0}, {100, 100}});
+	z.Add({{200, 0}, {100, 100}});
+	const auto first = z.Update({10, 10}, 0.016); // the first room found
+	REQUIRE(first.has_value());
+	CHECK_FALSE(first->from.has_value());
+	CHECK(first->to == 0);
+	CHECK_FALSE(z.Update({20, 10}, 0.016).has_value()); // same room
+	const auto moved = z.Update({210, 10}, 0.016);
+	REQUIRE(moved.has_value());
+	CHECK(moved->from == std::optional<std::size_t>{0});
+	CHECK(moved->to == 1);
+	CHECK_FALSE(z.Update({210, 10}, 0.1).has_value()); // gliding is not a new change
+	CHECK_FALSE(z.Update({150, 10}, 0.1).has_value()); // between rooms keeps the current one
+	const auto snapped = z.Snap({10, 10});
+	REQUIRE(snapped.has_value());
+	CHECK(snapped->to == 0);
+	CHECK_FALSE(z.Snap({10, 10}).has_value());
 }
