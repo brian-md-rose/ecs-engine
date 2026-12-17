@@ -19,8 +19,8 @@
 namespace engine::collision
 {
 	// Component (tag): a body the game moves itself that MovePlatform carries and pushes. Entities with a RigidBody or Pushable
-	// (or a Pushable tag) are carried without it. Registered for scenes as "PlatformRider".
-	struct PlatformRider
+	// Component (tag): a body the game moves itself that MovePlatform carries and pushes. Entities with a RigidBody or
+	// a Pushable tag are carried without it. Registered for scenes as "PlatformRider".
 	{
 	};
 

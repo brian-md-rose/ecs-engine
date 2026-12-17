@@ -107,6 +107,7 @@ namespace engine::collision
 		const int pixels = static_cast<int>(std::trunc(total));
 		pusher.remainderX = total - static_cast<float>(pixels);
 		const int dir = pixels < 0 ? -1 : 1;
+		std::vector<const Body*> moved;
 		for (int i = 0; i < std::abs(pixels); ++i)
 		{
 			if (!CanShift(pusher, dir, crates, nullptr, scene, 0, maxChain))
@@ -115,7 +116,7 @@ namespace engine::collision
 				(dir < 0 ? contacts.left : contacts.right) = true;
 				break;
 			}
-			std::vector<const Body*> moved;
+			moved.clear();
 			DoShift(pusher, dir, crates, nullptr, moved);
 		}
 		return contacts;
