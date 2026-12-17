@@ -36,10 +36,11 @@ namespace engine::collision
 	struct RigidBody
 	{
 		float gravityScale = 1.0f; // times PhysicsWorld gravity; 0 floats, negative rises
-		float drag = 0.0f;         // slows it by this fraction of its speed per second (2 loses 200% a second, so it stops in 0.5 s)
-		float bounce = 0.0f;       // 0 stops dead against something, 1 comes back as fast as it arrived
-		float maxSpeed = 0.0f;     // 0 for no limit
-		bool collide = true;       // false passes through tiles and solids (a Collider is still needed to collide)
+		float drag =
+		    0.0f; // slows it by this fraction of its speed per second (2 loses 200% a second, so it stops in 0.5 s)
+		float bounce = 0.0f;   // 0 stops dead against something, 1 comes back as fast as it arrived
+		float maxSpeed = 0.0f; // 0 for no limit
+		bool collide = true;   // false passes through tiles and solids (a Collider is still needed to collide)
 	};
 
 	// Component, optional: which sides of the body were blocked in the last step. Filled by PhysicsSystem.
@@ -49,6 +50,27 @@ namespace engine::collision
 		bool right = false;
 		bool up = false;
 		bool down = false; // standing on something
+	};
+
+	// Component: a rectangle of water (or mud, or anything slow). The entity's Transform position is the top-left;
+	// width and height are world pixels. A body whose centre is inside it falls and moves differently: gravity is
+	// times gravityScale, drag is added to the body's own, and speed is capped at maxSpeed. Registered for scenes as
+	// "WaterZone". Where zones overlap, the first by entity order applies.
+	struct WaterZone
+	{
+		float width = 0.0f;
+		float height = 0.0f;
+		float gravityScale = 0.25f; // times the body's own gravity scale; 0 floats, 1 changes nothing
+		float drag = 3.0f;          // added to the body's drag, as RigidBody::drag
+		float maxSpeed = 0.0f;      // 0 for no extra limit, else the speed limit while inside
+	};
+
+	// Component, optional: whether the body is in water. Filled by PhysicsSystem for a body that has it. `depth` is
+	// how much of the body's collider is under the zone, 0 to 1 (1 when it has no collider and is inside).
+	struct Submerged
+	{
+		bool inWater = false;
+		float depth = 0.0f;
 	};
 
 	// Resource: what bodies fall in and collide with.
@@ -63,9 +85,9 @@ namespace engine::collision
 		float restSpeed = 24.0f;
 	};
 
-	// Moves every Velocity + RigidBody entity that has a Transform by `dt` seconds: gravity, drag, speed limit, then the
-	// move, a whole pixel at a time against the tiles and solids when the entity has a Collider (a circle collides as
-	// its bounding box). Bounces and BodyContacts follow from what it hit.
+	// Moves every Velocity + RigidBody entity that has a Transform by `dt` seconds: gravity, drag, speed limit, then
+	// the move, a whole pixel at a time against the tiles and solids when the entity has a Collider (a circle collides
+	// as its bounding box). Bounces and BodyContacts follow from what it hit.
 	void StepPhysics(ecs::Registry& registry, const PhysicsWorld& physics, double dt);
 
 	// For a Scheduler, Phase::Update. Does nothing until the world has a PhysicsWorld resource.
