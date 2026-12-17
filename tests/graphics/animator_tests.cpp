@@ -12,7 +12,10 @@ namespace
 
 	Clip ClipAt(int x, bool loop = true)
 	{
-		return Clip{.firstFrame = {.x = x, .y = 0, .width = 8, .height = 8}, .frames = 2, .secondsPerFrame = 0.1f, .loop = loop};
+		return Clip{.firstFrame = {.x = x, .y = 0, .width = 8, .height = 8},
+		            .frames = 2,
+		            .secondsPerFrame = 0.1f,
+		            .loop = loop};
 	}
 
 	// idle <-> run on "speed", jump by trigger, jump -> idle once it has played 0.3 s.
@@ -27,15 +30,23 @@ namespace
 		    {.name = "run",
 		     .clip = ClipAt(100),
 		     .transitions = {{.to = 0, .conditions = {{"speed", AnimatorOp::Less, 0.5f}}}}},
-		    {.name = "jump", .clip = ClipAt(200, false), .transitions = {{.to = 0, .hasExitTime = true, .exitTime = 0.3f}}},
+		    {.name = "jump",
+		     .clip = ClipAt(200, false),
+		     .transitions = {{.to = 0, .hasExitTime = true, .exitTime = 0.3f}}},
 		};
 		return graph;
 	}
 
 	int gChanges = 0;
-	void CountChange(engine::ecs::World&, const AnimatorStateChanged&) { ++gChanges; }
+	void CountChange(engine::ecs::World&, const AnimatorStateChanged&)
+	{
+		++gChanges;
+	}
 
-	Animator Make() { return Animator{.graph = MakeGraph()}; }
+	Animator Make()
+	{
+		return Animator{.graph = MakeGraph()};
+	}
 } // namespace
 
 static_assert(engine::ecs::Component<Animator>);
@@ -124,4 +135,147 @@ TEST_CASE("AnimatorSystem plays the state's clip and publishes changes", "[graph
 	CHECK(world.registry.GetComponent<Animation>(entity).clip == ClipAt(100));
 	world.events.Deliver(world);
 	CHECK(gChanges == 2);
+}
+
+TEST_CASE("Conditions: equal, not equal, false and bools", "[graphics][animator]")
+{
+	auto graph = std::make_shared<AnimatorGraph>();
+	graph->states = {
+	    {.name = "a",
+	     .clip = ClipAt(0),
+	     .transitions = {{.to = 1, .conditions = {{"n", AnimatorOp::Equal, 3.0f}}},
+	                     {.to = 2, .conditions = {{"n", AnimatorOp::NotEqual, 0.0f}, {"flag", AnimatorOp::IsFalse}}}}},
+	    {.name = "b", .clip = ClipAt(100)},
+	    {.name = "c", .clip = ClipAt(200)}};
+	Animator animator{.graph = graph};
+	StepAnimator(animator, 0.1f);
+
+	SetFloat(animator, "n", 2.0f);
+	SetBool(animator, "flag", true);
+	CHECK_FALSE(StepAnimator(animator, 0.1f)); // n != 0 but flag is set
+	SetBool(animator, "flag", false);
+	CHECK(StepAnimator(animator, 0.1f));
+	CHECK(CurrentStateName(animator) == "c");
+
+	Animator other{.graph = graph};
+	StepAnimator(other, 0.1f);
+	SetFloat(other, "n", 3.0f);
+	CHECK(StepAnimator(other, 0.1f));
+	CHECK(CurrentStateName(other) == "b");
+}
+
+TEST_CASE("The entry state takes no transition on the update that enters it", "[graphics][animator]")
+{
+	Animator animator = Make();
+	SetFloat(animator, "speed", 1.0f);
+	CHECK(StepAnimator(animator, 0.1f));
+	CHECK(CurrentStateName(animator) == "idle");
+	CHECK(StepAnimator(animator, 0.1f));
+	CHECK(CurrentStateName(animator) == "run");
+}
+
+namespace
+{
+	// idle, run, hurt; "hit" from any state to hurt (toSelf: restarts), "die" from any state to dead.
+	std::shared_ptr<const AnimatorGraph> MakeAnyGraph(bool toSelf)
+	{
+		auto graph = std::make_shared<AnimatorGraph>();
+		graph->states = {
+		    {.name = "idle", .clip = ClipAt(0), .transitions = {{.to = 1, .conditions = {{"go", AnimatorOp::IsTrue}}}}},
+		    {.name = "run", .clip = ClipAt(100)},
+		    {.name = "hurt", .clip = ClipAt(200, false)},
+		    {.name = "dead", .clip = ClipAt(300, false)}};
+		graph->anyState = {{.to = 3, .conditions = {{"die", AnimatorOp::Trigger}}},
+		                   {.to = 2, .conditions = {{"hit", AnimatorOp::Trigger}}, .toSelf = toSelf}};
+		return graph;
+	}
+} // namespace
+
+TEST_CASE("An any-state transition fires from every state and beats the state's own", "[graphics][animator]")
+{
+	for (std::size_t from : {std::size_t{0}, std::size_t{1}})
+	{
+		Animator animator{.graph = MakeAnyGraph(false)};
+		StepAnimator(animator, 0.1f);
+		animator.state = from;
+		SetBool(animator, "go", true); // idle -> run would also hold
+		SetTrigger(animator, "hit");
+		CHECK(StepAnimator(animator, 0.1f));
+		CHECK(CurrentStateName(animator) == "hurt");
+		CHECK(GetParameter(animator, "hit") == 0.0f);
+	}
+}
+
+TEST_CASE("An any-state transition listed first wins", "[graphics][animator]")
+{
+	Animator animator{.graph = MakeAnyGraph(false)};
+	StepAnimator(animator, 0.1f);
+	SetTrigger(animator, "hit");
+	SetTrigger(animator, "die");
+	StepAnimator(animator, 0.1f);
+	CHECK(CurrentStateName(animator) == "dead");
+}
+
+TEST_CASE("An any-state transition into the current state is skipped unless toSelf", "[graphics][animator]")
+{
+	Animator animator{.graph = MakeAnyGraph(false)};
+	StepAnimator(animator, 0.1f);
+	SetTrigger(animator, "hit");
+	StepAnimator(animator, 0.1f);
+	SetTrigger(animator, "hit");
+	CHECK_FALSE(StepAnimator(animator, 0.1f));
+	CHECK(GetParameter(animator, "hit") == 1.0f); // not used up
+	CHECK(animator.stateTime == 0.1f);
+
+	Animator again{.graph = MakeAnyGraph(true)};
+	StepAnimator(again, 0.1f);
+	SetTrigger(again, "hit");
+	StepAnimator(again, 0.1f);
+	StepAnimator(again, 0.1f);
+	SetTrigger(again, "hit");
+	CHECK(StepAnimator(again, 0.1f));
+	CHECK(again.stateTime == 0.0f);
+	CHECK(CurrentStateName(again) == "hurt");
+}
+
+TEST_CASE("Entering a state again restarts its clip", "[graphics][animator]")
+{
+	engine::ecs::World world;
+	const auto entity = world.registry.Create();
+	world.registry.Add<Animator>(entity, Animator{.graph = MakeAnyGraph(true)});
+	world.registry.Add<Sprite>(entity, Sprite{});
+	engine::ecs::FrameContext context{.dt = 0.1};
+	AnimatorSystem(world, context);
+	CHECK(world.registry.HasComponent<Animation>(entity)); // added for the scene's sake
+
+	SetTrigger(world.registry.GetComponent<Animator>(entity), "hit");
+	AnimatorSystem(world, context);
+	world.registry.GetComponent<Animation>(entity).elapsed = 0.3f;
+	AnimatorSystem(world, context);
+	CHECK(world.registry.GetComponent<Animation>(entity).elapsed == 0.3f); // carries on without a change
+
+	SetTrigger(world.registry.GetComponent<Animator>(entity), "hit");
+	AnimatorSystem(world, context);
+	CHECK(world.registry.GetComponent<Animation>(entity).elapsed == 0.0f);
+}
+
+TEST_CASE("An Animator with a graph name finds its graph in AnimatorGraphs", "[graphics][animator]")
+{
+	engine::ecs::World world;
+	const auto entity = world.registry.Create();
+	world.registry.Add<Animator>(entity, Animator{.graphName = "hero"});
+	world.registry.Add<Sprite>(entity, Sprite{});
+	engine::ecs::FrameContext context{.dt = 0.1};
+
+	AnimatorSystem(world, context); // no resource, no graph: nothing happens
+	CHECK(world.registry.GetComponent<Animator>(entity).graph == nullptr);
+
+	auto& graphs = world.resources.Emplace<AnimatorGraphs>();
+	AnimatorSystem(world, context); // resource, but no such graph
+	CHECK(world.registry.GetComponent<Animator>(entity).graph == nullptr);
+
+	graphs.Set("hero", MakeGraph());
+	AnimatorSystem(world, context);
+	CHECK(CurrentStateName(world.registry.GetComponent<Animator>(entity)) == "idle");
+	CHECK(world.registry.GetComponent<Animation>(entity).clip == ClipAt(0));
 }
