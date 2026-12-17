@@ -362,3 +362,23 @@ TEST_CASE("Pad directions can be looked up and cleared everywhere", "[input][act
 	CHECK(actions.PadDirections(a).empty());
 	CHECK(actions.PadDirections(b).size() == 1);
 }
+
+TEST_CASE("Key labels are for players and read back in any case", "[input][names]")
+{
+	CHECK(KeyLabel(Key::Space) == "SPACE");
+	CHECK(KeyLabel(Key::Num1) == "1");
+	CHECK(KeyLabel(Key::PageUp) == "PAGE UP");
+	CHECK(KeyLabel(Key::Escape) == "ESC");
+	CHECK(KeyLabel(Key::W) == "W");
+	CHECK(KeyLabel(Key::F9) == "F9");
+	CHECK(KeyLabel(static_cast<Key>(kKeyCount)).empty());
+	CHECK(FindKeyByLabel("page up") == Key::PageUp);
+	CHECK(FindKeyByLabel("1") == Key::Num1);
+	CHECK_FALSE(FindKeyByLabel("Banana").has_value());
+	for (std::size_t i = 0; i < kKeyCount; ++i)
+	{
+		const auto key = static_cast<Key>(i);
+		CHECK_FALSE(KeyLabel(key).empty());
+		CHECK(FindKeyByLabel(KeyLabel(key)) == key);
+	}
+}

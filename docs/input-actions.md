@@ -48,6 +48,10 @@ The file is by action name, with key and button names from `input/names.hpp` (`K
 { "version": 1, "actions": { "Confirm": { "keys": ["Enter", "Space"], "padButtons": ["South"], "padDirections": [] } } }
 ```
 
+For a rebinding screen, `KeyLabel(key)` gives the text to show a player ("SPACE", "PAGE UP", "ESC", "1"), upper case
+like `PadButtonLabel(family, button)` does for pad buttons. It is for display only: save `KeyName`. `FindKeyByLabel` reads a label
+back in any case.
+
 Loading sets the bindings of each defined action the file lists (for each of `keys`, `padButtons` and
 `padDirections` it gives; one it leaves out is kept). Actions the game has since dropped are ignored, a name the
 engine does not know is skipped with a warning, and an action the file does not list keeps its defaults, so a
