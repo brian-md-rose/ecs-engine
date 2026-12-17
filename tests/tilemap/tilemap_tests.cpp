@@ -17,6 +17,7 @@
 #include "graphics/clip.hpp"
 #include "graphics/drawbatch.hpp"
 #include "graphics/sprite.hpp"
+#include "graphics/spritelibrary.hpp"
 #include "graphics/transform.hpp"
 #include "tilemap/tilemap.hpp"
 
@@ -415,4 +416,46 @@ TEST_CASE("A y-sorted tile layer sorts each tile by its bottom edge with y-sorte
 	DrawBatch batch;
 	batch.Build(registry, Settings(640, 360));
 	CHECK(DrawnU(batch) == std::vector<float>{100.0f, 150.0f, 120.0f});
+}
+
+namespace
+{
+	engine::tilemap::Tileset MakeTileset(engine::graphics::PixelRect source, const char* sprite)
+	{
+		engine::tilemap::Tileset tileset;
+		tileset.source = source;
+		tileset.tileWidth = tileset.tileHeight = 8;
+		tileset.sprite = sprite;
+		return tileset;
+	}
+} // namespace
+
+TEST_CASE("ResolveTilesetSprites sets source from the library's sprite", "[tilemap][tileset]")
+{
+	using namespace engine;
+	graphics::SpriteLibrary library;
+	graphics::Image strip(96, 8); // 12 tiles of 8 px as one single-frame sprite
+	library.Add("tiles", strip);
+	library.Add("other", graphics::Image(4, 4));
+
+	ecs::Registry registry;
+	const ecs::Entity named = registry.Create();
+	registry.Add<tilemap::Tileset>(named, MakeTileset({0, 0, 1, 1}, "tiles"));
+	const ecs::Entity plain = registry.Create();
+	registry.Add<tilemap::Tileset>(plain, MakeTileset({5, 6, 7, 8}, ""));
+	const ecs::Entity lost = registry.Create();
+	registry.Add<tilemap::Tileset>(lost, MakeTileset({1, 2, 3, 4}, "gone"));
+
+	std::vector<std::string> missing;
+	CHECK(tilemap::ResolveTilesetSprites(registry, library, &missing) == 1);
+	const graphics::PixelRect expected = *library.Region("tiles");
+	const graphics::PixelRect got = registry.GetComponent<tilemap::Tileset>(named).source;
+	CHECK(got.width == 96);
+	CHECK(got.height == 8);
+	CHECK(got.x == expected.x);
+	CHECK(registry.GetComponent<tilemap::Tileset>(named).Columns() == 12);
+	CHECK(registry.GetComponent<tilemap::Tileset>(plain).source.x == 5);
+	CHECK(registry.GetComponent<tilemap::Tileset>(lost).source.x == 1);
+	REQUIRE(missing.size() == 1);
+	CHECK(missing[0] == "gone");
 }
