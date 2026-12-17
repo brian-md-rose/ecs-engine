@@ -193,3 +193,28 @@ TEST_CASE("A platform carries a Pushable crate that has no RigidBody", "[collisi
 	CHECK(MovePlatform(r, physics, 0, 0, -4).empty()); // up: the crate on top rides with it
 	CHECK(Y(r, crate) == Approx(88.0f));
 }
+
+TEST_CASE("A wide pusher against two crates moves each crate once, or not at all", "[collision][platforms]")
+{
+	PhysicsWorld physics;
+	Scene scene;
+	scene.solids = physics.solids;
+	Body pusher;
+	pusher.box = {0, 0, 16, 24}; // tall: it touches both crates
+	std::vector<Body> crates(2);
+	crates[0].box = {16, 0, 8, 8};
+	crates[1].box = {16, 12, 8, 8}; // beside the first, not touching it
+	CHECK_FALSE(PushMove(pusher, 3.0f, crates, scene).right);
+	CHECK(pusher.box.x == 3);
+	CHECK(crates[0].box.x == 19); // each moved exactly as far as the pusher, not twice
+	CHECK(crates[1].box.x == 19);
+
+	// Crates that already overlap each other cannot be pushed apart or along safely: the push stops, nothing moves.
+	pusher.box = {0, 0, 16, 16};
+	crates[0].box = {16, 0, 8, 8};
+	crates[1].box = {16, 6, 8, 8};
+	CHECK(PushMove(pusher, 1.0f, crates, scene).right);
+	CHECK(pusher.box.x == 0);
+	CHECK(crates[0].box.x == 16);
+	CHECK(crates[1].box.x == 16);
+}

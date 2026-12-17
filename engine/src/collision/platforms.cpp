@@ -79,13 +79,22 @@ namespace engine::collision
 			return true;
 		}
 
-		void DoShift(Body& body, int dir, std::span<Body> crates, const Body* self)
+		// Moves `body` one pixel by dir after the crates in its way. Each crate moves at most once per pixel step
+		// (`moved`), however many bodies in the chain overlap it, since CanShift approved one pixel.
+		void DoShift(Body& body, int dir, std::span<Body> crates, const Body* self, std::vector<const Body*>& moved)
 		{
 			const PixelBox next = body.box.Moved(dir, 0);
+			std::vector<Body*> inTheWay;
 			for (Body& crate : crates)
 			{
 				if (&crate == self || !Overlap(next, crate.box)) continue;
-				DoShift(crate, dir, crates, &crate);
+				inTheWay.push_back(&crate);
+			}
+			for (Body* crate : inTheWay)
+			{
+				if (std::find(moved.begin(), moved.end(), crate) != moved.end()) continue;
+				moved.push_back(crate);
+				DoShift(*crate, dir, crates, crate, moved);
 			}
 			body.box = next;
 		}
@@ -106,7 +115,8 @@ namespace engine::collision
 				(dir < 0 ? contacts.left : contacts.right) = true;
 				break;
 			}
-			DoShift(pusher, dir, crates, nullptr);
+			std::vector<const Body*> moved;
+			DoShift(pusher, dir, crates, nullptr, moved);
 		}
 		return contacts;
 	}
