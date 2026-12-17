@@ -323,7 +323,9 @@ namespace engine::ecs
 		    .Field("gravityX", &ParticleEmitter::gravityX)
 		    .Field("gravityY", &ParticleEmitter::gravityY)
 		    .Field("layer", &ParticleEmitter::layer)
-		    .Field("burst", &ParticleEmitter::burst, {.tooltip = "particles to spawn on the next update"});
+		    .Field("burst", &ParticleEmitter::burst, {.tooltip = "particles to spawn on the next update"})
+		    .Field("ownParticles", &ParticleEmitter::ownParticles,
+		           {.tooltip = "particles are destroyed with this emitter, e.g. when its room unloads"});
 		types.Register<Animator>("Animator")
 		    .Field("graph", &Animator::graphName,
 		           {.tooltip = "name of an animator graph in the AnimatorGraphs resource; the Sprite gets its clips"});

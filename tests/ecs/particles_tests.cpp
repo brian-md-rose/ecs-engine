@@ -16,7 +16,10 @@ namespace
 	int CountParticles(Registry& registry)
 	{
 		int n = 0;
-		registry.Each<Particle>([&](Entity, Particle&) { ++n; });
+		registry.Each<Particle>([&](Entity, Particle&)
+		{
+			++n;
+		});
 		return n;
 	}
 
@@ -41,7 +44,8 @@ TEST_CASE("An emitter spawns its rate over time, keeping the fraction", "[ecs][p
 {
 	World world;
 	MakeEmitter(world, ParticleEmitter{.rate = 30.0f, .lifeMin = 10.0f, .lifeMax = 10.0f});
-	for (int i = 0; i < 60; ++i) Step(world, 1.0 / 60.0);
+	for (int i = 0; i < 60; ++i)
+		Step(world, 1.0 / 60.0);
 	CHECK(CountParticles(world.registry) >= 29); // float rounding may leave the last one for the next update
 	CHECK(CountParticles(world.registry) <= 30);
 }
@@ -107,7 +111,10 @@ TEST_CASE("Gravity bends the path, and the particle cap holds", "[ecs][particles
 	Step(world, 0.0);
 	CHECK(CountParticles(world.registry) == 5);
 	Step(world, 1.0);
-	world.registry.Each<Particle>([&](Entity, Particle& p) { CHECK(p.centre.y > 50.0f); });
+	world.registry.Each<Particle>([&](Entity, Particle& p)
+	{
+		CHECK(p.centre.y > 50.0f);
+	});
 }
 
 TEST_CASE("The same seed gives the same sparks", "[ecs][particles]")
@@ -119,8 +126,69 @@ TEST_CASE("The same seed gives the same sparks", "[ecs][particles]")
 		Burst(world.registry, e, 3);
 		Step(world, 0.1);
 		float sum = 0;
-		world.registry.Each<Particle>([&](Entity, Particle& p) { sum += p.centre.x * 3.0f + p.centre.y; });
+		world.registry.Each<Particle>([&](Entity, Particle& p)
+		{
+			sum += p.centre.x * 3.0f + p.centre.y;
+		});
 		return sum;
 	};
 	CHECK(run() == run());
+}
+
+TEST_CASE("Particles die with the emitter that made them", "[ecs][particles]")
+{
+	World world;
+	const Entity e = MakeEmitter(world, ParticleEmitter{.active = false, .lifeMin = 10.0f, .lifeMax = 10.0f});
+	Burst(world.registry, e, 8);
+	Step(world, 1.0 / 60.0);
+	REQUIRE(CountParticles(world.registry) == 8);
+	world.registry.Destroy(e);
+	Step(world, 1.0 / 60.0);
+	CHECK(CountParticles(world.registry) == 0);
+}
+
+TEST_CASE("ownParticles = false lets particles outlive their emitter", "[ecs][particles]")
+{
+	World world;
+	const Entity e =
+	    MakeEmitter(world, ParticleEmitter{.active = false, .lifeMin = 10.0f, .lifeMax = 10.0f, .ownParticles = false});
+	Burst(world.registry, e, 8);
+	Step(world, 1.0 / 60.0);
+	world.registry.Destroy(e);
+	Step(world, 1.0 / 60.0);
+	CHECK(CountParticles(world.registry) == 8);
+}
+
+TEST_CASE("BurstAt spawns at once with no emitter, and an owner's death clears them", "[ecs][particles]")
+{
+	World world;
+	const ParticleEmitter look{.lifeMin = 10.0f, .lifeMax = 10.0f, .speedMin = 0.0f, .speedMax = 0.0f};
+	CHECK(BurstAt(world, look, {30.0f, 40.0f}, 5) == 5);
+	CHECK(CountParticles(world.registry) == 5);
+	world.registry.Each<Particle>([&](Entity, Particle& p)
+	{
+		CHECK(p.centre.x == 30.0f);
+		CHECK(p.centre.y == 40.0f);
+	});
+	Step(world, 1.0 / 60.0);
+	CHECK(CountParticles(world.registry) == 5); // no owner: stays
+
+	const Entity room = world.registry.Create();
+	CHECK(BurstAt(world, look, {0.0f, 0.0f}, 3, room) == 3);
+	Step(world, 1.0 / 60.0);
+	CHECK(CountParticles(world.registry) == 8);
+	world.registry.Destroy(room);
+	Step(world, 1.0 / 60.0);
+	CHECK(CountParticles(world.registry) == 5);
+}
+
+TEST_CASE("BurstAt respects the particle cap, and ClearParticles removes everything", "[ecs][particles]")
+{
+	World world;
+	world.resources.Emplace<ParticleSettings>().maxParticles = 4;
+	const ParticleEmitter look{.lifeMin = 10.0f, .lifeMax = 10.0f};
+	CHECK(BurstAt(world, look, {0.0f, 0.0f}, 10) == 4);
+	CHECK(BurstAt(world, look, {0.0f, 0.0f}, 10) == 0);
+	CHECK(ClearParticles(world.registry) == 4);
+	CHECK(CountParticles(world.registry) == 0);
 }
