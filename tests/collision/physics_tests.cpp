@@ -33,8 +33,7 @@ namespace
 	TileGrid FloorGrid()
 	{
 		TileGrid grid(10, 5, 16);
-		for (int c = 0; c < 10; ++c)
-			grid.Set(c, 4, Shapes::Solid());
+		for (int c = 0; c < 10; ++c) grid.Set(c, 4, Shapes::Solid());
 		return grid;
 	}
 } // namespace
@@ -74,8 +73,7 @@ TEST_CASE("A falling body lands on the floor and stays put", "[collision][physic
 	physics.gravityY = 600.0f;
 	physics.tiles = &grid;
 	const Entity e = MakeBall(registry, 20.0f, 0.0f);
-	for (int i = 0; i < 120; ++i)
-		StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 120; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	const Transform t = registry.GetComponent<Transform>(e);
 	CHECK(t.position.y == Approx(64.0f - 8.0f)); // floor top at y 64, box is 8 tall
 	CHECK(registry.GetComponent<Velocity>(e).y == 0.0f);
@@ -114,8 +112,7 @@ TEST_CASE("A body stops at a wall and a slow speed still adds up", "[collision][
 	registry.GetComponent<Velocity>(wallHit).x = 200.0f;
 	const Entity crawler = MakeBall(registry, 10.0f, 0.0f);
 	registry.GetComponent<Velocity>(crawler).x = 15.0f; // a quarter pixel an update
-	for (int i = 0; i < 60; ++i)
-		StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 60; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Transform>(wallHit).position.x == Approx(72.0f)); // right edge on x 80
 	CHECK(registry.GetComponent<BodyContacts>(wallHit).right);
 	CHECK(registry.GetComponent<Velocity>(wallHit).x == 0.0f);
@@ -135,8 +132,7 @@ TEST_CASE("A circle collides as its bounding box and collide = false ignores the
 	registry.Add<RigidBody>(circle, RigidBody{});
 	registry.Add<Collider>(circle, Collider{ColliderKind::Circle, 4.0f, 4.0f, 0, 0, 4.0f, 0}); // centre offset
 	const Entity ghost = MakeBall(registry, 60.0f, 0.0f, RigidBody{.collide = false});
-	for (int i = 0; i < 120; ++i)
-		StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 120; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Transform>(circle).position.y == Approx(64.0f - 8.0f));
 	CHECK(registry.GetComponent<Transform>(ghost).position.y > 100.0f);
 }
@@ -199,8 +195,7 @@ TEST_CASE("Solids stop bodies, and a grid origin shifts the world", "[collision]
 	physics.gravityY = 600.0f;
 	physics.solids.push_back(Solid{{0, 40, 100, 8}, false});
 	const Entity onSolid = MakeBall(registry, 10.0f, 0.0f);
-	for (int i = 0; i < 90; ++i)
-		StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 90; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Transform>(onSolid).position.y == Approx(32.0f));
 	CHECK(registry.GetComponent<BodyContacts>(onSolid).down);
 
@@ -210,8 +205,7 @@ TEST_CASE("Solids stop bodies, and a grid origin shifts the world", "[collision]
 	shifted.gravityY = 600.0f;
 	shifted.tiles = &grid;
 	const Entity inWorld = MakeBall(registry, 1020.0f, 500.0f);
-	for (int i = 0; i < 120; ++i)
-		StepPhysics(registry, shifted, 1.0 / 60.0);
+	for (int i = 0; i < 120; ++i) StepPhysics(registry, shifted, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Transform>(inWorld).position.y == Approx(556.0f));
 	CHECK(registry.GetComponent<Transform>(inWorld).position.x == Approx(1020.0f));
 }
@@ -238,8 +232,7 @@ TEST_CASE("A bouncy body settles on the floor under strong gravity", "[collision
 	physics.gravityY = 2000.0f; // 33 units per second gained each update, above restSpeed
 	physics.tiles = &grid;
 	const Entity e = MakeBall(registry, 20.0f, 30.0f, RigidBody{.bounce = 0.5f});
-	for (int i = 0; i < 300; ++i)
-		StepPhysics(registry, physics, 1.0 / 60.0);
+	for (int i = 0; i < 300; ++i) StepPhysics(registry, physics, 1.0 / 60.0);
 	for (int i = 0; i < 30; ++i)
 	{
 		StepPhysics(registry, physics, 1.0 / 60.0);
