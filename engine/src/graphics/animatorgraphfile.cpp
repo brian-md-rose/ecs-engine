@@ -1,6 +1,8 @@
 #include "graphics/animatorgraphfile.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cmath>
 #include <initializer_list>
 #include <map>
