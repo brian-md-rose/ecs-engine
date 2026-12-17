@@ -211,6 +211,16 @@ namespace engine::graphics
 					else
 						Error(where + ".toSelf", "expected true or false");
 				}
+				if (transition.toSelf)
+				{
+					const bool hasTrigger = std::ranges::any_of(transition.conditions, [](const AnimatorCondition& c)
+					{
+						return c.op == AnimatorOp::Trigger;
+					});
+					if (!hasTrigger)
+						Error(where + ".toSelf", "needs a \"trigger\" condition: any other condition stays true and "
+						                         "would restart the state every update");
+				}
 				return transition;
 			}
 

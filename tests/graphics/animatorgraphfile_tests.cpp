@@ -8,6 +8,7 @@
 #include "ecs/scene.hpp"
 #include "ecs/world.hpp"
 #include "graphics/animatorgraphfile.hpp"
+#include "graphics/sprite.hpp"
 
 namespace
 {
@@ -173,4 +174,34 @@ TEST_CASE("A scene names its animator's graph", "[graphics][animator][scene]")
 	REQUIRE(saveAnimator != nullptr);
 	CHECK(saveAnimator->Size() == 1);
 	CHECK(saveAnimator->Find("graph")->AsString() == "hero");
+
+	// and the saved scene loads again.
+	engine::ecs::Registry again;
+	const auto reloaded = engine::ecs::LoadScene(again, types, saved);
+	REQUIRE(reloaded.Ok());
+	CHECK(again.GetComponent<Animator>(reloaded.entities[0]).graphName == "hero");
+}
+
+TEST_CASE("toSelf needs a trigger condition", "[graphics][animator]")
+{
+	const auto result =
+	    ParseAnimatorGraph(Parse(R"({"states": [{"name": "a", "clip": {"firstFrame": {"width": 1, "height": 1}}}],
+	  "anyState": [{"to": "a", "toSelf": true, "when": [{"parameter": "hp", "op": "less", "value": 1}]}]})"));
+	CHECK(result.graph == nullptr);
+	CHECK(HasError(result, "anyState[0].toSelf: needs a \"trigger\" condition"));
+}
+
+TEST_CASE("A scene entity keeps its Sprite untouched until its graph is found", "[graphics][animator][scene]")
+{
+	engine::ecs::World world;
+	const auto entity = world.registry.Create();
+	world.registry.Add<Animator>(entity, Animator{.graphName = "late"});
+	world.registry.Add<Sprite>(entity, Sprite{.source = {.x = 5, .y = 6, .width = 7, .height = 8}});
+	engine::ecs::FrameContext context{.dt = 0.1};
+	AnimatorSystem(world, context);
+	CHECK_FALSE(world.registry.HasComponent<Animation>(entity)); // so AnimationSystem leaves the Sprite alone
+
+	world.resources.Emplace<AnimatorGraphs>().Set("late", ParseAnimatorGraph(Parse(kGraph), Resolve).graph);
+	AnimatorSystem(world, context);
+	CHECK(world.registry.HasComponent<Animation>(entity));
 }

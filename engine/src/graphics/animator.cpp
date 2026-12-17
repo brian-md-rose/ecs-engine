@@ -118,9 +118,13 @@ namespace engine::graphics
 
 		// A scene gives only an Animator: add the Animation it drives. Collected first, since Each forbids adding.
 		std::vector<ecs::Entity> needAnimation;
-		world.registry.Each<Animator>(ecs::Without<Animation>, [&needAnimation](ecs::Entity entity, Animator&)
+		world.registry.Each<Animator>(ecs::Without<Animation>,
+		                              [&needAnimation, graphs](ecs::Entity entity, Animator& animator)
 		{
-			needAnimation.push_back(entity);
+			if (!animator.graph && graphs != nullptr && !animator.graphName.empty())
+				animator.graph = graphs->Find(animator.graphName);
+			// Not before the graph is found: an Animation with no clip would blank the Sprite's source.
+			if (animator.graph) needAnimation.push_back(entity);
 		});
 		for (const ecs::Entity entity : needAnimation)
 			world.registry.Add<Animation>(entity);

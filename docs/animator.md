@@ -65,7 +65,7 @@ graph->anyState = {{.to = 3, .conditions = {{"die", graphics::AnimatorOp::Trigge
 ```
 
 - A clip is a `sprite` name (looked up through a `ClipResolver`; `SpriteLibrary::ClipOf` fits) or `firstFrame` plus `frames`. `secondsPerFrame` (0.125) and `loop` (true) go with either.
-- `to` and `entry` are state names. `when` lists conditions that all must hold. `op` is `greater`, `less`, `equal`, `notEqual` (these take `value`), `true`, `false` or `trigger`. `exitTime` is in seconds. `toSelf` only in `anyState`.
+- `to` and `entry` are state names. `when` lists conditions that all must hold. `op` is `greater`, `less`, `equal`, `notEqual` (these take `value`), `true`, `false` or `trigger`. `exitTime` is in seconds. `toSelf` only in `anyState`, and it needs a `trigger` condition (any other condition stays true and would restart the state every update).
 - Unknown keys are errors, so a typo doesn't silently do nothing. `ParseAnimatorGraph` / `LoadAnimatorGraph` report every problem with its place (`states[1].transitions[0].to: ...`) and give no graph if there was one. `LoadAnimatorGraph` reads through the `AssetSource`, so graphs can live in a pack.
 
 ```cpp
@@ -78,6 +78,6 @@ if (result.graph) graphs.Set("hero", result.graph);
 
 ## In scenes
 
-`Animator` is registered for scenes with one field, `graph`: the name of a graph in the `AnimatorGraphs` resource. While an Animator has no graph, `AnimatorSystem` looks the name up (every update until found, so graphs may be added late). `AnimatorSystem` also adds the `Animation` an Animator needs, so a scene entity is just `Transform`, `Sprite` and `Animator`. Set parameters from code (`SetFloat`...); parameters and the current state are runtime and not saved. Resolve sprite clips after the sprite library is built: a clip holds atlas positions, which change when the library is repacked.
+`Animator` is registered for scenes with one field, `graph`: the name of a graph in the `AnimatorGraphs` resource. While an Animator has no graph, `AnimatorSystem` looks the name up (every update until found, so graphs may be added late). `AnimatorSystem` also adds the `Animation` an Animator needs (once its graph is found, so the Sprite is left alone until then), so a scene entity is just `Transform`, `Sprite` and `Animator`. Set parameters from code (`SetFloat`...); parameters and the current state are runtime and not saved. Resolve sprite clips after the sprite library is built: a clip holds atlas positions, which change when the library is repacked.
 
 Not here yet: an editor panel for drawing the graph, saving a graph back to JSON, blending, layers, and per-transition durations.

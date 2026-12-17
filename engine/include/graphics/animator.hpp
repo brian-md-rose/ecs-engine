@@ -43,7 +43,8 @@ namespace engine::graphics
 		bool hasExitTime = false;                    // wait until the state has been shown exitTime seconds
 		float exitTime = 0.0f;
 		// Only for AnimatorGraph::anyState: allow the transition while already in `to`, which restarts that
-		// state's clip (a hit while hurt). Off, an any-state transition into the current state is skipped.
+		// state's clip (a hit while hurt). Give it a Trigger condition: any other condition stays true, so the
+		// state would restart every update. Off, an any-state transition into the current state is skipped.
 		bool toSelf = false;
 	};
 
