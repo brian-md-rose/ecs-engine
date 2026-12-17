@@ -27,6 +27,7 @@
 // The text is UTF-8, so any script the game's font has glyphs for works (the stock font is ASCII only; the engine
 // supports Latin, Greek and Cyrillic). A key with no text in the current language falls back to the fallback
 // language, then to the key itself, so a missing translation shows up in the game instead of as a blank.
+// Not thread-safe: Text records missing keys, so call it from one thread (or guard it yourself).
 namespace engine::data
 {
 	class Localization
@@ -85,8 +86,11 @@ namespace engine::data
 		};
 
 		[[nodiscard]] const std::string* Lookup(const Strings* language, std::string_view key) const;
+		void Refresh();
 
 		std::unordered_map<std::string, Strings, Hash, std::equal_to<>> languages;
+		const Strings* currentStrings = nullptr;  // into languages; refreshed whenever either changes
+		const Strings* fallbackStrings = nullptr;
 		std::string current;
 		std::string fallback;
 		std::uint64_t generation = 0;

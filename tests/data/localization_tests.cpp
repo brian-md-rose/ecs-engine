@@ -78,17 +78,80 @@ TEST_CASE("Localization keeps the old data when a file is bad")
 {
 	Fixture f;
 	REQUIRE(f.text.Load("t", f.issues));
-	f.source.Put("t/de.json", R"({"strings":{"a":5}})");
-	ecs::Issues bad;
-	CHECK_FALSE(f.text.Load("t", bad));
-	CHECK(bad.errors.size() == 1);
-	CHECK(f.text.Languages().size() == 3);
-	f.source.Put("t/de.json", "{\"strings\":{\"a\":\"\xff\"}}");
-	ecs::Issues invalid;
-	CHECK_FALSE(f.text.Load("t", invalid));
-	f.source.Put("t/de.json", "not json");
-	ecs::Issues unparsed;
-	CHECK_FALSE(f.text.Load("t", unparsed));
+	f.text.SetLanguage("fr");
+	const auto generation = f.text.Generation();
+	const auto expectUnchanged = [&]
+	{
+		CHECK(f.text.Languages().size() == 3);
+		CHECK(f.text.Text("a") == "Commencer");
+		CHECK(f.text.Generation() == generation);
+	};
+	SECTION("a value that is not a string")
+	{
+		f.source.Put("t/de.json", R"({"strings":{"a":5}})");
+		ecs::Issues bad;
+		CHECK_FALSE(f.text.Load("t", bad));
+		REQUIRE(bad.errors.size() == 1);
+		CHECK(bad.errors[0].path == "de.a");
+		expectUnchanged();
+	}
+	SECTION("invalid UTF-8")
+	{
+		f.source.Put("t/de.json", "{\"strings\":{\"a\":\"\xff\"}}");
+		ecs::Issues bad;
+		CHECK_FALSE(f.text.Load("t", bad));
+		REQUIRE(bad.errors.size() == 1);
+		CHECK(bad.errors[0].path == "de.a");
+		expectUnchanged();
+	}
+	SECTION("not JSON")
+	{
+		f.source.Put("t/de.json", "not json");
+		ecs::Issues bad;
+		CHECK_FALSE(f.text.Load("t", bad));
+		REQUIRE(bad.errors.size() == 1);
+		CHECK(bad.errors[0].path == "de");
+		expectUnchanged();
+	}
+	SECTION("an empty key and a missing strings object")
+	{
+		f.source.Put("t/de.json", R"({"strings":{"":"x"}})");
+		f.source.Put("t/es.json", R"({"name":"Español"})");
+		ecs::Issues bad;
+		CHECK_FALSE(f.text.Load("t", bad));
+		CHECK(bad.errors.size() == 2);
+		expectUnchanged();
+	}
+}
+
+TEST_CASE("Localization accepts a real U+FFFD, warns about unknown keys, and names languages")
+{
+	Fixture f;
+	f.source.Put("t/de.json", "{\"extra\":1,\"strings\":{\"a\":\"\xEF\xBF\xBD\"}}");
+	REQUIRE(f.text.Load("t", f.issues));
+	CHECK(f.text.SetLanguage("de"));
+	CHECK(f.text.Text("a") == "\xEF\xBF\xBD");
+	CHECK(f.text.DisplayName("de") == "de");
+	CHECK(f.text.DisplayName("nope") == "nope");
+	CHECK(f.text.Has("a"));
+	CHECK(f.text.Has("c")); // from the fallback
+	CHECK_FALSE(f.text.Has("zzz"));
+	bool warned = false;
+	for (const auto& w : f.issues.warnings)
+		warned = warned || w.path == "de.extra";
+	CHECK(warned);
+}
+
+TEST_CASE("Localization keeps a chosen fallback over a reload")
+{
+	Fixture f;
+	REQUIRE(f.text.Load("t", f.issues));
+	REQUIRE(f.text.SetFallback("ru"));
+	f.text.SetLanguage("fr");
+	ecs::Issues again;
+	REQUIRE(f.text.Load("t", again));
+	CHECK(f.text.Fallback() == "ru");
+	CHECK(f.text.Text("c") == "Только");
 }
 
 TEST_CASE("Localization keeps the current language over a reload and bumps Generation")
@@ -99,8 +162,10 @@ TEST_CASE("Localization keeps the current language over a reload and bumps Gener
 	f.text.SetLanguage("fr");
 	CHECK(f.text.Generation() > g);
 	ecs::Issues again;
+	const auto before = f.text.Generation();
 	REQUIRE(f.text.Load("t", again));
 	CHECK(f.text.Language() == "fr");
+	CHECK(f.text.Generation() > before);
 	f.source.Remove("t/fr.json");
 	ecs::Issues third;
 	REQUIRE(f.text.Load("t", third));

@@ -155,6 +155,7 @@ namespace engine::data
 		languages = std::move(loaded);
 		fallback = newFallback;
 		if (!languages.contains(current)) current = fallback;
+		Refresh();
 		missing.clear();
 		++generation;
 		return true;
@@ -187,6 +188,7 @@ namespace engine::data
 		if (current != id)
 		{
 			current = std::string(id);
+			Refresh();
 			++generation;
 		}
 		return true;
@@ -198,6 +200,7 @@ namespace engine::data
 		if (fallback != id)
 		{
 			fallback = std::string(id);
+			Refresh();
 			++generation;
 		}
 		return true;
@@ -210,20 +213,23 @@ namespace engine::data
 		return found == language->byKey.end() ? nullptr : &found->second;
 	}
 
-	bool Localization::Has(std::string_view key) const
+	void Localization::Refresh()
 	{
 		const auto cur = languages.find(current);
+		currentStrings = cur == languages.end() ? nullptr : &cur->second;
 		const auto fb = languages.find(fallback);
-		return Lookup(cur == languages.end() ? nullptr : &cur->second, key) != nullptr ||
-		       Lookup(fb == languages.end() ? nullptr : &fb->second, key) != nullptr;
+		fallbackStrings = fb == languages.end() ? nullptr : &fb->second;
+	}
+
+	bool Localization::Has(std::string_view key) const
+	{
+		return Lookup(currentStrings, key) != nullptr || Lookup(fallbackStrings, key) != nullptr;
 	}
 
 	std::string_view Localization::Text(std::string_view key) const
 	{
-		const auto cur = languages.find(current);
-		if (const std::string* text = Lookup(cur == languages.end() ? nullptr : &cur->second, key)) return *text;
-		const auto fb = languages.find(fallback);
-		if (const std::string* text = Lookup(fb == languages.end() ? nullptr : &fb->second, key)) return *text;
+		if (const std::string* text = Lookup(currentStrings, key)) return *text;
+		if (const std::string* text = Lookup(fallbackStrings, key)) return *text;
 		if (!missing.contains(key)) missing.emplace(key);
 		return key;
 	}
