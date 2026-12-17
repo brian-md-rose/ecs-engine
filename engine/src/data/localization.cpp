@@ -10,6 +10,22 @@ namespace engine::data
 {
 	namespace
 	{
+		std::string KeyPath(std::string_view language, std::string_view key)
+		{
+			std::string path(language);
+			path += '.';
+			path += key;
+			return path;
+		}
+
+		std::string FallbackMessage(std::string_view fallbackId)
+		{
+			std::string message = "key not in the fallback language (";
+			message += fallbackId;
+			message += ')';
+			return message;
+		}
+
 		bool ValidUtf8(std::string_view text)
 		{
 			while (!text.empty())
@@ -100,7 +116,7 @@ namespace engine::data
 				}
 				else if (key != "strings")
 				{
-					issues.warnings.push_back({id + "." + key, "unknown key, ignored"});
+					issues.warnings.push_back({KeyPath(id, key), "unknown key, ignored"});
 				}
 			}
 			const core::JsonValue* table = doc.Find("strings");
@@ -111,7 +127,7 @@ namespace engine::data
 			}
 			for (const auto& [key, value] : *table->AsObject())
 			{
-				const std::string path = id + "." + key;
+				const std::string path = KeyPath(id, key);
 				const auto text = value.AsString();
 				if (key.empty()) issues.errors.push_back({id, "a string has an empty key"});
 				else if (!text) issues.errors.push_back({path, "expected a string"});
@@ -143,12 +159,12 @@ namespace engine::data
 			if (id == newFallback) continue;
 			for (const auto& [key, text] : base.byKey)
 			{
-				if (!strings.byKey.contains(key)) issues.warnings.push_back({id + "." + key, "no translation"});
+				if (!strings.byKey.contains(key)) issues.warnings.push_back({KeyPath(id, key), "no translation"});
 			}
 			for (const auto& [key, text] : strings.byKey)
 			{
 				if (!base.byKey.contains(key))
-					issues.warnings.push_back({id + "." + key, "key not in the fallback language (" + newFallback + ")"});
+					issues.warnings.push_back({KeyPath(id, key), FallbackMessage(newFallback)});
 			}
 		}
 
