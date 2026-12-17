@@ -12,6 +12,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ### Added
 - **Looping sounds and voice handles** (Provisional, `audio/`): `PlayOptions::loop` repeats a sound with no gap, `AudioDevice::Play` now returns a `VoiceHandle` (ignoring it still compiles), and `StopVoice(handle, fadeSeconds)`, `FadeVoice(handle, level, seconds)` and `IsVoicePlaying(handle)` control it. A stale handle is harmless. The loop is kept topped up by `AudioDevice::Update()`, so call that once a frame. Room ambience no longer needs restarting on a timer. See [docs/audio.md](docs/audio.md).
 - **WAV music** (Provisional): `PlayMusic` plays `.wav` files as well as `.ogg`. A WAV is decoded when it starts, so long tracks are better as Ogg.
+- **`input::KeyLabel` and `input::FindKeyByLabel`** (`input/names.hpp`): player-facing text for a key ("SPACE", "PAGE UP", "ESC", "1"), upper case like `PadButtonLabel`, for a rebinding screen. `KeyName` stays the saved name.
 - **Particle ownership** (Provisional): a particle is destroyed once its emitter is gone, so unloading a room (`DespawnMap`) clears its sparks (`ParticleEmitter::ownParticles`, default true; `Particle::owner`). New `ecs::BurstAt(world, look, position, count, owner)` fires a one-off burst with no throwaway emitter entity, optionally owned by a room entity, and `ecs::ClearParticles(registry)` removes every particle. Behaviour change: a one-shot emitter that is destroyed right after its burst now takes the burst with it; set `ownParticles = false` or use `BurstAt`. Tangle Run's sparks use `BurstAt`.
 
 ### Changed
