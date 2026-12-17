@@ -4,6 +4,8 @@
 #include <array>
 #include <cstdlib>
 #include <span>
+#include <utility>
+#include <vector>
 
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
@@ -25,6 +27,8 @@ namespace engine::grid
 
 	void UpdateWanderers(ecs::Registry& registry, float seconds, core::Random& random, const WanderRule& allowed)
 	{
+		// Steps are asked for after the loop: Request may add a GridMotion, which Each does not allow.
+		std::vector<std::pair<ecs::Entity, Direction>> requests;
 		registry.Each<GridActor, Wander>(
 		    [&](ecs::Entity entity, GridActor& actor, Wander& wander)
 		    {
@@ -34,7 +38,8 @@ namespace engine::grid
 				    wander.homeRow = actor.row;
 				    wander.homeSet = true;
 			    }
-			    if (wander.paused || actor.stepping != Direction::None) return;
+			    const GridMotion* motion = registry.TryGetComponent<GridMotion>(entity);
+			    if (wander.paused || (motion != nullptr && motion->stepping != Direction::None)) return;
 			    if (wander.wait < 0.0f)
 			    {
 				    const float low = std::max(wander.minPause, 0.0f);
@@ -53,10 +58,12 @@ namespace engine::grid
 				    if (!WanderAllows(registry, wander, target)) continue;
 				    if (!CanStep(registry, entity, direction)) continue;
 				    if (allowed && !allowed(entity, target)) continue;
-				    Request(actor, direction);
+				    requests.emplace_back(entity, direction);
 				    return;
 			    }
 		    });
+		for (const auto& [entity, direction] : requests)
+			Request(registry, entity, direction);
 	}
 
 	void WanderSystem(ecs::World& world, const ecs::FrameContext& context)

@@ -129,7 +129,7 @@ namespace engine::maps
 	// The same for a cell already chosen, such as FirstSpawn's.
 	void PlaceActorAt(ecs::Registry& registry, ecs::Entity actor, const SpawnCell& cell);
 
-	// The warp under a WarpTrigger actor that has just finished a step (GridActor::arrived), if any. nullopt
+	// The warp under a WarpTrigger actor that has just finished a step (GridMotion::arrived), if any. nullopt
 	// when no actor arrived on a warp.
 	[[nodiscard]] std::optional<WarpTarget> ArrivedWarp(ecs::Registry& registry);
 

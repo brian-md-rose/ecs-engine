@@ -77,15 +77,16 @@ namespace
 		}
 
 		grid::GridActor& Actor() { return registry.GetComponent<grid::GridActor>(player); }
+		grid::GridMotion Motion() { return grid::MotionOf(registry, player); }
 
 		void Walk(Direction direction, int updates)
 		{
 			for (int i = 0; i < updates; ++i)
 			{
-				grid::Request(Actor(), direction);
+				grid::Request(registry, player, direction);
 				grid::UpdateGridActors(registry, kStep);
 				const auto grid = tilemap::FindMapGrid(registry);
-				graphics::FollowCamera(camera, follow, grid::ActorCentre(*grid, Actor()), tilemap::MapBounds(registry),
+				graphics::FollowCamera(camera, follow, grid::ActorCentre(*grid, Actor(), Motion()), tilemap::MapBounds(registry),
 				                       {}, kStep);
 			}
 		}
@@ -104,7 +105,7 @@ TEST_CASE("A character walks a multi-layer map, stopped by walls and water, with
 	// East: walks 3 cells (2 -> 5) and bumps the trunk at 6.
 	world.Walk(Direction::Right, 60);
 	CHECK(world.Actor().column == 5);
-	CHECK(world.Actor().bumped);
+	CHECK(world.Motion().bumped);
 
 	// South: the wall is at (2, 4), but the player is at column 5, so it walks; the pond at (3, 6) is not in its way.
 	world.Walk(Direction::Down, 50); // 3.3 cells: the fourth step finishes after the key is let go
@@ -115,7 +116,7 @@ TEST_CASE("A character walks a multi-layer map, stopped by walls and water, with
 	// West along row 6: the pond at column 3 stops it at column 4.
 	world.Walk(Direction::Left, 120);
 	CHECK(world.Actor().column == 4);
-	CHECK(world.Actor().bumped);
+	CHECK(world.Motion().bumped);
 
 	// The camera is at the top-left corner of the map, because the map clamps it, and the player is on screen.
 	CHECK(world.camera.position.x == 0.0f);
@@ -131,7 +132,7 @@ TEST_CASE("The camera follows the character across a big map and stays inside it
 	CHECK(world.camera.position.x == 960.0f);
 	// The player is drawn inside the view.
 	const auto grid = tilemap::FindMapGrid(world.registry);
-	const Position screen = world.camera.WorldToScreen(grid::ActorCentre(*grid, world.Actor()));
+	const Position screen = world.camera.WorldToScreen(grid::ActorCentre(*grid, world.Actor(), world.Motion()));
 	CHECK(screen.x > 0.0f);
 	CHECK(screen.x < 640.0f);
 

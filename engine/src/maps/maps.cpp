@@ -137,11 +137,8 @@ namespace engine::maps
 		grid.column = cell.column;
 		grid.row = cell.row;
 		grid.facing = cell.facing;
-		grid.stepping = grid::Direction::None;
-		grid.progress = 0.0f;
-		grid.wanted = grid::Direction::None;
-		grid.bumped = false;
-		grid.arrived = false;
+		if (grid::GridMotion* motion = registry.TryGetComponent<grid::GridMotion>(actor))
+			*motion = grid::GridMotion{};
 		grid::SnapActorToCell(registry, actor); // only this actor, other actors keep their requests
 		if (registry.HasComponent<graphics::Interpolation>(actor))
 			registry.GetComponent<graphics::Interpolation>(actor).hasPrevious = false;
@@ -150,10 +147,10 @@ namespace engine::maps
 	std::optional<WarpTarget> ArrivedWarp(ecs::Registry& registry)
 	{
 		std::vector<tilemap::Cell> arrivals;
-		registry.Each<grid::GridActor, WarpTrigger>(
-		    [&](ecs::Entity, const grid::GridActor& actor, const WarpTrigger&)
+		registry.Each<grid::GridActor, grid::GridMotion, WarpTrigger>(
+		    [&](ecs::Entity, const grid::GridActor& actor, const grid::GridMotion& motion, const WarpTrigger&)
 		    {
-			    if (actor.arrived) arrivals.push_back(grid::CellOf(actor));
+			    if (motion.arrived) arrivals.push_back(grid::CellOf(actor));
 		    });
 		if (arrivals.empty()) return std::nullopt;
 

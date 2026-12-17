@@ -20,7 +20,7 @@ namespace engine::ecs
 // ledges, solid edges), so a path found here is a path an actor can walk. Tangle Run's SteerAlongPath is separate.
 //
 //     const auto path = grid::FindPath(world.registry, grid::CellOf(npc), target);
-//     if (!path.empty()) grid::Request(npc, grid::DirectionTo(grid::CellOf(npc), path.front()));
+//     if (!path.empty()) grid::Request(world.registry, npc, grid::DirectionTo(grid::CellOf(npc), path.front()));
 //
 //     if (grid::SeesInFacing(world.registry, grid::CellOf(trainer), trainer.facing, 5, grid::CellOf(player)))
 //         StartBattle();

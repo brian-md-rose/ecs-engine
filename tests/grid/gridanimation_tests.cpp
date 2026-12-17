@@ -37,30 +37,32 @@ TEST_CASE("A standing actor plays the idle clip for the way it faces", "[grid][a
 {
 	const GridActorAnimations animations = MakeAnimations();
 	GridActor actor;
+	GridMotion motion;
 	actor.facing = Direction::Up;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 0);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 0);
 	actor.facing = Direction::Down;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 10);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 10);
 	actor.facing = Direction::Left;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 20);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 20);
 	actor.facing = Direction::Right;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 30);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 30);
 	actor.facing = Direction::None;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 10);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 10);
 }
 
 TEST_CASE("A stepping actor plays walk, or run when it runs and there are run clips", "[grid][animation]")
 {
 	GridActorAnimations animations = MakeAnimations();
 	GridActor actor;
+	GridMotion motion;
 	actor.facing = Direction::Right;
-	actor.stepping = Direction::Right;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 130);
+	motion.stepping = Direction::Right;
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 130);
 
-	actor.running = true;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 130); // no run clips declared
+	motion.running = true;
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 130); // no run clips declared
 	animations.hasRun = true;
-	CHECK(ClipFor(animations, actor).firstFrame.x == 230);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 230);
 }
 
 TEST_CASE("A sheet that draws one side mirrors the right clips for left", "[grid][animation]")
@@ -68,9 +70,10 @@ TEST_CASE("A sheet that draws one side mirrors the right clips for left", "[grid
 	GridActorAnimations animations = MakeAnimations();
 	animations.mirrorLeft = true;
 	GridActor actor;
+	GridMotion motion;
 	actor.facing = Direction::Left;
 	CHECK(IsMirrored(animations, actor));
-	CHECK(ClipFor(animations, actor).firstFrame.x == 30);
+	CHECK(ClipFor(animations, actor, motion).firstFrame.x == 30);
 	actor.facing = Direction::Right;
 	CHECK_FALSE(IsMirrored(animations, actor));
 }
@@ -93,7 +96,7 @@ TEST_CASE("The system switches clips with the actor and keeps a clip that is alr
 	CHECK(world.registry.GetComponent<Animation>(entity).elapsed == 0.25f); // same clip: carries on
 
 	auto& actor = world.registry.GetComponent<GridActor>(entity);
-	actor.stepping = Direction::Down;
+	world.registry.Add<GridMotion>(entity, GridMotion{.stepping = Direction::Down});
 	GridActorAnimationSystem(world, context);
 	CHECK(world.registry.GetComponent<Animation>(entity).clip.firstFrame.x == 110);
 	CHECK(world.registry.GetComponent<Animation>(entity).elapsed == 0.0f);

@@ -27,12 +27,13 @@ namespace engine::grid
 		return animations.mirrorLeft && actor.facing == Direction::Left;
 	}
 
-	const graphics::Clip& ClipFor(const GridActorAnimations& animations, const GridActor& actor) noexcept
+	const graphics::Clip& ClipFor(const GridActorAnimations& animations, const GridActor& actor,
+	                              const GridMotion& motion) noexcept
 	{
 		// A mirrored Left is the Right clip.
 		const Direction facing = IsMirrored(animations, actor) ? Direction::Right : actor.facing;
-		if (actor.stepping == Direction::None) return animations.idle.For(facing);
-		return animations.hasRun && actor.running ? animations.run.For(facing) : animations.walk.For(facing);
+		if (motion.stepping == Direction::None) return animations.idle.For(facing);
+		return animations.hasRun && motion.running ? animations.run.For(facing) : animations.walk.For(facing);
 	}
 
 	void GridActorAnimationSystem(ecs::World& world, const ecs::FrameContext&)
@@ -41,7 +42,9 @@ namespace engine::grid
 		    [&](ecs::Entity entity, const GridActor& actor, const GridActorAnimations& animations,
 		        graphics::Animation& animation)
 		{
-			animation = graphics::Play(animation, ClipFor(animations, actor));
+			const GridMotion* motion = world.registry.TryGetComponent<GridMotion>(entity);
+			animation =
+			    graphics::Play(animation, ClipFor(animations, actor, motion != nullptr ? *motion : GridMotion{}));
 			if (auto* sprite = world.registry.TryGetComponent<graphics::Sprite>(entity))
 				sprite->flipX = IsMirrored(animations, actor);
 		});
