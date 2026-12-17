@@ -4,21 +4,14 @@ namespace engine::graphics
 {
 	namespace
 	{
-		[[nodiscard]] CameraBounds BoundsOf(const CameraZone& z) noexcept
-		{
-			return {z.topLeft, z.size};
-		}
+		[[nodiscard]] CameraBounds BoundsOf(const CameraZone& z) noexcept { return {z.topLeft, z.size}; }
 
 		[[nodiscard]] bool Holds(const CameraZone& z, Position p) noexcept
 		{
-			return p.x >= z.topLeft.x && p.x <= z.topLeft.x + z.size.x && p.y >= z.topLeft.y &&
-			       p.y <= z.topLeft.y + z.size.y;
+			return p.x >= z.topLeft.x && p.x <= z.topLeft.x + z.size.x && p.y >= z.topLeft.y && p.y <= z.topLeft.y + z.size.y;
 		}
 
-		[[nodiscard]] float Lerp(float a, float b, float t) noexcept
-		{
-			return a + (b - a) * t;
-		}
+		[[nodiscard]] float Lerp(float a, float b, float t) noexcept { return a + (b - a) * t; }
 	} // namespace
 
 	std::optional<std::size_t> CameraZones::Add(const CameraZone& zone)

@@ -114,8 +114,7 @@ TEST_CASE("A target on the shared edge does not flip rooms back and forth", "[gr
 {
 	CameraZones z = TwoRooms();
 	z.Update({700, 100}, 0.016); // room 1
-	for (int i = 0; i < 5; ++i)
-		z.Update({640, 100}, 0.016); // exactly on the edge both rooms share
+	for (int i = 0; i < 5; ++i) z.Update({640, 100}, 0.016); // exactly on the edge both rooms share
 	CHECK(*z.Current() == 1);
 	CHECK_FALSE(z.InTransition());
 	z.Update({600, 100}, 0.016); // really back in room 0
@@ -157,15 +156,13 @@ TEST_CASE("Zones work with a dead zone and smoothing", "[graphics][camera][zones
 	CameraFollowState state;
 	Position target{500, 250};
 	z.Update(target, 0.016);
-	for (int i = 0; i < 300; ++i)
-		FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
+	for (int i = 0; i < 300; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f); // settle
 	const Position start = camera.position;
 	target = {490, 250}; // the view centre is still inside the dead zone box around it: the view stays
 	FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
 	CHECK(camera.position.x == start.x);
 	target = {900, 250}; // pushes past the edge: the view moves toward it, never past the room
-	for (int i = 0; i < 600; ++i)
-		FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
+	for (int i = 0; i < 600; ++i) FollowCamera(camera, state, target, z.Bounds(), options, 0.016f);
 	CHECK(camera.position.x > start.x);
 	CHECK(camera.position.x <= 1000.0f - 200.0f);
 }

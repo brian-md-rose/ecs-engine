@@ -39,10 +39,9 @@ smoothing and shake all still work.
 graphics::CameraZones zones;                    // keep one beside the Camera
 zones.Add({{0, 0}, {640, 360}});                // a room: top-left and size in world pixels
 zones.Add({{640, 0}, {640, 360}, 0.0f});        // optional third value: seconds to glide in (0 cuts)
-zones.Update(targetPos, dt);                    // each fixed update
+const auto change = zones.Update(targetPos, dt);   // each fixed update; set on the update that enters another room
 FollowCamera(camera, followState, targetPos, zones.Bounds(), options, dt);
 if (zones.InTransition()) { /* e.g. ignore input */ }
-if (const auto change = zones.Update(targetPos, dt)) { /* change->from / change->to: load the next room, switch music */ }
 ```
 
 - Where zones overlap, the smallest holder wins, so a small zone can sit inside a big one.
