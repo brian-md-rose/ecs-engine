@@ -24,7 +24,7 @@ audio.SetBusVolume(Bus::Music, 0.5f);   // live: applied to what is already play
 audio.SetMasterVolume(0.8f);
 ```
 
-- Four buses, `Music`, `Sfx`, `Ui` and `Jingle`, each with a volume from 0 to 1, and a master volume over all of them. A voice's
+- Five buses, `Music`, `Sfx`, `Ui`, `Jingle` and `Voice` (spoken lines; Provisional), each with a volume from 0 to 1, and a master volume over all of them. A voice's
   gain is its own volume times its bus's times the master (`VoiceGain`), set with `SDL_SetAudioStreamGain`. Volumes outside
   0 to 1, and NaN, are clamped.
 - `pitchVariance` of 0.1 plays each sound at a random speed between 0.9 and 1.1 of normal (`SDL_SetAudioStreamFrequencyRatio`),
@@ -32,8 +32,6 @@ audio.SetMasterVolume(0.8f);
 - There are 32 voices. A new sound takes a free voice. If there is none it replaces the oldest of the voices with the lowest
   priority, unless every voice has a higher priority than the new sound, in which case the new sound is dropped
   (`ChooseVoice`).
-- Per-sound cooldowns ("don't play the pickup sound twice in 50 ms") are not here: they are a rule about which sounds a game
-  plays, so they belong in the game's own table of sounds.
 
 ## Jingles and ducking
 
@@ -47,6 +45,32 @@ is scaled down to `level` over `attackSeconds`, and back up over `releaseSeconds
 straight lines, never overshooting). A time of 0 is instant. The Jingle bus has its own volume slider
 (`SetBusVolume(Bus::Jingle, ...)`), and the Music bus and master volumes still apply on top of the duck. The ducking moves
 forward in `audio.Update()`, so call it once a frame as you already do for music; `DuckGain()` says where it is.
+
+## Volume fades and per-sound limits (Provisional)
+
+New after v0.20; they may change in a minor release.
+
+```cpp
+audio.FadeBusVolume(Bus::Sfx, 0.0f, 1.5f);     // fade the effects out over 1.5 s (pause menu, a cutscene)
+audio.FadeBusVolume(Bus::Voice, 1.0f, 0.3f);   // and the voice bus back up
+audio.IsBusFading(Bus::Sfx);
+
+audio.Play(footstep, {.maxInstances = 3, .cooldownSeconds = 0.05f});   // never more than 3, never closer than 50 ms
+audio.Play(line, {.bus = Bus::Voice, .maxInstances = 1});              // one spoken line at a time
+audio.Counters().limited;                                              // how many plays the limits refused
+```
+
+- `FadeBusVolume(bus, volume, seconds)` moves a bus to `volume` in a straight line over `seconds` from where it is now
+  (`StepToward`). It moves forward in `audio.Update()`, like ducking and music, so call that once a frame. 0 seconds sets
+  it at once, and `SetBusVolume` on the same bus cancels a fade under way. Music fades with the Music bus too, so
+  `FadeBusVolume(Bus::Music, ...)` fades the music without stopping it (use `StopMusic(seconds)` to stop it).
+- `maxInstances` stops a sound from stacking: while that many copies of it are still playing, another is refused. 0 is no
+  limit. `cooldownSeconds` refuses a new one sooner than that after the last one *started* (it holds after the sound has
+  ended, too). A refused play is not a dropped one: it is counted in `Counters().limited`, not `dropped`, and takes no voice.
+- A sound is told apart by `limitKey`. The default (0) is the address of the `Sound`'s sample data, so one `Sound` object is one
+  sound. Give your own key to share one limit across several variants (three footstep `Sound`s, one limit).
+- The limits run before voices are chosen, so a sound that is refused never cuts off an older one. A cooldown is recorded
+  when the play passes the limits, even if the sound is then dropped for lack of a voice.
 
 ## Music
 

@@ -28,3 +28,24 @@ between frames (the first call starts centred on the target).
 `fade.Flash({255, 255, 255}, 0.2f)` covers the screen in that colour at once and fades it out over the time given.
 It uses the same `ScreenFade` resource the renderer already draws, so a game that has the fade has the flash. It
 replaces whatever fade was running.
+
+## Camera zones and room transitions (`graphics/camerazones.hpp`, Provisional)
+
+Split the world into rooms; the camera stays inside the room the target is in, and when the target walks into
+another room the limits glide (or cut) to it. It only produces the bounds for `FollowCamera`, so the dead zone,
+smoothing and shake all still work.
+
+```cpp
+graphics::CameraZones zones;                    // keep one beside the Camera
+zones.Add({{0, 0}, {640, 360}});                // a room: top-left and size in world pixels
+zones.Add({{640, 0}, {640, 360}, 0.0f});        // optional third value: seconds to glide in (0 cuts)
+zones.Update(targetPos, dt);                    // each fixed update
+FollowCamera(camera, followState, targetPos, zones.Bounds(), options, dt);
+if (zones.InTransition()) { /* e.g. ignore input */ }
+```
+
+- Where zones overlap, the smallest holder wins, so a small zone can sit inside a big one.
+- A target outside every zone keeps the current room. `Snap(target)` jumps with no glide (map load, teleport).
+- `defaultTransition` (0.5 s) applies to zones that do not set their own; the glide is eased.
+- A room smaller than the view is centred, as `CameraPositionFor` already does.
+- `Bounds()` is empty until a zone is found, so the camera is unlimited until then.
