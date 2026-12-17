@@ -65,6 +65,11 @@ namespace engine::audio
 				error = decoded.error;
 				return nullptr;
 			}
+			if (decoded.sound.channels < 1 || decoded.sound.samples.empty())
+			{
+				error = path.string() + ": the music file has no sound in it";
+				return nullptr;
+			}
 			track->channels = decoded.sound.channels;
 			track->sampleRate = decoded.sound.sampleRate;
 			track->pcm = std::move(decoded.sound.samples);

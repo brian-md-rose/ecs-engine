@@ -162,7 +162,7 @@ namespace engine::audio
 		voice.fading = false;
 		voice.stopWhenFaded = false;
 		voice.loop = options.loop;
-		voice.loopSamples.clear();
+		std::vector<float>().swap(voice.loopSamples); // release a previous loop's memory
 		if (options.loop)
 		{
 			voice.loopSamples = sound.samples; // kept so Update can queue more before the stream runs dry
@@ -197,7 +197,7 @@ namespace engine::audio
 	bool AudioDevice::IsVoicePlaying(VoiceHandle handle) const noexcept
 	{
 		const Voice* voice = Find(handle);
-		return voice != nullptr && voice->stream != nullptr && (voice->loop || IsBusy(*voice));
+		return voice != nullptr && voice->stream != nullptr && IsBusy(*voice);
 	}
 
 	void AudioDevice::StopNow(Voice& voice)

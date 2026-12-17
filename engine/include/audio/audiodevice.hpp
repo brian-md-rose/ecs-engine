@@ -116,7 +116,7 @@ namespace engine::audio
 		// line over `seconds`; 0 seconds or less sets it at once. A fade of a looping sound to 0 does not stop it
 		// (use StopVoice for that).
 		void FadeVoice(VoiceHandle handle, float level, float seconds);
-		// Provisional: true while the sound `handle` names is still playing (a looping one, until it is stopped).
+		// Provisional: true while the sound `handle` names is still playing (a looping one, until it is stopped or, if Update() is not called for several seconds, runs dry).
 		[[nodiscard]] bool IsVoicePlaying(VoiceHandle handle) const noexcept;
 
 		// How many sounds were started, cut off an older one, or were dropped for lack of a voice since the last reset
