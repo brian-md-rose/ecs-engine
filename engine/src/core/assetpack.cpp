@@ -17,7 +17,7 @@ namespace engine::core
 {
 	namespace
 	{
-		constexpr std::array<unsigned char, 8> kMagic{'E', 'C', 'S', 'P', 'A', 'K', 0x1A, '\n'};
+		constexpr std::array<unsigned char, 8> kMagic{{'E', 'C', 'S', 'P', 'A', 'K', 0x1A, '\n'}};
 		constexpr std::size_t kMinEntryBytes = 4 + 1 + 8 + 8 + 4 + 4 + 4; // a one-letter path
 
 		[[nodiscard]] constexpr std::array<std::uint32_t, 256> MakeCrcTable() noexcept

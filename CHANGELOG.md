@@ -19,6 +19,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Animator state graph** (`graphics/animator.hpp`, Provisional): an `Animator` component runs a shared `AnimatorGraph` of states (each a `Clip`) and transitions with parameter conditions (`Greater`, `Less`, `Equal`, `IsTrue`, `Trigger`, ...), optional exit times, and `AnimatorStateChanged` events. `AnimatorSystem` picks the clip; `AnimationSystem` draws it. Runtime only (built in code, not saved in scenes). See [docs/animator.md](docs/animator.md).
 - **Audio mixer groups** (`audio/`, Provisional additions): a `Bus::Voice` bus for spoken lines, `AudioDevice::FadeBusVolume` / `IsBusFading` to fade any bus's volume over time (moved along in `Update()`), and per-sound limits in `PlayOptions` (`maxInstances`, `cooldownSeconds`, `limitKey`) with a `PlayCounters::limited` count of the plays they refuse. `Bus::Voice` is added after the existing buses, so their values do not change. See [docs/audio.md](docs/audio.md).
 
+### Fixed
+- **The engine's own build on MSVC 14.51**: braces on the `kMagic` initialiser in `core/assetpack.cpp` (C5246 under `/Wall /WX`), so the engine builds on its own, not only inside a game.
+- **docs/api-stability.md** no longer says nothing is marked `[[deprecated]]`.
+
 ## [0.20.0] - 2026-12-16
 
 ### Breaking changes for game projects
