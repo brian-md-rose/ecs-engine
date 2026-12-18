@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "ecs/entity.hpp"
@@ -9,6 +10,11 @@
 #include "graphics/color.hpp"
 #include "graphics/image.hpp"
 #include "graphics/transform.hpp"
+
+namespace engine::graphics
+{
+	class SpriteLibrary;
+}
 
 namespace engine::ecs
 {
@@ -57,6 +63,10 @@ namespace engine::tilemap
 		// Collision shape of tile n at index n - 1, packed (collision::PackShape: kind, then the left and right height of a
 		// slope). 0, and tiles past the end, mean no shape of their own: a tile with only kSolid is then a full block.
 		std::vector<std::uint32_t> shapes{}; // {} so a designated initializer that leaves it out compiles warning-free
+		// Optional: the name of a sprite in a graphics::SpriteLibrary that holds the tiles. ResolveTilesetSprites sets
+		// `source` from it, so a scene can say which sprite the tiles are without knowing where the packed atlas put
+		// them. Empty keeps `source` as saved.
+		std::string sprite{}; // {} so a designated initializer that leaves it out compiles warning-free
 
 		// Tiles per row of source, 0 if the sizes are not set.
 		[[nodiscard]] int Columns() const noexcept;
@@ -133,6 +143,13 @@ namespace engine::tilemap
 		}
 	};
 	[[nodiscard]] std::optional<MapGrid> FindMapGrid(ecs::Registry& registry);
+
+	// For every Tileset with a `sprite` name, sets `source` to where the library puts that sprite (its first frame, so
+	// register a tile strip as one single-frame sprite). Call after a scene loads and again whenever the library is
+	// changed (its atlas is repacked). A Tileset whose sprite is not in the library keeps its `source`, and its name
+	// is added to `missing` if given. Returns how many tilesets were set.
+	std::size_t ResolveTilesetSprites(ecs::Registry& registry, const graphics::SpriteLibrary& library,
+	                                  std::vector<std::string>* missing = nullptr);
 
 	// The world rectangle of the map FindMapGrid finds, for FollowCamera's bounds. Nothing without a map.
 	[[nodiscard]] std::optional<graphics::CameraBounds> MapBounds(ecs::Registry& registry);

@@ -214,6 +214,8 @@ namespace engine::ecs
 		    .Field("height", &Sprite::height);
 		types.Register<tilemap::Tileset>("Tileset")
 		    .Field("source", &tilemap::Tileset::source, {.tooltip = "the part of the atlas holding the tiles in equal cells"})
+		    .Field("sprite", &tilemap::Tileset::sprite,
+		           {.tooltip = "optional sprite name; ResolveTilesetSprites sets source from it"})
 		    .Field("tileWidth", &tilemap::Tileset::tileWidth, {.tooltip = "pixels; the size of one map cell"})
 		    .Field("tileHeight", &tilemap::Tileset::tileHeight)
 		    .Field("flags", &tilemap::Tileset::flags,

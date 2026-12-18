@@ -201,3 +201,12 @@ off cells with any of them (a villager off the flowerbeds). For any other rule c
 may not step onto. Set `Wander::paused` to hold one still during a conversation. `WanderSystem` draws from a
 `grid::WanderRandom` resource (seed 1 if you add none), so a seed gives the same walks. A character that has nowhere
 allowed to go simply stays and tries again after the next pause.
+
+## Naming the tiles by sprite (`Tileset::sprite`)
+
+`Tileset::source` is a pixel rectangle in the atlas, which only means something once the atlas is packed. A game
+that builds its art at run time (a generated tile strip, a sheet added to a `SpriteLibrary`) can put the sprite's
+name in `Tileset::sprite` instead, save that in the scene, and call `tilemap::ResolveTilesetSprites(registry,
+library, &missing)` after the scene loads (and again if the library changes). Each named tileset gets
+`source = library.Region(name)`; tilesets with no name, or whose sprite is missing, keep the `source` they have.
+Register a tile strip as one single-frame sprite so the whole strip is the region.

@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ecs/registry.hpp"
+#include "graphics/spritelibrary.hpp"
 
 namespace engine::tilemap
 {
@@ -153,5 +154,26 @@ namespace engine::tilemap
 		const auto size = static_cast<std::size_t>(layer.width) * static_cast<std::size_t>(layer.height);
 		if (layer.tiles.size() != size) return "the layer's tiles do not number width * height";
 		return "";
+	}
+} // namespace engine::tilemap
+
+namespace engine::tilemap
+{
+	std::size_t ResolveTilesetSprites(ecs::Registry& registry, const graphics::SpriteLibrary& library,
+	                                  std::vector<std::string>* missing)
+	{
+		std::size_t resolved = 0;
+		registry.Each<Tileset>([&](ecs::Entity, Tileset& tileset)
+		{
+			if (tileset.sprite.empty()) return;
+			if (const std::optional<graphics::PixelRect> region = library.Region(tileset.sprite))
+			{
+				tileset.source = *region;
+				++resolved;
+			}
+			else if (missing != nullptr)
+				missing->push_back(tileset.sprite);
+		});
+		return resolved;
 	}
 } // namespace engine::tilemap
