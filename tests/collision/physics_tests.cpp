@@ -7,6 +7,7 @@
 #include "collision/physics.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
+#include "ecs/stableid.hpp"
 #include "ecs/world.hpp"
 #include "graphics/transform.hpp"
 
@@ -15,6 +16,7 @@ namespace
 	using Catch::Approx;
 	using namespace engine::collision;
 	using engine::ecs::Entity;
+	using engine::ecs::StableId;
 	using engine::ecs::Registry;
 	using engine::graphics::Transform;
 
@@ -326,4 +328,34 @@ TEST_CASE("A zone that rises under a PhysicsSystem body is followed step by step
 	registry.GetComponent<Transform>(water).position.y = 90.0f; // the surface passes the body
 	StepPhysics(registry, physics, 1.0 / 60.0);
 	CHECK(registry.GetComponent<Submerged>(body).inWater);
+}
+
+TEST_CASE("Overlapping water zones: the first in scene order wins whatever the entity numbers",
+          "[collision][physics][water][determinism]")
+{
+	Registry registry;
+	PhysicsWorld physics;
+	physics.gravityY = 600.0f;
+	const Entity filler = registry.Create();
+	const Entity thick = registry.Create(); // number 1, listed after `thin` once ids are reused
+	registry.Destroy(filler);
+	const Entity thin = registry.Create(); // reuses number 0
+	REQUIRE(thin.id < thick.id);
+	registry.Add<Transform>(thick, Transform{.position = {0, 100}});
+	registry.Add<WaterZone>(thick, WaterZone{.width = 100, .height = 100, .drag = 1.0f});
+	registry.Add<Transform>(thin, Transform{.position = {0, 120}});
+	registry.Add<WaterZone>(thin, WaterZone{.width = 100, .height = 100, .drag = 9.0f});
+	registry.Add<StableId>(thick, StableId{1});
+	registry.Add<StableId>(thin, StableId{2});
+
+	const auto hit = FindWaterZone(registry, PixelBox{40, 130, 8, 8}); // inside both
+	REQUIRE(hit.has_value());
+	CHECK(hit->entity == thick);
+	CHECK(hit->zone.drag == Approx(1.0f));
+
+	const Entity body = MakeBall(registry, 40.0f, 130.0f);
+	registry.Add<Submerged>(body, Submerged{});
+	StepPhysics(registry, physics, 1.0 / 60.0);
+	// Default gravityScale 0.25 gives 2.5 after a step; drag 1 (thick) leaves 2.46, drag 9 (thin) would leave 2.13.
+	CHECK(registry.GetComponent<Velocity>(body).y > 2.4f);
 }

@@ -1,5 +1,7 @@
 #include "graphics/roomzone.hpp"
 
+#include "ecs/stableid.hpp"
+
 namespace engine::graphics
 {
 	std::size_t BuildCameraZones(const ecs::Registry& registry, CameraZones& zones, std::vector<ecs::Entity>* entities)
@@ -7,7 +9,7 @@ namespace engine::graphics
 		zones.Clear();
 		if (entities != nullptr) entities->clear();
 		std::size_t added = 0;
-		for (const ecs::Entity entity : registry.AllEntities())
+		for (const ecs::Entity entity : ecs::InSceneOrder(registry, registry.EntitiesOf<RoomZone>()))
 		{
 			const RoomZone* room = registry.TryGetComponent<RoomZone>(entity);
 			const Transform* transform = registry.TryGetComponent<Transform>(entity);

@@ -1,7 +1,11 @@
 #include "ecs/stableid.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <unordered_set>
 #include <vector>
+
+#include "graphics/transform.hpp"
 
 namespace engine::ecs
 {
@@ -90,5 +94,40 @@ namespace engine::ecs
 			++changed;
 		}
 		return changed;
+	}
+
+	bool SceneOrderLess(const Registry& registry, const Entity a, const Entity b)
+	{
+		const StableId* idA = registry.TryGetComponent<StableId>(a);
+		const StableId* idB = registry.TryGetComponent<StableId>(b);
+		const bool hasA = idA != nullptr && idA->value > 0;
+		const bool hasB = idB != nullptr && idB->value > 0;
+		if (hasA != hasB) return hasA;
+		if (hasA && idA->value != idB->value) return idA->value < idB->value;
+		// A Transform with a NaN or infinite position counts as having none, so the order stays a strict weak ordering.
+		const auto placed = [&](const Entity entity) -> const graphics::Transform*
+		{
+			const graphics::Transform* at = registry.TryGetComponent<graphics::Transform>(entity);
+			return at != nullptr && std::isfinite(at->position.x) && std::isfinite(at->position.y) ? at : nullptr;
+		};
+		const graphics::Transform* atA = placed(a);
+		const graphics::Transform* atB = placed(b);
+		if (!hasA && (atA != nullptr) != (atB != nullptr)) return atA != nullptr;
+		if (!hasA && atA != nullptr)
+		{
+			if (atA->position.y != atB->position.y) return atA->position.y < atB->position.y;
+			if (atA->position.x != atB->position.x) return atA->position.x < atB->position.x;
+		}
+		return a.id < b.id;
+	}
+
+	std::vector<Entity> InSceneOrder(const Registry& registry, const std::span<const Entity> entities)
+	{
+		std::vector<Entity> sorted(entities.begin(), entities.end());
+		std::sort(sorted.begin(), sorted.end(), [&](const Entity x, const Entity y)
+		{
+			return SceneOrderLess(registry, x, y);
+		});
+		return sorted;
 	}
 } // namespace engine::ecs

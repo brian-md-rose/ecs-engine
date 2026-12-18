@@ -6,31 +6,46 @@
 #include "collision/physics.hpp"
 #include "collision/shapes.hpp"
 #include "ecs/scheduler.hpp"
+#include "ecs/stableid.hpp"
 #include "graphics/interpolation.hpp"
 
 namespace engine::maps
 {
 	std::optional<FreeSpawnPoint> FindFreeSpawn(const ecs::Registry& registry, std::string_view name)
 	{
-		for (const ecs::Entity entity : registry.AllEntities())
+		// The first by scene order, not entity number: freed ids are reused, so entity order differs from visit to
+		// visit.
+		const FreeSpawn* best = nullptr;
+		ecs::Entity bestEntity = ecs::Entity::Null;
+		for (const ecs::Entity entity : registry.EntitiesOf<FreeSpawn>())
 		{
-			const FreeSpawn* spawn = registry.TryGetComponent<FreeSpawn>(entity);
-			const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(entity);
-			if (spawn != nullptr && transform != nullptr && spawn->name == name)
-				return FreeSpawnPoint{transform->position, spawn->facing};
+			const FreeSpawn& spawn = registry.GetComponent<FreeSpawn>(entity);
+			if (spawn.name != name || !registry.HasComponent<graphics::Transform>(entity)) continue;
+			if (best == nullptr || ecs::SceneOrderLess(registry, entity, bestEntity))
+			{
+				best = &spawn;
+				bestEntity = entity;
+			}
 		}
-		return std::nullopt;
+		if (best == nullptr) return std::nullopt;
+		return FreeSpawnPoint{registry.GetComponent<graphics::Transform>(bestEntity).position, best->facing};
 	}
 
 	std::optional<FreeSpawnPoint> FirstFreeSpawn(const ecs::Registry& registry)
 	{
-		for (const ecs::Entity entity : registry.AllEntities())
+		const FreeSpawn* best = nullptr;
+		ecs::Entity bestEntity = ecs::Entity::Null;
+		for (const ecs::Entity entity : registry.EntitiesOf<FreeSpawn>())
 		{
-			const FreeSpawn* spawn = registry.TryGetComponent<FreeSpawn>(entity);
-			const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(entity);
-			if (spawn != nullptr && transform != nullptr) return FreeSpawnPoint{transform->position, spawn->facing};
+			if (!registry.HasComponent<graphics::Transform>(entity)) continue;
+			if (best == nullptr || ecs::SceneOrderLess(registry, entity, bestEntity))
+			{
+				best = &registry.GetComponent<FreeSpawn>(entity);
+				bestEntity = entity;
+			}
 		}
-		return std::nullopt;
+		if (best == nullptr) return std::nullopt;
+		return FreeSpawnPoint{registry.GetComponent<graphics::Transform>(bestEntity).position, best->facing};
 	}
 
 	void PlaceAt(ecs::Registry& registry, const ecs::Entity body, const FreeSpawnPoint& point)
@@ -56,9 +71,8 @@ namespace engine::maps
 	std::optional<WarpTarget> TouchedPortal(const ecs::Registry& registry)
 	{
 		std::vector<collision::Shape> bodies;
-		for (const ecs::Entity entity : registry.AllEntities())
+		for (const ecs::Entity entity : registry.EntitiesOf<PortalTrigger>())
 		{
-			if (!registry.HasComponent<PortalTrigger>(entity)) continue;
 			const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(entity);
 			if (transform == nullptr) continue;
 			const collision::Collider* collider = registry.TryGetComponent<collision::Collider>(entity);
@@ -67,7 +81,7 @@ namespace engine::maps
 			                     : collision::Shape::OfBox({transform->position.x, transform->position.y, 0.0f, 0.0f}));
 		}
 		if (bodies.empty()) return std::nullopt;
-		for (const ecs::Entity entity : registry.AllEntities())
+		for (const ecs::Entity entity : ecs::InSceneOrder(registry, registry.EntitiesOf<Portal>()))
 		{
 			const Portal* portal = registry.TryGetComponent<Portal>(entity);
 			const graphics::Transform* transform = registry.TryGetComponent<graphics::Transform>(entity);

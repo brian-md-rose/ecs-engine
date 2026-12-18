@@ -24,6 +24,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **Animator any-state transitions and graph files** (Provisional): `AnimatorGraph::anyState` holds transitions taken from every state (tried before a state's own; `toSelf` allows one into the current state). Graphs load from JSON with `ParseAnimatorGraph` / `LoadAnimatorGraph` (`graphics/animatorgraphfile.hpp`; clips by sprite name or spelled out; every problem reported with its place), are kept by name in an `AnimatorGraphs` resource, and `Animator` is now registered for scenes with one `graph` field (the graph name). `AnimatorSystem` adds the `Animation` an Animator needs. See [docs/animator.md](docs/animator.md).
 
 ### Fixed
+- **"First one" lookups no longer depend on entity numbers** (Provisional): `FindFreeSpawn`, `FirstFreeSpawn`, `TouchedPortal`, `FindWaterZone`, water in `StepPhysics` and `BuildCameraZones` took the first match by entity number, and freed numbers are reused, so the same room could give a different spawn, door or zone on a second visit. They now use a fixed scene order: lowest `StableId`, then top-left position, then entity number. Added `ecs::SceneOrderLess`, `ecs::InSceneOrder` and `Registry::EntitiesOf<T>()`. `FindWaterZone` also scans only `WaterZone` entities, not every entity.
 
 - **MSVC `C1128` in `enginecomponents.cpp`**: the engine now builds with `/bigobj`, because the component registration file has more sections than a default object file allows.
 

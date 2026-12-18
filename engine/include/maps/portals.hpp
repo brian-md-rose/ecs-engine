@@ -60,7 +60,7 @@ namespace engine::maps
 	// nullopt.
 	[[nodiscard]] std::optional<FreeSpawnPoint> FindFreeSpawn(const ecs::Registry& registry, std::string_view name);
 
-	// The first FreeSpawn in the registry, for a new game's first map; nullopt if there is none.
+	// The first FreeSpawn in scene order (lowest StableId, else highest and leftmost; see ecs::SceneOrderLess), for a new game's first map; nullopt if there is none.
 	[[nodiscard]] std::optional<FreeSpawnPoint> FirstFreeSpawn(const ecs::Registry& registry);
 
 	// Puts body (Transform) on the spawn called name: sets its position, zeroes its collision::Velocity if it has
@@ -71,7 +71,7 @@ namespace engine::maps
 	void PlaceAt(ecs::Registry& registry, ecs::Entity body, const FreeSpawnPoint& point);
 
 	// The portal a PortalTrigger body is touching, as a WarpTarget, or nullopt. When it touches several, the first
-	// found (by entity order) wins.
+	// found in scene order (ecs::SceneOrderLess: by StableId, else position) wins, not by entity number.
 	[[nodiscard]] std::optional<WarpTarget> TouchedPortal(const ecs::Registry& registry);
 
 	// Add to Phase::Update before MapTransitionSystem. When a PortalTrigger body touches a Portal and no change is
