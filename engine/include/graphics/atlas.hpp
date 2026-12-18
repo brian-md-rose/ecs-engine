@@ -16,7 +16,7 @@ namespace engine::graphics
 		PixelRect solid;                // a 1 x 1 opaque white pixel
 	};
 
-	// Renderer plumbing (Internal, docs/api-stability.md). The old names in engine::graphics forward for one release.
+	// Renderer plumbing (Internal, docs/api-stability.md).
 	namespace detail
 	{
 		// image with every pixel white and its alpha kept: tinted, it draws a sprite as one flat colour.
@@ -30,18 +30,6 @@ namespace engine::graphics
 		// Atlases are this wide, or as wide as the widest image if that is wider.
 		inline constexpr int kAtlasWidth = 256;
 	} // namespace detail
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline Image SilhouetteOf(const Image& image)
-	{
-		return detail::SilhouetteOf(image);
-	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline Image OutlineOf(const Image& image)
-	{
-		return detail::OutlineOf(image);
-	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]]
-	inline constexpr int kAtlasWidth = detail::kAtlasWidth;
 
 	// Packs images into rows ("shelves"), tallest first, with a pixel of transparent space
 	// around each so that neighbours never bleed into each other when drawn. Pure: no SDL.

@@ -21,15 +21,9 @@ namespace engine
 
 	namespace detail
 	{
-		// Called by ENGINE_ASSERT; forwards to the current handler. Internal (docs/api-stability.md); the old name in
-		// engine forwards for one release.
+		// Called by ENGINE_ASSERT; forwards to the current handler. Internal (docs/api-stability.md).
 		void ReportAssertFailure(const char* expression, const char* message, const char* file, int line);
 	} // namespace detail
-	[[deprecated("moved to engine::detail (Internal); removed in the next minor release")]]
-	inline void ReportAssertFailure(const char* expression, const char* message, const char* file, int line)
-	{
-		detail::ReportAssertFailure(expression, message, file, line);
-	}
 
 #if defined(ENGINE_ENABLE_ASSERTS)
 	inline constexpr bool kAssertsEnabled = true;

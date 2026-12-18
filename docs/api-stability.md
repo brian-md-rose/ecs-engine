@@ -1,7 +1,7 @@
 # API stability and versioning
 
-**Status: accepted.** Section 3 lists the code moves; group A was moved and its old names are
-`[[deprecated]]` forwarders for one release (section 3.2). Section 4 is the deprecation process.
+**Status: accepted.** Section 3 lists the code moves; group A was moved, with
+old-name forwarders for one release; they were removed in v0.22.0 (section 3.2). Section 4 is the deprecation process.
 
 Games build on tagged releases. Until now nothing said what a
 game may rely on, so each minor release could break one without warning (v0.16 `engine::devui`, v0.19
@@ -70,7 +70,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `grid/`, `maps/` | Provisional | Written for tile games. General, but young. |
 | `content/` (validator, sheetcheck) | Provisional | | |
 | `debug/debugpanel.hpp` | Provisional | |
-| `core/internal/typename.hpp` | Internal | Moved here from `core/typename.hpp`, which forwards to it for one release. Stable headers may include it; the name inside is what is Internal. |
+| `core/internal/typename.hpp` | Internal | Moved here from `core/typename.hpp` (the forwarding header was removed in v0.22.0). Stable headers may include it; the name inside is what is Internal. |
 | `core/sdllog.hpp` | Provisional | Documented in `core/log.hpp` and called by the sample game mains, so not Internal. |
 | `detail`/`internal` namespaces | Internal | Already present in `ecs/registry.hpp`, `ecs/typeregistry.hpp`, `ecs/states.hpp`, `ecs/scheduler.hpp`, `data/table.hpp`. |
 
@@ -127,7 +127,7 @@ These are the changes that would make section 1 true. None are applied. Each wou
 minor release with a CHANGELOG entry.
 
 ### 3.1 Mark internal headers
-- **Done (v0.20 work):** `core/typename.hpp` moved to `core/internal/typename.hpp` (`ecs/componentpool.hpp` includes the new path, and the old header forwards for one release). `core/sdllog.hpp` stays where it is and is Provisional, because the game mains use it as documented, so there was nothing to remove. Every Provisional header now starts with `// Provisional: may change in a minor release.`
+- **Done (v0.20 work):** `core/typename.hpp` moved to `core/internal/typename.hpp` (`ecs/componentpool.hpp` includes the new path, and the old header forwarded for one release, removed in v0.22.0). `core/sdllog.hpp` stays where it is and is Provisional, because the game mains use it as documented, so there was nothing to remove. Every Provisional header now starts with `// Provisional: may change in a minor release.`
 
 ### 3.2 `detail` hygiene (group A done)
 
@@ -152,7 +152,7 @@ Each is used only by `engine/src/` and tests.
 | `ecs/componentpool.hpp` | `AddAddHook` |
 
 **Group A was moved (Brian approved on 2026-12-16)**, as `engine::<module>::detail::<name>`, with `[[deprecated]]`
-forwarders in the old place for one release. Five names stayed public on purpose, because they appear in a Stable
+forwarders in the old place for one release (removed in v0.22.0). Five names stayed public on purpose, because they appear in a Stable
 signature or are class members, so moving them would put an Internal name in public code:
 `audio::VoiceState` (in `ChooseVoice` and `PlayCounters::Record`), `audio::kBusCount` (sizes
 `AudioDevice::busVolumes`), `core::BenchArgs` (the argument of `Application::SetBenchArgs`),
@@ -189,7 +189,7 @@ alias, since nothing outside the engine uses them (the CHANGELOG still says so).
 - `tests/consumer` now compiles every public header on its own against the documented targets: Stable headers must build (CI fails otherwise), Provisional headers are checked in a separate CI step that may fail without failing the job, and `core/internal/` is skipped. A new header is picked up automatically (module lists are in `tests/consumer/CMakeLists.txt`).
 
 ### 3.5 Deprecation (after approval)
-- See section 4. Group A (3.2) already carries `[[deprecated]]` forwarders.
+- See section 4. Group A (3.2) carried `[[deprecated]]` forwarders for one release; they were removed in v0.22.0.
 
 ## 4. Deprecation process (from the first release after this is accepted)
 

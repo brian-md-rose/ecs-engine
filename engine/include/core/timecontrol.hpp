@@ -34,7 +34,7 @@ namespace engine::core
 		double lastFrameSeconds = 0.0;
 	};
 
-	// Application's plumbing (Internal, docs/api-stability.md). The old names in engine::core forward for one release.
+	// Application's plumbing (Internal, docs/api-stability.md).
 	namespace detail
 	{
 		// Applies and clears a pending request. Does nothing for an unset field.
@@ -52,14 +52,4 @@ namespace engine::core
 			info.paused = timestep.Paused();
 		}
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline void ApplyTimeRequest(FixedTimestep& timestep, TimeRequest& request)
-	{
-		detail::ApplyTimeRequest(timestep, request);
-	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline void FillTimeInfo(const FixedTimestep& timestep, TimeInfo& info)
-	{
-		detail::FillTimeInfo(timestep, info);
-	}
 } // namespace engine::core

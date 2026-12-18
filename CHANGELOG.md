@@ -9,6 +9,15 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-18
+
+### Breaking changes for game projects
+- **The deprecated forwarders are removed** (they were deprecated in v0.20.0 and kept through v0.21.0): the header `core/typename.hpp` (include `core/internal/typename.hpp`, which is Internal), and the old names that moved into `detail` namespaces: `audio::ClampVolume`, `PitchRatio`, `CrossfadeGains`, `Crossfade`, `FadeGain`; `core::ApplyTimeRequest`, `FillTimeInfo`, `FormatSummary`, `FrameCsvHeader`, `FrameCsvRow`, `kPackHeaderBytes`, `kPackMaxEntries`, `kPackMaxPathBytes`, `kPackFlagEncrypted`, `kPackSealOverhead`, `Crc32`, `IsValidPackPath`, `PackPathOf`; `engine::ReportAssertFailure`; `graphics::Ancestry`, `ResolveAncestry`, `Intersect`, `SilhouetteOf`, `OutlineOf`, `kAtlasWidth`, `NormalizeResolutions`, `FrameDelaySeconds`. Each now lives only in `engine::<module>::detail` and is Internal (no promise); a game that still uses one should stop, since nothing public replaces them.
+- Provisional changes that can need an edit (details under Changed): a one-shot particle emitter destroyed right after its burst now takes the burst with it, `StockFontSheet()` returns more than 94 sprites, and `CameraZones::Update` / `Snap` return a value.
+
+### Removed
+- The `[[deprecated]]` forwarders and `core/typename.hpp` listed above, as announced in v0.20.0 (postponed once in v0.21.0). The consumer CI job no longer builds the forwarder checks.
+
 ### Added
 - **World state across room unloads** (`save/worldstate.hpp`, Provisional): `save::WorldState` remembers global flags, entities removed from a map (by `MapOwner` and `StableId`) and per-entity integer values, re-applies the removals when a map loads again (`ApplyRemovals`), and reads and writes JSON for a save's `data`. `save::EntitiesWith<Ts...>` lists the entities with given components, to pass to `SaveEntities` so a save need not hold the whole loaded world. See [docs/saves.md](docs/saves.md).
 - **Water zones** (`collision/physics.hpp`, Provisional): a `WaterZone` component (width, height, `gravityScale`, `drag`, `maxSpeed`; registered for scenes) changes gravity, drag and speed for `PhysicsSystem` bodies whose centre is inside it, and an optional `Submerged` component on the body reports `inWater` and `depth`. `FindWaterZone(registry, box)` asks the same question for a body you step yourself. See [docs/physics.md](docs/physics.md).
@@ -33,7 +42,6 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **`CameraZones::Update` and `Snap` report a room change** (Provisional): they now return `std::optional<RoomChange>` (`from`, `to`), set once on the update that moves the target into another room (`from` is empty for the first room found), so a game can load the next room, switch music or update a map without comparing `Current()` itself. Ignoring the result still compiles.
 - **Animator** (Provisional, so no deprecation period): entering a state starts its clip over, so a transition from a state to itself restarts the clip; the update that puts a new animator in its entry state no longer takes a transition from it (the entry state is shown for one update at least). `graphics/animator.hpp` was missing from the consumer-check list of Provisional headers and is added.
 
-### Changed
 - `PlayMusic` with an unsupported file type (`.mp3`, `.flac`, no extension) now fails with an error that names the extension and says `use .ogg or .wav`, instead of "not a readable Ogg Vorbis file".
 - **The stock font covers most of Latin-1** (`graphics/stockfont.hpp`): accented letters (`À` to `ÿ`, `Ÿ`), `ñ ç ß`, `Æ æ Ð ð Ø ø Þ þ Œ œ`, `¡ ¿ « »`, `° ± × ÷ ¢ £ ¥ § µ ¶ · ª º ¨ ´ ¸ ¹ ² ³`, curly quotes, `–` `—`, `•`, `…` and `€`, so Spanish and French text shows without a hand-drawn font. `StockFontSheet()` now returns more than 94 sprites (ASCII first, then the rest, named by their UTF-8 characters), so code that counted them must not assume 94. Not covered: no-break space, soft hyphen, `© ® ¤ ¦ ¬ ¯ ¼ ½ ¾`, Greek and Cyrillic. A game's own sprite of the same name still replaces a stock glyph in a `SpriteLibrary`.
 
@@ -43,7 +51,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **`grid::GridActor` is split: the moving part is a new `grid::GridMotion` component** (Provisional API, so no deprecation period). `GridActor` keeps what a scene saves: `column`, `row`, `facing`, `speed`, `runSpeed`, `solid`, `blockedBy`. `wanted`, `running`, `bumped`, `arrived`, `stepping` and `progress` moved to `GridMotion`, which `Request(registry, entity, direction, run)` or `UpdateGridActors` adds when it is missing; the game writes only `wanted` and `running` (through `Request`), and the rest is the system's. Scene files are unchanged. To update: `Request(actor, d)` becomes `Request(registry, entity, d)` (or `Request(motion, d)` on a `GridMotion&`); `actor.arrived`, `actor.bumped`, `actor.stepping` become the same names on `GridMotion` (`MotionOf(registry, entity)` gives a standing one if there is none); `CellInFront`, `ActorPosition`, `ActorCentre` and `ClipFor` take the `GridMotion` as an extra argument.
 
 ### Deprecated
-- Removal of the `detail` move forwarders and `core/typename.hpp` is postponed from v0.21.0 to v0.22.0 (v0.20.0 said "next minor"). They still work and warn.
+- Removal of the `detail` move forwarders and `core/typename.hpp` is postponed from v0.21.0 to v0.22.0 (v0.20.0 said "next minor"). They still work and warn. (Removed in 0.22.0.)
 
 ### Added
 - **Map loading helpers** (from the Critter v0.20.0 release-candidate run, Provisional): `maps::LoadMapScene` loads a scene file and tags its entities with `MapOwner`; `content::SceneMapLoader` is a ready `MapLoader` for scene-file maps that keeps the load's warnings (hand-written loaders tended to copy only the errors); `maps::FirstSpawn` and `maps::PlaceActorAt` place the player on a map's first spawn point. See [docs/maps.md](docs/maps.md).
@@ -444,7 +452,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.18.0...v0.19.0

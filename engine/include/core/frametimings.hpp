@@ -47,8 +47,7 @@ namespace engine::core
 		void Reset() noexcept { *this = FrameTimings{}; }
 	};
 
-	// Output formats for --bench-frames and --frame-csv (Internal, docs/api-stability.md). The old names in
-	// engine::core forward for one release.
+	// Output formats for --bench-frames and --frame-csv (Internal, docs/api-stability.md).
 	namespace detail
 	{
 		// One line: "frames=1200 updates=1200 fps=143.2 update_ms=avg/worst render_ms=avg/worst frame_ms=avg/worst".
@@ -60,21 +59,6 @@ namespace engine::core
 		[[nodiscard]] std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime,
 		                                      int updatesRun);
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline std::string FormatSummary(const FrameTimingSummary& summary)
-	{
-		return detail::FormatSummary(summary);
-	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline std::string FrameCsvHeader()
-	{
-		return detail::FrameCsvHeader();
-	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline std::string FrameCsvRow(std::uint64_t frame, double update, double render, double frameTime, int updatesRun)
-	{
-		return detail::FrameCsvRow(frame, update, render, frameTime, updatesRun);
-	}
 
 	// The command-line options for a timing run: `--bench-frames N` (run N frames, print the summary line, then exit)
 	// and `--frame-csv PATH` (write one CSV row per frame). Either may be written --name=value.
