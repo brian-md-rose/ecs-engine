@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <optional>
 
 #include "graphics/camera.hpp"
 #include "graphics/camerafollow.hpp"
@@ -182,4 +183,26 @@ TEST_CASE("A glide interrupted by a third room starts from where the limits are"
 	CHECK(z.Bounds()->topLeft.x == mid);
 	z.Update({410, 10}, 5.0);
 	CHECK(z.Bounds()->topLeft.x == 400.0f);
+}
+
+TEST_CASE("Update and Snap report a room change once", "[graphics][camera][zones]")
+{
+	CameraZones z;
+	z.Add({{0, 0}, {100, 100}});
+	z.Add({{200, 0}, {100, 100}});
+	const auto first = z.Update({10, 10}, 0.016); // the first room found
+	REQUIRE(first.has_value());
+	CHECK_FALSE(first->from.has_value());
+	CHECK(first->to == 0);
+	CHECK_FALSE(z.Update({20, 10}, 0.016).has_value()); // same room
+	const auto moved = z.Update({210, 10}, 0.016);
+	REQUIRE(moved.has_value());
+	CHECK(moved->from == std::optional<std::size_t>{0});
+	CHECK(moved->to == 1);
+	CHECK_FALSE(z.Update({210, 10}, 0.1).has_value()); // gliding is not a new change
+	CHECK_FALSE(z.Update({150, 10}, 0.1).has_value()); // between rooms keeps the current one
+	const auto snapped = z.Snap({10, 10});
+	REQUIRE(snapped.has_value());
+	CHECK(snapped->to == 0);
+	CHECK_FALSE(z.Snap({10, 10}).has_value());
 }
