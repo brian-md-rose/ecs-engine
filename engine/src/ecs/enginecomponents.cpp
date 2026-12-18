@@ -17,6 +17,7 @@
 #include "graphics/font.hpp"
 #include "graphics/hidden.hpp"
 #include "graphics/interpolation.hpp"
+#include "graphics/roomzone.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/sprite.hpp"
@@ -337,6 +338,10 @@ namespace engine::ecs
 		types.Register<Particle>("Particle").Runtime();
 		types.Register<KillOutside>("KillOutside")
 		    .Field("margin", &KillOutside::margin, {.tooltip = "world units outside the kill area before it is destroyed"});
+		types.Register<RoomZone>("RoomZone")
+		    .Field("width", &RoomZone::width, {.tooltip = "world pixels; the top-left is the entity's Transform"})
+		    .Field("height", &RoomZone::height)
+		    .Field("transition", &RoomZone::transition, {.tooltip = "seconds to glide in; 0 cuts, negative uses the default"});
 		types.Register<collision::Collider>("Collider")
 		    .EnumField("kind", &collision::Collider::kind,
 		               {{"Box", collision::ColliderKind::Box}, {"Circle", collision::ColliderKind::Circle}})

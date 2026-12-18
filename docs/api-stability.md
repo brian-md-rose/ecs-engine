@@ -61,6 +61,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `graphics/animatorgraphfile.hpp` | Provisional | New after v0.21. JSON animator graphs (with any-state transitions); promote with `animator.hpp`. |
 | `graphics/camerashake.hpp` | Provisional | New after v0.20. Promote after a game has used it. |
 | `graphics/camerazones.hpp` | Provisional | New after v0.20. Rooms and room transitions; promote after a game has used it. |
+| `graphics/roomzone.hpp` | Provisional | New after v0.21. `RoomZone` component and `BuildCameraZones`. |
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
 | `application/application.hpp`, `scheduledgame.hpp` | Stable | |
 | `application/editorhost.hpp` | Provisional | A seam for `engine::editor`, not for games. |
