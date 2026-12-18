@@ -25,3 +25,31 @@ Each update, a `Velocity` + `RigidBody` entity with a `Transform` gets gravity (
 - Solids (doors, platforms) are in `PhysicsWorld::solids`; moving them and carrying riders is `MoveSolid`.
 
 Not here yet: bodies pushing each other, mass, and friction on the ground.
+
+## Moving platforms and pushable crates (`collision/platforms.hpp`)
+
+`MoveSolid` (in `collision/mover.hpp`) already carries and pushes plain `Body` values. For ECS bodies:
+
+```cpp
+registry.Add<collision::PlatformRider>(player);   // a body you move yourself; bodies with a RigidBody need no tag
+auto crushed = collision::MovePlatform(registry, physics, 0, dx, dy);   // physics.solids[0], whole pixels
+```
+
+`MovePlatform` moves the solid, carries every Transform + Collider entity standing on it, pushes ones in its way,
+writes their positions back, and returns the entities that were crushed (the game decides what that means).
+
+```cpp
+registry.Add<collision::Pushable>(crate);         // add a RigidBody too if it should fall
+const collision::Contacts hit = collision::PushMove(registry, physics, player, walkSpeed * dt);
+```
+
+`PushMove` walks the pusher horizontally against tiles and solids and shoves `Pushable` crates ahead of it, up to
+`maxChain` (default 3) crates in a row; a crate against a wall (or too long a row) stops the pusher, and `hit.left` or
+`hit.right` says so. Crates do not push back, have no mass and slide with no friction; they fall under `PhysicsSystem`
+if they have a `RigidBody`. Both tags are registered for scenes.
+
+For code that keeps its own `Body` values (no Transform or Collider on the player), `PushMove(Body& pusher, dx,
+std::span<Body> crates, const Scene&, maxChain)` is the same push on plain bodies. `AppendBodySolids(registry, solids,
+grid, options)` appends the boxes of `Pushable` (and optionally `PlatformRider` or `RigidBody`) entities to a `Solid`
+list, so a `Scene` built for your own bodies collides with crates made as entities. A one-way `Solid` still works
+through `MovePlatform`: riders on top are carried, bodies inside it are not pushed.

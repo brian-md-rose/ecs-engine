@@ -5,6 +5,7 @@
 
 #include "collision/colliders.hpp"
 #include "collision/physics.hpp"
+#include "collision/platforms.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/lifetime.hpp"
 #include "ecs/locked.hpp"
@@ -369,6 +370,8 @@ namespace engine::ecs
 		    .Field("maxSpeed", &collision::RigidBody::maxSpeed, {.tooltip = "0 for no limit"})
 		    .Field("collide", &collision::RigidBody::collide);
 		types.Register<collision::BodyContacts>("BodyContacts").Runtime();
+		types.RegisterTag<collision::PlatformRider>("PlatformRider");
+		types.RegisterTag<collision::Pushable>("Pushable");
 		types.Register<ui::Hitbox>("Hitbox")
 		    .Field("width", &ui::Hitbox::width)
 		    .Field("height", &ui::Hitbox::height)
