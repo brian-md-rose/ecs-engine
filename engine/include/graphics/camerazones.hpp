@@ -31,6 +31,14 @@ namespace engine::graphics
 		float transition = -1.0f;
 	};
 
+	// What Update and Snap report when the target ends up in a different room: where it came from (nullopt for the
+	// first room found) and the room it is in now. Use it to load the next room, switch music, update the map.
+	struct RoomChange
+	{
+		std::optional<std::size_t> from;
+		std::size_t to = 0;
+	};
+
 	class CameraZones
 	{
 		std::vector<CameraZone> zones;
@@ -57,11 +65,14 @@ namespace engine::graphics
 
 		// Picks the zone for `target` and advances any transition by `seconds`. A target on an edge shared
 		// with the current room stays in it (no flicker along a border) unless a smaller zone holds it. The target
-		// leaving every zone keeps the current one (the camera never loses its room). The first zone found starts with no glide.
-		void Update(Position target, double seconds) noexcept;
+		// leaving every zone keeps the current one (the camera never loses its room). The first zone found starts with
+		// no glide. Returns a RoomChange on the update that moves to another room (once per change, not while it
+		// glides), else nullopt.
+		std::optional<RoomChange> Update(Position target, double seconds) noexcept;
 
-		// Jumps to the zone holding `target` with no transition (map load, teleport). Outside every zone, the current room stays.
-		void Snap(Position target) noexcept;
+		// Jumps to the zone holding `target` with no transition (map load, teleport). Outside every zone, the current
+		// room stays. Returns a RoomChange if that changed the room.
+		std::optional<RoomChange> Snap(Position target) noexcept;
 
 		[[nodiscard]] std::optional<std::size_t> Current() const noexcept { return currentZone; }
 		[[nodiscard]] bool InTransition() const noexcept { return duration > 0.0f && elapsed < duration; }

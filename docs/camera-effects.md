@@ -39,7 +39,7 @@ smoothing and shake all still work.
 graphics::CameraZones zones;                    // keep one beside the Camera
 zones.Add({{0, 0}, {640, 360}});                // a room: top-left and size in world pixels
 zones.Add({{640, 0}, {640, 360}, 0.0f});        // optional third value: seconds to glide in (0 cuts)
-zones.Update(targetPos, dt);                    // each fixed update
+const auto change = zones.Update(targetPos, dt);   // each fixed update; set on the update that enters another room
 FollowCamera(camera, followState, targetPos, zones.Bounds(), options, dt);
 if (zones.InTransition()) { /* e.g. ignore input */ }
 ```
@@ -49,3 +49,19 @@ if (zones.InTransition()) { /* e.g. ignore input */ }
 - `defaultTransition` (0.5 s) applies to zones that do not set their own; the glide is eased.
 - A room smaller than the view is centred, as `CameraPositionFor` already does.
 - `Bounds()` is empty until a zone is found, so the camera is unlimited until then.
+
+### Rooms as scene data (`graphics/roomzone.hpp`, Provisional)
+
+Instead of calling `zones.Add` in code, put a `RoomZone` (width, height, optional transition) on an entity with a
+`Transform`; the Transform position is the room's top-left corner. The component is registered for scenes, so
+the room's camera limits are authored with the room and go with it when its entities are despawned (give the
+entity a `MapOwner`).
+
+```cpp
+std::vector<ecs::Entity> rooms;
+graphics::BuildCameraZones(registry, zones, &rooms);   // after a room loads or unloads
+if (const auto change = zones.Snap(playerPos)) { /* rooms[change->to] is the room entered */ }
+```
+
+`BuildCameraZones` clears the zones first and drops the current room, so `Snap` the target afterwards. See also
+the room change result of `Update` above.

@@ -46,24 +46,23 @@ namespace engine::graphics
 		return best;
 	}
 
-	void CameraZones::Snap(Position target) noexcept
+	std::optional<RoomChange> CameraZones::Snap(Position target) noexcept
 	{
 		elapsed = duration = 0.0f;
 		// A point outside every zone keeps the current room (or none, at the start).
-		if (const auto found = Find(target))
-		{
-			currentZone = found;
-			to = BoundsOf(zones[*found]);
-		}
+		const auto found = Find(target);
+		if (!found) return std::nullopt;
+		const std::optional<std::size_t> previous = currentZone;
+		currentZone = found;
+		to = BoundsOf(zones[*found]);
+		if (previous == found) return std::nullopt;
+		return RoomChange{previous, *found};
 	}
 
-	void CameraZones::Update(Position target, double seconds) noexcept
+	std::optional<RoomChange> CameraZones::Update(Position target, double seconds) noexcept
 	{
-		if (!currentZone)
-		{
-			Snap(target);
-			return;
-		}
+		if (!currentZone) return Snap(target);
+		std::optional<RoomChange> change;
 		auto found = Find(target);
 		// On an edge shared with the current room (equal area), stay put rather than flip back and forth.
 		if (found && *found != *currentZone && Holds(zones[*currentZone], target) &&
@@ -73,6 +72,7 @@ namespace engine::graphics
 		{
 			const CameraBounds now = *Bounds();
 			const CameraZone& zone = zones[*found];
+			change = RoomChange{currentZone, *found};
 			currentZone = found;
 			from = now; // a change mid-glide starts from where the limits are now
 			to = BoundsOf(zone);
@@ -85,6 +85,7 @@ namespace engine::graphics
 			elapsed += static_cast<float>(seconds);
 			if (elapsed >= duration) elapsed = duration = 0.0f;
 		}
+		return change;
 	}
 
 	float CameraZones::Progress() const noexcept
