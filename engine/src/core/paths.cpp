@@ -17,6 +17,7 @@ namespace engine::core
 			return {};
 		}
 		// SDL returns UTF-8. Say so, or Windows would read it in the local code page.
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(base)));
 	}
 
@@ -29,6 +30,7 @@ namespace engine::core
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_GetPrefPath failed: %s", SDL_GetError());
 			return {};
 		}
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		std::filesystem::path path(std::u8string(reinterpret_cast<const char8_t*>(folder)));
 		SDL_free(folder);
 		return path;

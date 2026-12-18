@@ -40,7 +40,7 @@ namespace game
 
 	std::string NameOf(const NameEntry& entry)
 	{
-		std::string name = Trim(entry.slots);
+		const std::string name = Trim(entry.slots);
 		return name.empty() ? std::string(kDefaultName) : name;
 	}
 

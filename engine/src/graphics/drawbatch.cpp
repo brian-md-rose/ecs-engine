@@ -98,8 +98,8 @@ namespace engine::graphics
 		struct Extent
 		{
 			Position topLeft;
-			float width;
-			float height;
+			float width = 0.0f;
+			float height = 0.0f;
 		};
 		[[nodiscard]] Extent Surround(Position topLeft, float width, float height, float rotation, Scale k)
 		{
@@ -152,8 +152,8 @@ namespace engine::graphics
 		struct Placement
 		{
 			Position screen;
-			int zoom;
-			bool clipped;
+			int zoom = 1;
+			bool clipped = false;
 			PixelRect clip;
 			bool hidden = false; // it or an ancestor has Hidden: nothing is drawn
 		};

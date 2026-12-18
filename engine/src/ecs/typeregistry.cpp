@@ -1,5 +1,6 @@
 #include "ecs/typeregistry.hpp"
 
+#include <array>
 #include <charconv>
 #include <cstdlib>
 
@@ -21,14 +22,14 @@ namespace engine::ecs
 		double FloatToJsonDouble(float value)
 		{
 			// The shortest text that reads back as this float, read back as a double.
-			char buffer[64];
-			const auto result = std::to_chars(buffer, buffer + sizeof(buffer) - 1, value);
+			std::array<char, 64> buffer{};
+			const auto result = std::to_chars(buffer.data(), buffer.data() + buffer.size() - 1, value);
 			if (result.ec != std::errc())
 			{
 				return static_cast<double>(value);
 			}
 			*result.ptr = '\0';
-			return std::strtod(buffer, nullptr);
+			return std::strtod(buffer.data(), nullptr);
 		}
 	} // namespace detail
 

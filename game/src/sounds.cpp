@@ -12,6 +12,7 @@ namespace game
 		using engine::audio::Waveform;
 
 		// A short, soft tick, high and thin, so a run of pellets patters rather than drones.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr Tone kEat[] = {
 		    {.wave = Waveform::Square,
 		     .startHz = 1180.0f,
@@ -24,6 +25,7 @@ namespace game
 		};
 
 		// A bright rising swoop with a shimmer on top: something just changed in the player's favour.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr Tone kPowerUp[] = {
 		    {.wave = Waveform::Triangle, .startHz = 220.0f, .endHz = 990.0f, .seconds = 0.28f, .volume = 0.30f},
 		    {.wave = Waveform::Square,
@@ -35,6 +37,7 @@ namespace game
 		};
 
 		// Three quick climbing blips, like a coin counter.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr Tone kEnemyEaten[] = {
 		    {.wave = Waveform::Square, .startHz = 523.0f, .endHz = 523.0f, .seconds = 0.06f, .volume = 0.16f},
 		    {.wave = Waveform::Square, .startHz = 784.0f, .endHz = 784.0f, .seconds = 0.06f, .volume = 0.16f},
@@ -42,6 +45,7 @@ namespace game
 		};
 
 		// A long falling wail that crumbles into static.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr Tone kDeath[] = {
 		    {.wave = Waveform::Square,
 		     .startHz = 660.0f,
@@ -59,6 +63,7 @@ namespace game
 		};
 
 		// A little four-note fanfare, rising, with the last note held.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr Tone kLevelClear[] = {
 		    {.wave = Waveform::Triangle, .startHz = 392.0f, .endHz = 392.0f, .seconds = 0.11f, .volume = 0.32f},
 		    {.wave = Waveform::Triangle, .startHz = 494.0f, .endHz = 494.0f, .seconds = 0.11f, .volume = 0.32f},

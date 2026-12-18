@@ -134,7 +134,7 @@ namespace engine::ecs
 			sparse[entity.id] = npos;
 		}
 
-		bool HasComponent(Entity entity) const
+		[[nodiscard]] bool HasComponent(Entity entity) const
 		{
 			return entity.id < sparse.size() && sparse[entity.id] != npos && entities[sparse[entity.id]] == entity;
 		}
@@ -146,7 +146,7 @@ namespace engine::ecs
 			return components[sparse[entity.id]];
 		}
 
-		const T& GetComponent(Entity entity) const
+		[[nodiscard]] const T& GetComponent(Entity entity) const
 		{
 			ENGINE_ASSERT(HasComponent(entity), "entity does not have this component");
 			return components[sparse[entity.id]];
@@ -156,7 +156,7 @@ namespace engine::ecs
 		// It wraps a raw pointer and a size into a single, cohesive type, acting as a universal interface for functions
 		// that process linear blocks of data.
 		std::span<T> Data() { return components; }
-		std::span<const Entity> Entities() const { return entities; }
+		[[nodiscard]] std::span<const Entity> Entities() const { return entities; }
 
 		[[nodiscard]] std::size_t Size() const noexcept override { return components.size(); }
 		[[nodiscard]] std::string_view Name() const noexcept override { return core::TypeName<T>(); }

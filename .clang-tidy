@@ -1,7 +1,12 @@
-# Bug-finding checks only; style is left to clang-format and the compiler warnings.
+# Bug-finding, performance and C++ Core Guidelines checks; style is left to clang-format and the
+# compiler warnings.
 # Disabled after the first CI run: enum-size and inefficient-vector-operation are style/perf
 # nits; the other three flagged only code that is correct (optionals checked through an array
 # index, intended integer division, from_chars over an end pointer).
+# Core Guidelines carve-outs (see docs/coding-standard.md): magic numbers, public data members on
+# plain structs and components, constant-index operator[] (needs GSL), do-while (used by macros),
+# C varargs (SDL logging), pointer arithmetic (byte-level audio and pack code), and
+# reference/const data members (view and handle structs).
 # Run in CI by the clang-tidy job (see .github/workflows/ci.yml).
 Checks: >-
   -*,
@@ -13,6 +18,19 @@ Checks: >-
   -bugprone-unchecked-optional-access,
   -bugprone-integer-division,
   -bugprone-suspicious-stringview-data-usage,
+  cppcoreguidelines-*,
+  -cppcoreguidelines-avoid-magic-numbers,
+  -cppcoreguidelines-non-private-member-variables-in-classes,
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -cppcoreguidelines-avoid-do-while,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-pro-bounds-pointer-arithmetic,
+  -cppcoreguidelines-avoid-const-or-ref-data-members,
+  -cppcoreguidelines-macro-usage,
+  -cppcoreguidelines-missing-std-forward,
+  -cppcoreguidelines-use-enum-class,
+  misc-const-correctness,
+  modernize-use-nodiscard,
   performance-*,
   -performance-no-int-to-ptr,
   -performance-enum-size,
@@ -20,3 +38,10 @@ Checks: >-
 WarningsAsErrors: '*'
 # Only report on our own headers, never SDL or the standard library.
 HeaderFilterRegex: '.*/(engine|game)/(include|src)/.*'
+CheckOptions:
+  # Interface base classes with only a virtual default destructor, and types that delete their
+  # copies and skip the moves, are fine: C.21 is about types that really manage a resource.
+  - key: cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor
+    value: true
+  - key: cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted
+    value: true

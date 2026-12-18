@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/assert.hpp"
@@ -45,8 +46,9 @@ namespace game
 			{
 				return std::string{'\'', character, '\''};
 			}
-			constexpr char kHexDigits[] = "0123456789ABCDEF";
-			return std::string{"character 0x"} + kHexDigits[code >> 4] + kHexDigits[code & 0x0F];
+			constexpr std::string_view kHexDigits = "0123456789ABCDEF";
+			return std::string{"character 0x"} + kHexDigits[static_cast<std::size_t>(code >> 4)] +
+			       kHexDigits[static_cast<std::size_t>(code & 0x0F)];
 		}
 
 		[[nodiscard]] TileMapResult Fail(std::size_t line, std::size_t column, std::string message)

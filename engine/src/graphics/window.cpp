@@ -5,9 +5,8 @@
 
 namespace engine::graphics
 {
-	Window::Window(const char* title, int width, int height)
+	Window::Window(const char* title, int width, int height) : videoInitialized(SDL_InitSubSystem(SDL_INIT_VIDEO))
 	{
-		videoInitialized = SDL_InitSubSystem(SDL_INIT_VIDEO);
 		if (!videoInitialized)
 		{
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_InitSubSystem(VIDEO) failed: %s", SDL_GetError());

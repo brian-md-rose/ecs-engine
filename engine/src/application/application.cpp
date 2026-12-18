@@ -30,6 +30,7 @@ namespace engine::application
 		// rather than a switch: SDL_Scancode has hundreds of enumerators and /Wall warns about every
 		// one a switch leaves unhandled.
 #define ENGINE_KEY_MAPPING(name, sdl) {SDL_SCANCODE_##sdl, input::Key::name},
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays)
 		constexpr KeyMapping kKeyMap[] = {ENGINE_KEY_LIST(ENGINE_KEY_MAPPING)
 		                                      ENGINE_KEY_ALIAS_LIST(ENGINE_KEY_MAPPING)};
 #undef ENGINE_KEY_MAPPING

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <memory>
 #include <span>
 #include <string>
 #include <vector>
@@ -18,6 +19,13 @@ namespace engine::audio
 {
 	namespace
 	{
+		// stb_vorbis hands back malloc'd memory.
+		struct FreeDeleter
+		{
+			// NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
+			void operator()(short* memory) const noexcept { std::free(memory); }
+		};
+
 		SoundResult Failure(const std::filesystem::path& path, const std::string& why)
 		{
 			SoundResult result;
@@ -96,12 +104,12 @@ namespace engine::audio
 
 			int channels = 0;
 			int rate = 0;
-			short* decoded = nullptr;
+			short* rawDecoded = nullptr; // malloc'd by stb_vorbis
 			const int frames =
-			    stb_vorbis_decode_memory(bytes.data(), static_cast<int>(bytes.size()), &channels, &rate, &decoded);
+			    stb_vorbis_decode_memory(bytes.data(), static_cast<int>(bytes.size()), &channels, &rate, &rawDecoded);
+			const std::unique_ptr<short, FreeDeleter> decoded(rawDecoded);
 			if (frames <= 0 || decoded == nullptr || channels < 1 || rate < 1)
 			{
-				std::free(decoded);
 				return Failure(path, "not a readable Ogg Vorbis file");
 			}
 
@@ -112,9 +120,8 @@ namespace engine::audio
 			result.sound.samples.resize(count);
 			for (std::size_t i = 0; i < count; ++i)
 			{
-				result.sound.samples[i] = static_cast<float>(decoded[i]) / 32768.0f;
+				result.sound.samples[i] = static_cast<float>(decoded.get()[i]) / 32768.0f;
 			}
-			std::free(decoded);
 			return result;
 		}
 	} // namespace

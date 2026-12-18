@@ -29,6 +29,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 - **MSVC `C1128` in `enginecomponents.cpp`**: the engine now builds with `/bigobj`, because the component registration file has more sections than a default object file allows.
 
 ### Changed
+- **Coding standard**: clang-tidy in CI now also checks the C++ Core Guidelines (`cppcoreguidelines-*`, `misc-const-correctness`, `modernize-use-nodiscard`), with the carve-outs in [docs/coding-standard.md](docs/coding-standard.md). No behaviour change; a few helpers gained `[[nodiscard]]` and the stb_vorbis buffer is freed by a `unique_ptr`.
 - **`CameraZones::Update` and `Snap` report a room change** (Provisional): they now return `std::optional<RoomChange>` (`from`, `to`), set once on the update that moves the target into another room (`from` is empty for the first room found), so a game can load the next room, switch music or update a map without comparing `Current()` itself. Ignoring the result still compiles.
 - **Animator** (Provisional, so no deprecation period): entering a state starts its clip over, so a transition from a state to itself restarts the clip; the update that puts a new animator in its entry state no longer takes a transition from it (the entry state is shown for one update at least). `graphics/animator.hpp` was missing from the consumer-check list of Provisional headers and is added.
 

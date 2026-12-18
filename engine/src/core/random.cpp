@@ -35,11 +35,9 @@ namespace engine::core
 		}
 	} // namespace
 
-	Random::Random(std::uint64_t seedValue, std::uint64_t stream) : seed(seedValue)
+	Random::Random(std::uint64_t seedValue, std::uint64_t stream) : increment((stream << 1U) | 1U), seed(seedValue)
 	{
 		// The reference seeding routine for PCG32.
-		state = 0;
-		increment = (stream << 1U) | 1U;
 		Next();
 		state += seedValue;
 		Next();

@@ -122,7 +122,7 @@ namespace engine::ecs
 		// Drops every recorded command without applying it.
 		void Clear() noexcept { commands.clear(); }
 
-		bool Empty() const noexcept { return commands.empty(); }
-		std::size_t Size() const noexcept { return commands.size(); }
+		[[nodiscard]] bool Empty() const noexcept { return commands.empty(); }
+		[[nodiscard]] std::size_t Size() const noexcept { return commands.size(); }
 	};
 } // namespace engine::ecs

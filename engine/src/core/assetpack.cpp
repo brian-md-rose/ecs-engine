@@ -6,6 +6,7 @@
 #include <fstream>
 #include <limits>
 #include <random>
+#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -94,6 +95,7 @@ namespace engine::core
 					ok = false;
 					return {};
 				}
+				// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 				const std::string_view text(reinterpret_cast<const char*>(data.data() + pos), length);
 				pos += length;
 				return text;
@@ -102,12 +104,14 @@ namespace engine::core
 
 		[[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view text)
 		{
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 			return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(text.data()), text.size()));
 		}
 
 		[[nodiscard]] std::string Utf8Of(const std::filesystem::path& path)
 		{
 			const std::u8string text = path.generic_u8string();
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 			return std::string(reinterpret_cast<const char*>(text.data()), text.size());
 		}
 
@@ -140,6 +144,7 @@ namespace engine::core
 			const auto derive = [&key](std::string_view context, Key32& result)
 			{
 				crypto_blake2b_keyed(result.data(), result.size(), key.bytes.data(), key.bytes.size(),
+				                     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 				                     reinterpret_cast<const std::uint8_t*>(context.data()), context.size());
 			};
 			derive("ecs-engine asset pack v1: sealing key", out.seal);
@@ -160,7 +165,9 @@ namespace engine::core
 			PutLe64(head, path.size());
 			crypto_blake2b_ctx ctx;
 			crypto_blake2b_keyed_init(&ctx, 24, nonceKey.data(), nonceKey.size());
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 			crypto_blake2b_update(&ctx, reinterpret_cast<const std::uint8_t*>(head.data()), head.size());
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 			crypto_blake2b_update(&ctx, reinterpret_cast<const std::uint8_t*>(path.data()), path.size());
 			if (!plain.empty()) crypto_blake2b_update(&ctx, plain.data(), plain.size());
 			Nonce24 nonce{};
@@ -268,13 +275,13 @@ namespace engine::core
 		std::string hex;
 		for (int i = 0; i < 32; ++i)
 		{
-			static constexpr char digits[] = "0123456789abcdef";
+			static constexpr std::string_view digits = "0123456789abcdef";
 			const unsigned byte = random() & 0xFFU;
 			hex += digits[byte >> 4];
 			hex += digits[byte & 0xFU];
 		}
 		{
-			std::ofstream create(file, std::ios::binary); // made empty first so it can be limited to the owner before the key goes in
+			const std::ofstream create(file, std::ios::binary); // made empty first so it can be limited to the owner before the key goes in
 		}
 		std::filesystem::permissions(file, std::filesystem::perms::owner_read | std::filesystem::perms::owner_write,
 		                             std::filesystem::perm_options::replace, code);
@@ -374,6 +381,7 @@ namespace engine::core
 				dataOut.PutBytes(bytes);
 			}
 			indexOut.Put32(static_cast<std::uint32_t>(path.size()));
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 			indexOut.PutBytes({reinterpret_cast<const unsigned char*>(path.data()), path.size()});
 			indexOut.Put64(offset);
 			indexOut.Put64(bytes.size());
@@ -425,6 +433,7 @@ namespace engine::core
 	bool PackWriter::WriteFile(const std::filesystem::path& file, std::string& error) const
 	{
 		const ByteBuffer bytes = Build();
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		if (!WriteFileAtomic(file, std::string_view(reinterpret_cast<const char*>(bytes.data()), bytes.size())))
 		{
 			error = "can't write the pack file";
@@ -538,6 +547,7 @@ namespace engine::core
 		}
 		stream.clear();
 		stream.seekg(static_cast<std::streamoff>(offset));
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		return static_cast<bool>(stream.read(reinterpret_cast<char*>(out.data()), static_cast<std::streamsize>(out.size())));
 	}
 
@@ -816,6 +826,7 @@ namespace engine::core
 {
 	namespace
 	{
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 		std::unique_ptr<PackSource> usedPack; // alive for the rest of the run
 	} // namespace
 

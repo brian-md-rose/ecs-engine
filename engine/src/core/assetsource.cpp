@@ -13,6 +13,7 @@ namespace engine::core
 	namespace
 	{
 		const LooseFolderSource kLooseSource;
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 		const AssetSource* current = nullptr; // nullptr: kLooseSource
 	} // namespace
 
@@ -26,6 +27,7 @@ namespace engine::core
 
 		ByteBuffer bytes(static_cast<std::size_t>(size));
 		std::ifstream in(file, std::ios::binary);
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		if (!in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size())))
 			return {.bytes = std::nullopt, .error = "can't read the file"};
 		return {.bytes = std::move(bytes), .error = {}};
@@ -99,6 +101,7 @@ namespace engine::core
 	{
 		BytesResult result = Assets().ReadBytes(file, kNoByteLimit);
 		if (!result.bytes) return std::nullopt;
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		return std::string(reinterpret_cast<const char*>(result.bytes->data()), result.bytes->size());
 	}
 } // namespace engine::core

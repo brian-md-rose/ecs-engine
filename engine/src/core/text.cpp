@@ -98,6 +98,7 @@ namespace engine::core
 	std::string PathText(const std::filesystem::path& file)
 	{
 		const std::u8string path = file.u8string();
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		return std::string(reinterpret_cast<const char*>(path.c_str()), path.size());
 	}
 } // namespace engine::core

@@ -1,0 +1,6 @@
+# Tests keep the bug-finding checks from the root config but skip the Core Guidelines style checks.
+InheritParentConfig: true
+Checks: >-
+  -cppcoreguidelines-*,
+  -misc-const-correctness,
+  -modernize-use-nodiscard

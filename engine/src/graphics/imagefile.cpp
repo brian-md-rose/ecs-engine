@@ -40,7 +40,7 @@ namespace engine::graphics
 		// The stream only borrows bytes, and LoadPNG_IO closes it (closeio = true) whether or not it succeeds.
 		SDL_IOStream* stream = SDL_IOFromConstMem(bytes.data(), bytes.size());
 		if (stream == nullptr) return Fail(std::string("can't load the PNG: ") + SDL_GetError());
-		SurfacePtr loaded(SDL_LoadPNG_IO(stream, true));
+		const SurfacePtr loaded(SDL_LoadPNG_IO(stream, true));
 		if (!loaded) return Fail(std::string("can't load the PNG: ") + SDL_GetError());
 
 		SurfacePtr rgba(SDL_ConvertSurface(loaded.get(), SDL_PIXELFORMAT_RGBA32));
@@ -65,8 +65,9 @@ namespace engine::graphics
 		if (image.IsEmpty()) return false;
 		const std::string path = core::PathText(file);
 		// The surface only borrows the pixels, and SDL_SavePNG doesn't write to them.
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
 		void* pixels = const_cast<Rgba*>(image.Pixels().data());
-		SurfacePtr surface(
+		const SurfacePtr surface(
 		    SDL_CreateSurfaceFrom(image.Width(), image.Height(), SDL_PIXELFORMAT_RGBA32, pixels, image.Width() * 4));
 		if (!surface || !SDL_SavePNG(surface.get(), path.c_str()))
 		{
