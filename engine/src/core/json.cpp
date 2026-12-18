@@ -554,8 +554,8 @@ namespace engine::core
 					if (static_cast<unsigned char>(c) < 0x20)
 					{
 						out += "\\u00";
-						out += kHex[(static_cast<unsigned char>(c) >> 4) & 0xF];
-						out += kHex[static_cast<unsigned char>(c) & 0xF];
+						out += kHex[static_cast<std::size_t>((static_cast<unsigned char>(c) >> 4) & 0xF)];
+						out += kHex[static_cast<std::size_t>(static_cast<unsigned char>(c) & 0xF)];
 					}
 					else
 					{

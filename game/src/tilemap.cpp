@@ -47,7 +47,8 @@ namespace game
 				return std::string{'\'', character, '\''};
 			}
 			constexpr std::string_view kHexDigits = "0123456789ABCDEF";
-			return std::string{"character 0x"} + kHexDigits[code >> 4] + kHexDigits[code & 0x0F];
+			return std::string{"character 0x"} + kHexDigits[static_cast<std::size_t>(code >> 4)] +
+			       kHexDigits[static_cast<std::size_t>(code & 0x0F)];
 		}
 
 		[[nodiscard]] TileMapResult Fail(std::size_t line, std::size_t column, std::string message)

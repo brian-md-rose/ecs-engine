@@ -588,7 +588,8 @@ namespace engine::scripting
 		std::size_t visited = 0;
 		while (!pending.empty())
 		{
-			const sol::table table = std::move(pending.back().first);
+			// NOLINTNEXTLINE(misc-const-correctness)
+			sol::table table = std::move(pending.back().first);
 			const int level = pending.back().second; // not a structured binding: older Clang can't capture those
 			pending.pop_back();
 			if (level > kMaxDepth || ++visited > kMaxTables) return false;
