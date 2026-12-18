@@ -25,6 +25,7 @@ fails the build.
 | `pro-type-vararg` | SDL logging and `snprintf`. Revisit when moving to `std::format`. |
 | `avoid-const-or-ref-data-members` | View and handle structs hold references. |
 | `macro-usage` | The assert macros need `__FILE__`/`__LINE__`, and the key lists are X-macros. |
+| `use-enum-class` | Bit-flag enums (`TileFlag`, `WallSide`) are meant to be unscoped. Newer clang-tidy only. |
 | `missing-std-forward` | The check flags callables that are called more than once, where forwarding would be wrong. |
 | special member functions: `AllowSoleDefaultDtor`, `AllowMissingMoveFunctionsWhenCopyIsDeleted` | Interface base classes and non-copyable types need no move functions. |
 
