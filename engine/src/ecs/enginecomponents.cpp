@@ -372,6 +372,13 @@ namespace engine::ecs
 		    .Field("maxSpeed", &collision::RigidBody::maxSpeed, {.tooltip = "0 for no limit"})
 		    .Field("collide", &collision::RigidBody::collide);
 		types.Register<collision::BodyContacts>("BodyContacts").Runtime();
+		types.Register<collision::WaterZone>("WaterZone")
+		    .Field("width", &collision::WaterZone::width, {.tooltip = "world pixels; the top-left is the entity's Transform"})
+		    .Field("height", &collision::WaterZone::height)
+		    .Field("gravityScale", &collision::WaterZone::gravityScale, {.tooltip = "times the body's gravity while inside; 0 floats"})
+		    .Field("drag", &collision::WaterZone::drag, {.tooltip = "added to the body's drag while inside"})
+		    .Field("maxSpeed", &collision::WaterZone::maxSpeed, {.tooltip = "0 for no extra limit"});
+		types.Register<collision::Submerged>("Submerged").Runtime();
 		types.RegisterTag<collision::PlatformRider>("PlatformRider");
 		types.RegisterTag<collision::Pushable>("Pushable");
 		types.Register<ui::Hitbox>("Hitbox")
