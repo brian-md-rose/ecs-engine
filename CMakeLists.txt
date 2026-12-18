@@ -37,6 +37,9 @@ add_library(engine::warnings ALIAS engine_warnings)
 if(MSVC)
     target_compile_options(engine_warnings INTERFACE
         /Wall /WX /permissive- /Zc:__cplusplus /utf-8
+        # enginecomponents.cpp registers every component and outgrew the default
+        # object-file section limit (C1128).
+        /bigobj
         /analyze /analyze:external-
         # Standard-library and third-party headers (always included with <>)
         # are not ours to fix; our own headers are included with "".
