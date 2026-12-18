@@ -472,7 +472,7 @@ namespace game
 		if (column < 0 || row < 0 || column >= layout->columns || row >= layout->rows) return;
 
 		// Already exactly this tile: nothing to do, so a stroke over it doesn't churn the scene.
-		constexpr char kCharacters[] = {'#', '-', '.', 'o', 'P', 'E', 'T'};
+		constexpr std::string_view kCharacters = "#-.oPET";
 		const char wanted = kCharacters[kind];
 		std::size_t there = 0;
 		bool same = false;

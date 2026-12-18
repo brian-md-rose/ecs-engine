@@ -225,7 +225,7 @@ cmake --build --preset ninja-bench
 Pass `[iteration]` or `[churn]` to run one group, and `--benchmark-samples 20` for a quicker run.
 
 All targets build with every warning enabled and warnings as errors (`/Wall /WX /analyze` on
-MSVC), so new warnings fail the build. Code style is in [docs/STYLE.md](docs/STYLE.md).
+MSVC), so new warnings fail the build. Code style is in [docs/STYLE.md](docs/STYLE.md) and the rules checked in CI are in [docs/coding-standard.md](docs/coding-standard.md).
 
 ## License
 

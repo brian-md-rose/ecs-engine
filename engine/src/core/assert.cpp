@@ -16,6 +16,7 @@ namespace engine
 			std::abort();
 		}
 
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 		AssertHandler g_assertHandler = &DefaultAssertHandler;
 	} // namespace
 

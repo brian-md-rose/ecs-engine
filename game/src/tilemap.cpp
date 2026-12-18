@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "core/assert.hpp"
@@ -45,7 +46,7 @@ namespace game
 			{
 				return std::string{'\'', character, '\''};
 			}
-			constexpr char kHexDigits[] = "0123456789ABCDEF";
+			constexpr std::string_view kHexDigits = "0123456789ABCDEF";
 			return std::string{"character 0x"} + kHexDigits[code >> 4] + kHexDigits[code & 0x0F];
 		}
 

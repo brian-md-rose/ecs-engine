@@ -386,6 +386,7 @@ namespace engine::data
 				for (const Column& column : schema.Columns())
 				{
 					core::JsonValue value;
+					// NOLINTNEXTLINE(misc-const-correctness)
 					std::string error;
 					if (column.save(&row.value, value, error)) json.Set(column.name, std::move(value));
 				}

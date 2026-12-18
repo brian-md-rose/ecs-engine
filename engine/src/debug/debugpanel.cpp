@@ -1,6 +1,7 @@
 #include "debug/debugpanel.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <string>
 #include <string_view>
@@ -43,10 +44,10 @@ namespace engine::debug
 		// value with decimals digits after the point.
 		[[nodiscard]] std::string Fixed(double value, int decimals)
 		{
-			char buffer[32];
-			const int length = std::snprintf(buffer, sizeof buffer, "%.*f", decimals, value);
-			return std::string(buffer,
-			                   static_cast<std::size_t>(std::clamp(length, 0, static_cast<int>(sizeof buffer) - 1)));
+			std::array<char, 32> buffer{};
+			const int length = std::snprintf(buffer.data(), buffer.size(), "%.*f", decimals, value);
+			return std::string(buffer.data(),
+			                   static_cast<std::size_t>(std::clamp(length, 0, static_cast<int>(buffer.size()) - 1)));
 		}
 	} // namespace
 

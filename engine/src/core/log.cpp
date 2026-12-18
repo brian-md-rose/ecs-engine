@@ -1,5 +1,6 @@
 #include "core/log.hpp"
 
+#include <array>
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -64,11 +65,11 @@ namespace engine::core
 #endif
 			const auto millis =
 			    std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count() % 1000;
-			char text[96]; // roomy: every int field could print 11 characters
-			std::snprintf(text, sizeof text, "%04d-%02d-%02d %02d:%02d:%02d.%03d", local.tm_year + 1900,
+			std::array<char, 96> text{}; // roomy: every int field could print 11 characters
+			std::snprintf(text.data(), text.size(), "%04d-%02d-%02d %02d:%02d:%02d.%03d", local.tm_year + 1900,
 			              local.tm_mon + 1, local.tm_mday, local.tm_hour, local.tm_min, local.tm_sec,
 			              static_cast<int>(millis));
-			return text;
+			return text.data();
 		}
 	} // namespace
 

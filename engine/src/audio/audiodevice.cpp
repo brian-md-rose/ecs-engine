@@ -106,6 +106,7 @@ namespace engine::audio
 		// The per-sound limits (Provisional): too many of it playing, or one too soon after the last.
 		const std::uint64_t key =
 		    options.limitKey != 0 ? options.limitKey
+		                          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
 		                          : static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(sound.samples.data()));
 		if (options.maxInstances > 0)
 		{

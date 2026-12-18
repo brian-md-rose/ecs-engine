@@ -398,6 +398,7 @@ namespace engine::ecs
 		[[nodiscard]] void* Get(Registry& registry, Entity entity) const { return get(registry, entity); }
 		[[nodiscard]] const void* Get(const Registry& registry, Entity entity) const
 		{
+			// NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
 			return get(const_cast<Registry&>(registry), entity);
 		}
 

@@ -17,12 +17,14 @@ namespace engine::scripting
 			if (block == nullptr) oldSize = 0; // then oldSize is a type tag, not a size
 			if (newSize == 0)
 			{
+				// NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory)
 				std::free(block);
 				budget->used -= oldSize;
 				return nullptr;
 			}
 			if (newSize > oldSize && budget->limit != 0 && budget->used + (newSize - oldSize) > budget->limit)
 				return nullptr; // Lua turns this into a memory error
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc)
 			void* grown = std::realloc(block, newSize);
 			if (grown != nullptr) budget->used = budget->used - oldSize + newSize;
 			return grown;
@@ -114,9 +116,9 @@ namespace engine::scripting
 			return std::nullopt;
 		}
 		const sol::function compiled = loaded.get<sol::function>();
-		sol::protected_function chunk(compiled, tracebackHandler);
+		const sol::protected_function chunk(compiled, tracebackHandler);
 		const BudgetScope budget(*this);
-		sol::protected_function_result result = chunk();
+		const sol::protected_function_result result = chunk();
 		if (!result.valid())
 		{
 			const sol::error failure = result;
@@ -144,7 +146,7 @@ namespace engine::scripting
 			return false;
 		}
 		const sol::function compiled = loaded.get<sol::function>();
-		sol::protected_function chunk(compiled, tracebackHandler);
+		const sol::protected_function chunk(compiled, tracebackHandler);
 		const BudgetScope budget(*this);
 		const sol::protected_function_result result = chunk();
 		if (result.valid()) return true;

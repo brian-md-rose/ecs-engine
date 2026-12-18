@@ -1,10 +1,12 @@
 #include "core/json.hpp"
 
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <set>
+#include <string_view>
 #include <system_error>
 
 #include "core/assert.hpp"
@@ -53,6 +55,7 @@ namespace engine::core
 
 	JsonValue* JsonValue::Find(std::string_view key) noexcept
 	{
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
 		return const_cast<JsonValue*>(std::as_const(*this).Find(key));
 	}
 
@@ -66,6 +69,7 @@ namespace engine::core
 
 	JsonValue& JsonValue::operator[](std::size_t index)
 	{
+		// NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast)
 		return const_cast<JsonValue&>(std::as_const(*this)[index]);
 	}
 
@@ -519,7 +523,7 @@ namespace engine::core
 
 		void WriteString(std::string& out, std::string_view value)
 		{
-			static constexpr char kHex[] = "0123456789abcdef";
+			static constexpr std::string_view kHex = "0123456789abcdef";
 			out += '"';
 			for (const char c : value)
 			{
@@ -569,10 +573,10 @@ namespace engine::core
 				out += "null";
 				return;
 			}
-			char buffer[64];
-			const auto [end, code] = std::to_chars(buffer, buffer + sizeof buffer, value);
+			std::array<char, 64> buffer{};
+			const auto [end, code] = std::to_chars(buffer.data(), buffer.data() + buffer.size(), value);
 			ENGINE_ASSERT(code == std::errc(), "a double always fits in 64 characters");
-			const std::string_view digits(buffer, static_cast<std::size_t>(end - buffer));
+			const std::string_view digits(buffer.data(), static_cast<std::size_t>(end - buffer.data()));
 			out += digits;
 			// "2" would read back as an integer; "2.0" and "2e+20" read back as doubles.
 			if (digits.find_first_of(".eE") == std::string_view::npos) out += ".0";

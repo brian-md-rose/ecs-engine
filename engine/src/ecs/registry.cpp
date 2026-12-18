@@ -12,7 +12,7 @@ namespace engine::ecs
 	{
 		if (!freeEntities.empty())
 		{
-			std::uint32_t id = freeEntities.back();
+			const std::uint32_t id = freeEntities.back();
 			freeEntities.pop_back();
 			return {id, generations[id]};
 		}

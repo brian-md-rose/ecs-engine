@@ -118,7 +118,7 @@ namespace engine::graphics
 		// The letters that hang below the line, nine rows each (the seven of the face, then two more).
 		struct Descender
 		{
-			char character;
+			char character = 0;
 			std::array<std::string_view, kStockGlyphHeight> rows;
 		};
 		constexpr std::array<Descender, 5> kDescenders{{
@@ -157,7 +157,7 @@ namespace engine::graphics
 		// A glyph drawn by hand, nine rows like the descenders above.
 		struct Drawn
 		{
-			char32_t codePoint;
+			char32_t codePoint = 0;
 			std::array<std::string_view, kStockGlyphHeight> rows;
 		};
 		// clang-format off

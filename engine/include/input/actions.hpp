@@ -105,7 +105,7 @@ namespace engine::input
 		bool FromJson(const core::JsonValue& value);
 
 		// ToJson to a file, and FromJson from one. Load is false if the file is missing or does not read.
-		bool Save(const std::filesystem::path& file) const;
+		[[nodiscard]] bool Save(const std::filesystem::path& file) const;
 		bool Load(const std::filesystem::path& file);
 
 	private:
