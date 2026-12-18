@@ -559,7 +559,7 @@ TEST_CASE("Scene settings are part of the scene: dirty, saved, undone and played
 	CHECK_FALSE(game.IsDirty());
 
 	// Changing only the settings makes the scene dirty, and an undo step.
-	settingsOf(game.EditWorld()).background = std::array<std::uint8_t, 3>{1, 2, 3};
+	settingsOf(game.EditWorld()).background = std::array<std::uint8_t, 3>{{1, 2, 3}};
 	game.CheckDirty();
 	CHECK(game.IsDirty());
 	settingsOf(game.EditWorld()).camera = engine::ecs::SceneCamera{4.0F, 5.0F, 2};

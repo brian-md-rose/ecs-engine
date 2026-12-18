@@ -284,7 +284,7 @@ TEST_CASE("Scene settings round-trip through a scene file and are optional", "[e
 
 	engine::ecs::SceneSettings settings;
 	settings.camera = engine::ecs::SceneCamera{12.5F, -3.0F, 2};
-	settings.background = std::array<std::uint8_t, 3>{10, 20, 30};
+	settings.background = std::array<std::uint8_t, 3>{{10, 20, 30}};
 	Issues issues;
 	REQUIRE(SaveSceneFile(source, types, file, issues, &settings));
 
