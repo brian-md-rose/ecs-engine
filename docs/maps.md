@@ -56,3 +56,23 @@ warp names one), and `PlaceActorAt(registry, actor, cell)` stands an actor on a 
 across it.
 
 Maps joined at their edges (walking off one map into the next with no fade) are not part of this yet.
+
+## Doors for free movement (`maps/portals.hpp`, Provisional)
+
+`Warp` is a grid cell and needs a `GridActor`. For a platformer or an action game that moves freely, use a
+`Portal`: a rectangle (the entity's Transform is the top-left, `width` and `height` the size) with `toMap` and
+`toSpawn`. Put a `FreeSpawn` (a `name` and a `facing` of 1 or -1) in the target map at the arrival point, and a
+`PortalTrigger` tag on the player. All four are registered for scenes.
+
+```cpp
+scheduler.Add(ecs::Phase::Update, maps::PortalSystem);   // before MapTransitionSystem
+transition.load = [&](ecs::World& w, const maps::WarpTarget& t) {
+    maps::DespawnMap(w.registry, current);
+    LoadMyScene(w, t.map);
+    maps::PlaceAtFreeSpawn(w.registry, player, t.spawn);   // position, zero Velocity, no slide
+};
+```
+
+The player's `Collider` (or its Transform position as a point, with none) must overlap the rectangle, and the
+fade, input lock (`MapTransition::Busy()`) and `load` callback are the grid maps' own. `FirstFreeSpawn` and
+`PlaceAt` are for a new game's first map. `TouchedPortal(registry)` is the query without the system.
