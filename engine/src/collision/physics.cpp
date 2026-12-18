@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 #include "collision/colliders.hpp"
 #include "ecs/registry.hpp"
@@ -66,24 +67,68 @@ namespace engine::collision
 		scene.solids = physics.solids;
 		const bool hasWorld = physics.tiles != nullptr || !physics.solids.empty();
 
-		registry.Each<graphics::Transform, Velocity, RigidBody, ecs::Optional<Collider>, ecs::Optional<BodyContacts>>(
-		    [&](ecs::Entity, graphics::Transform& transform, Velocity& velocity, RigidBody& body,
-		        const Collider* collider, BodyContacts* contacts)
+		struct Water
 		{
-			velocity.x += physics.gravityX * body.gravityScale * step;
-			velocity.y += physics.gravityY * body.gravityScale * step;
-			if (body.drag > 0.0f)
+			Box area;
+			WaterZone zone;
+		};
+		std::vector<Water> waters;
+		registry.Each<graphics::Transform, WaterZone>(
+		    [&](ecs::Entity, const graphics::Transform& at, const WaterZone& zone)
+		{
+			if (zone.width > 0.0f && zone.height > 0.0f)
+				waters.push_back({{at.position.x, at.position.y, zone.width, zone.height}, zone});
+		});
+
+		registry.Each<graphics::Transform, Velocity, RigidBody, ecs::Optional<Collider>, ecs::Optional<BodyContacts>,
+		              ecs::Optional<Submerged>>(
+		    [&](ecs::Entity, graphics::Transform& transform, Velocity& velocity, RigidBody& body,
+		        const Collider* collider, BodyContacts* contacts, Submerged* submerged)
+		{
+			// Where the body is: its collider's box, or the Transform's point.
+			Box extent{transform.position.x, transform.position.y, 0.0f, 0.0f};
+			if (collider != nullptr) extent = BoundsOf(WorldShape(*collider, transform));
+			const float centreX = extent.x + extent.w * 0.5f;
+			const float centreY = extent.y + extent.h * 0.5f;
+			float gravityScale = body.gravityScale;
+			float drag = body.drag;
+			float maxSpeed = body.maxSpeed;
+			Submerged state;
+			for (const Water& water : waters)
 			{
-				const float keep = std::max(0.0f, 1.0f - body.drag * step);
+				if (centreX < water.area.x || centreX >= water.area.Right() || centreY < water.area.y ||
+				    centreY >= water.area.Bottom())
+					continue;
+				gravityScale *= water.zone.gravityScale;
+				drag += water.zone.drag;
+				if (water.zone.maxSpeed > 0.0f && (maxSpeed <= 0.0f || water.zone.maxSpeed < maxSpeed))
+					maxSpeed = water.zone.maxSpeed;
+				state.inWater = true;
+				state.depth = 1.0f;
+				if (extent.h > 0.0f)
+				{
+					const float top = std::max(extent.y, water.area.y);
+					const float bottom = std::min(extent.Bottom(), water.area.Bottom());
+					state.depth = std::clamp((bottom - top) / extent.h, 0.0f, 1.0f);
+				}
+				break;
+			}
+			if (submerged != nullptr) *submerged = state;
+
+			velocity.x += physics.gravityX * gravityScale * step;
+			velocity.y += physics.gravityY * gravityScale * step;
+			if (drag > 0.0f)
+			{
+				const float keep = std::max(0.0f, 1.0f - drag * step);
 				velocity.x *= keep;
 				velocity.y *= keep;
 			}
-			if (body.maxSpeed > 0.0f)
+			if (maxSpeed > 0.0f)
 			{
 				const float speed = std::hypot(velocity.x, velocity.y);
-				if (speed > body.maxSpeed)
+				if (speed > maxSpeed)
 				{
-					const float scale = body.maxSpeed / speed;
+					const float scale = maxSpeed / speed;
 					velocity.x *= scale;
 					velocity.y *= scale;
 				}
@@ -117,8 +162,8 @@ namespace engine::collision
 
 			// A body resting on something gains gravity * dt each step before it is stopped again, so that much is not
 			// a hit worth bouncing off, however strong the gravity or slow the frame rate.
-			const float restX = physics.restSpeed + std::abs(physics.gravityX * body.gravityScale) * step;
-			const float restY = physics.restSpeed + std::abs(physics.gravityY * body.gravityScale) * step;
+			const float restX = physics.restSpeed + std::abs(physics.gravityX * gravityScale) * step;
+			const float restY = physics.restSpeed + std::abs(physics.gravityY * gravityScale) * step;
 			if ((hitX.left && velocity.x < 0.0f) || (hitX.right && velocity.x > 0.0f))
 			{
 				velocity.x = Rebound(velocity.x, body.bounce, restX);
@@ -140,5 +185,37 @@ namespace engine::collision
 	{
 		const PhysicsWorld* physics = world.resources.TryGet<PhysicsWorld>();
 		if (physics != nullptr) StepPhysics(world.registry, *physics, context.dt);
+	}
+} // namespace engine::collision
+
+namespace engine::collision
+{
+	std::optional<WaterHit> FindWaterZone(const ecs::Registry& registry, const PixelBox& box)
+	{
+		const float top = static_cast<float>(box.y);
+		const float bottom = static_cast<float>(box.Bottom());
+		const float centreX = static_cast<float>(box.x) + static_cast<float>(box.w) * 0.5f;
+		const float centreY = (top + bottom) * 0.5f;
+		for (const ecs::Entity entity : registry.AllEntities())
+		{
+			const WaterZone* zone = registry.TryGetComponent<WaterZone>(entity);
+			const graphics::Transform* at = registry.TryGetComponent<graphics::Transform>(entity);
+			if (zone == nullptr || at == nullptr || !(zone->width > 0.0f) || !(zone->height > 0.0f)) continue;
+			const float left = at->position.x;
+			const float zoneTop = at->position.y;
+			if (centreX < left || centreX >= left + zone->width || centreY < zoneTop || centreY >= zoneTop + zone->height)
+				continue;
+			WaterHit hit;
+			hit.entity = entity;
+			hit.zone = *zone;
+			hit.depth = 1.0f;
+			if (box.h > 0)
+			{
+				const float overlap = std::min(bottom, zoneTop + zone->height) - std::max(top, zoneTop);
+				hit.depth = std::clamp(overlap / static_cast<float>(box.h), 0.0f, 1.0f);
+			}
+			return hit;
+		}
+		return std::nullopt;
 	}
 } // namespace engine::collision
