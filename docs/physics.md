@@ -40,6 +40,7 @@ A body you step yourself (a plain `Body` in your own code, not a `PhysicsSystem`
 `collision::FindWaterZone(registry, pixelBox)` returns the zone (a `WaterHit` with its entity, a copy of its settings and
 `depth`) whose area holds the box's centre, or nothing. Zones are read on every call, so a flooding room can change a
 zone's Transform y and height each frame.
+
 ## Moving platforms and pushable crates (`collision/platforms.hpp`)
 
 `MoveSolid` (in `collision/mover.hpp`) already carries and pushes plain `Body` values. For ECS bodies:
