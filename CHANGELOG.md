@@ -9,6 +9,13 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.22.1] - 2026-12-18
+
+### Fixed
+- **v0.22.0 did not build on MSVC 19.51 (Visual Studio 2026)**: missing double braces on `std::array` initialisers (C5246, an error under `/Wall /WX`) in `game/src/controls.cpp`, `tests/ecs/scene_tests.cpp` and `tests/editor/editorgame_tests.cpp`. The engine library itself was not affected.
+- **Build race on the game's asset copies**: the editor and devui asset-copy targets now depend on `game_assets`, so the three copies into one output folder run one after another (a parallel build could fail with "Permission denied").
+- Two comments in `application.hpp` named `core::FormatSummary` and `core::FrameCsvHeader`, which moved to `core::detail` in 0.22.0.
+
 ## [0.22.0] - 2026-12-18
 
 ### Breaking changes for game projects
@@ -452,7 +459,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...HEAD
+[0.22.1]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.19.0...v0.20.0
