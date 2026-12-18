@@ -42,7 +42,7 @@ namespace engine::core
 {
 	inline constexpr std::uint32_t kPackVersion = 1;
 
-	// The format's internals (Internal, docs/api-stability.md). The old names in engine::core forward for one release.
+	// The format's internals (Internal, docs/api-stability.md).
 	namespace detail
 	{
 		inline constexpr std::size_t kPackHeaderBytes = 48;
@@ -51,16 +51,6 @@ namespace engine::core
 		inline constexpr std::uint32_t kPackFlagEncrypted = 1;
 		inline constexpr std::size_t kPackSealOverhead = 24 + 16; // nonce and tag in front of each sealed piece
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline constexpr std::size_t kPackHeaderBytes = detail::kPackHeaderBytes;
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline constexpr std::uint32_t kPackMaxEntries = detail::kPackMaxEntries;
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline constexpr std::size_t kPackMaxPathBytes = detail::kPackMaxPathBytes;
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline constexpr std::uint32_t kPackFlagEncrypted = detail::kPackFlagEncrypted;
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]]
-	inline constexpr std::size_t kPackSealOverhead = detail::kPackSealOverhead;
 
 	// A pack's secret: 32 bytes and a number that says which key it is (not secret, never 0), so a game can tell that a
 	// pack was made for another key and so keys can change between versions.
@@ -96,21 +86,6 @@ namespace engine::core
 		[[nodiscard]] std::optional<std::string> PackPathOf(const std::filesystem::path& file,
 		                                                    const std::filesystem::path& root);
 	} // namespace detail
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline std::uint32_t Crc32(std::span<const unsigned char> bytes) noexcept
-	{
-		return detail::Crc32(bytes);
-	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline bool IsValidPackPath(std::string_view text) noexcept
-	{
-		return detail::IsValidPackPath(text);
-	}
-	[[deprecated("moved to engine::core::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline std::optional<std::string> PackPathOf(const std::filesystem::path& file, const std::filesystem::path& root)
-	{
-		return detail::PackPathOf(file, root);
-	}
 
 	// Collects files and writes a pack. The same files always give the same bytes.
 	class PackWriter

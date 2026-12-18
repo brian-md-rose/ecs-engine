@@ -10,7 +10,7 @@ namespace engine::ecs
 
 namespace engine::graphics
 {
-	// Render-order plumbing (Internal, docs/api-stability.md). The old names in engine::graphics forward for one release.
+	// Render-order plumbing (Internal, docs/api-stability.md).
 	namespace detail
 	{
 		// What an entity inherits from itself and its ancestors (through ecs::Parent): ScreenSpace if any
@@ -30,15 +30,4 @@ namespace engine::graphics
 		// The part of a and b that both cover; empty (zero size) if they don't meet.
 		[[nodiscard]] PixelRect Intersect(const PixelRect& a, const PixelRect& b);
 	} // namespace detail
-	using Ancestry [[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] = detail::Ancestry;
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline detail::Ancestry ResolveAncestry(ecs::Registry& registry, ecs::Entity entity)
-	{
-		return detail::ResolveAncestry(registry, entity);
-	}
-	[[deprecated("moved to engine::graphics::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline PixelRect Intersect(const PixelRect& a, const PixelRect& b)
-	{
-		return detail::Intersect(a, b);
-	}
 } // namespace engine::graphics

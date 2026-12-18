@@ -120,7 +120,7 @@ namespace engine::audio
 	// NaN is no movement). Never overshoots.
 	[[nodiscard]] float StepToward(float current, float target, float maxDelta) noexcept;
 
-	// Mixer maths, Internal (docs/api-stability.md). The old names in engine::audio forward for one release.
+	// Mixer maths, Internal (docs/api-stability.md).
 	namespace detail
 	{
 		// A volume is kept between 0 and 1; anything else (including NaN) becomes 0 or 1 rather than going on to SDL.
@@ -174,27 +174,4 @@ namespace engine::audio
 	[[nodiscard]] float EqualPowerFade(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept;
 
 	// Forwarders for the names that moved into detail.
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline float ClampVolume(float volume) noexcept
-	{
-		return detail::ClampVolume(volume);
-	}
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline float PitchRatio(float pitchVariance, float random) noexcept
-	{
-		return detail::PitchRatio(pitchVariance, random);
-	}
-	using CrossfadeGains
-	    [[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] =
-	        detail::CrossfadeGains;
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline detail::CrossfadeGains Crossfade(float t) noexcept
-	{
-		return detail::Crossfade(t);
-	}
-	[[deprecated("moved to engine::audio::detail (Internal); removed in the next minor release")]] [[nodiscard]]
-	inline float FadeGain(float from, float to, std::uint64_t elapsed, std::uint64_t total) noexcept
-	{
-		return detail::FadeGain(from, to, elapsed, total);
-	}
 } // namespace engine::audio
