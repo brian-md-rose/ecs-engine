@@ -25,6 +25,7 @@
 #include "grid/gridactor.hpp"
 #include "grid/wander.hpp"
 #include "maps/maps.hpp"
+#include "maps/portals.hpp"
 #include "tilemap/tilemap.hpp"
 #include "ui/ninepatch.hpp"
 #include "ui/ui.hpp"
@@ -271,6 +272,15 @@ namespace engine::ecs
 		    .Field("toRow", &maps::Warp::toRow)
 		    .EnumField("toFacing", &maps::Warp::toFacing, facingNames)
 		    .Field("toSpawn", &maps::Warp::toSpawn, {.tooltip = "a SpawnPoint name in the target map; overrides toColumn and toRow"});
+		types.Register<maps::Portal>("Portal")
+		    .Field("width", &maps::Portal::width, {.tooltip = "world pixels; the top-left is the entity's Transform"})
+		    .Field("height", &maps::Portal::height)
+		    .Field("toMap", &maps::Portal::toMap)
+		    .Field("toSpawn", &maps::Portal::toSpawn, {.tooltip = "a FreeSpawn name in the target map"});
+		types.Register<maps::FreeSpawn>("FreeSpawn")
+		    .Field("name", &maps::FreeSpawn::name, {.tooltip = "where a body arrives; the position is the entity's Transform"})
+		    .Field("facing", &maps::FreeSpawn::facing, {.tooltip = "1 right, -1 left; the game uses it"});
+		types.RegisterTag<maps::PortalTrigger>("PortalTrigger");
 		types.Register<maps::SpawnPoint>("SpawnPoint")
 		    .Field("name", &maps::SpawnPoint::name)
 		    .Field("column", &maps::SpawnPoint::column)
