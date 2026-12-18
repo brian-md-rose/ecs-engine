@@ -82,7 +82,8 @@ namespace engine::collision
 				waters.push_back({entity, {at.position.x, at.position.y, zone.width, zone.height}, zone});
 		});
 		// A body in overlapping zones takes the first in scene order, not whichever the pool lists first.
-		std::sort(waters.begin(), waters.end(), [&](const Water& a, const Water& b)
+		if (waters.size() > 1)
+			std::sort(waters.begin(), waters.end(), [&](const Water& a, const Water& b)
 		{
 			return ecs::SceneOrderLess(registry, a.entity, b.entity);
 		});

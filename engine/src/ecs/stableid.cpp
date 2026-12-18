@@ -1,6 +1,7 @@
 #include "ecs/stableid.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <unordered_set>
 #include <vector>
 
@@ -103,8 +104,14 @@ namespace engine::ecs
 		const bool hasB = idB != nullptr && idB->value > 0;
 		if (hasA != hasB) return hasA;
 		if (hasA && idA->value != idB->value) return idA->value < idB->value;
-		const graphics::Transform* atA = registry.TryGetComponent<graphics::Transform>(a);
-		const graphics::Transform* atB = registry.TryGetComponent<graphics::Transform>(b);
+		// A Transform with a NaN or infinite position counts as having none, so the order stays a strict weak ordering.
+		const auto placed = [&](const Entity entity) -> const graphics::Transform*
+		{
+			const graphics::Transform* at = registry.TryGetComponent<graphics::Transform>(entity);
+			return at != nullptr && std::isfinite(at->position.x) && std::isfinite(at->position.y) ? at : nullptr;
+		};
+		const graphics::Transform* atA = placed(a);
+		const graphics::Transform* atB = placed(b);
 		if (!hasA && (atA != nullptr) != (atB != nullptr)) return atA != nullptr;
 		if (!hasA && atA != nullptr)
 		{
