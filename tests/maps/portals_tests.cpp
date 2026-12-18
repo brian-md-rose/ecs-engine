@@ -1,9 +1,12 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include <cstdint>
+
 #include "collision/colliders.hpp"
 #include "collision/physics.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
+#include "ecs/stableid.hpp"
 #include "ecs/world.hpp"
 #include "graphics/interpolation.hpp"
 #include "maps/portals.hpp"
@@ -129,4 +132,67 @@ TEST_CASE("FirstFreeSpawn, a missing spawn name and a body on the portal's edge"
 	CHECK(TouchedPortal(r).has_value()); // the top-left edge is inside
 	r.GetComponent<graphics::Transform>(point).position = {110, 5};
 	CHECK_FALSE(TouchedPortal(r).has_value()); // the right edge is outside
+}
+
+namespace
+{
+	// Entities made after a destroy reuse its number, so the same room built a second time lists its entities in a
+	// different order. Builds two spawns so the one meant to be first has the HIGHER entity number.
+	void AddSpawnsAfterIdReuse(ecs::Registry& r, std::int64_t firstId, std::int64_t secondId)
+	{
+		const ecs::Entity filler = r.Create();
+		const ecs::Entity later = r.Create(); // number 1
+		r.Destroy(filler);
+		const ecs::Entity earlier = r.Create(); // reuses number 0
+		REQUIRE(earlier.id < later.id);
+		// `later` is meant to come first; it has the higher number.
+		r.Add<graphics::Transform>(later, graphics::Transform{.position = {10, 10}});
+		r.Add<FreeSpawn>(later, FreeSpawn{.name = "door", .facing = 1});
+		r.Add<graphics::Transform>(earlier, graphics::Transform{.position = {200, 50}});
+		r.Add<FreeSpawn>(earlier, FreeSpawn{.name = "door", .facing = -1});
+		if (firstId > 0)
+		{
+			r.Add<ecs::StableId>(later, ecs::StableId{firstId});
+			r.Add<ecs::StableId>(earlier, ecs::StableId{secondId});
+		}
+	}
+} // namespace
+
+TEST_CASE("Spawn lookups do not depend on entity numbers after ids are reused", "[maps][portals][determinism]")
+{
+	SECTION("by StableId")
+	{
+		ecs::Registry r;
+		AddSpawnsAfterIdReuse(r, 1, 2);
+		CHECK(FirstFreeSpawn(r)->position.x == 10.0f);
+		CHECK(FindFreeSpawn(r, "door")->position.x == 10.0f);
+	}
+	SECTION("without ids, by position (top, then left)")
+	{
+		ecs::Registry r;
+		AddSpawnsAfterIdReuse(r, 0, 0);
+		CHECK(FirstFreeSpawn(r)->position.x == 10.0f);
+		CHECK(FindFreeSpawn(r, "door")->facing == 1);
+	}
+	SECTION("a StableId beats position")
+	{
+		ecs::Registry r;
+		AddSpawnsAfterIdReuse(r, 9, 3); // the spawn at (200, 50) now has the lower id
+		CHECK(FirstFreeSpawn(r)->position.x == 200.0f);
+	}
+}
+
+TEST_CASE("TouchedPortal picks the same portal whatever the entity numbers", "[maps][portals][determinism]")
+{
+	ecs::Registry r;
+	const ecs::Entity filler = r.Create();
+	const ecs::Entity high = AddPortal(r, {0, 0}, 20, 20, "north", "s"); // number 1
+	r.Destroy(filler);
+	const ecs::Entity low = AddPortal(r, {0, 5}, 20, 20, "south", "s"); // reuses number 0
+	REQUIRE(low.id < high.id);
+	AddPlayer(r, {5, 6}); // touches both
+	CHECK(TouchedPortal(r)->map == "north");
+	r.Add<ecs::StableId>(low, ecs::StableId{1});
+	r.Add<ecs::StableId>(high, ecs::StableId{2});
+	CHECK(TouchedPortal(r)->map == "south");
 }

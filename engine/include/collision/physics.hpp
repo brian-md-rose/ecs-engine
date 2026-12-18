@@ -56,7 +56,7 @@ namespace engine::collision
 	// Component: a rectangle of water (or mud, or anything slow). The entity's Transform position is the top-left;
 	// width and height are world pixels. A body whose centre is inside it falls and moves differently: gravity is
 	// times gravityScale, drag is added to the body's own, and speed is capped at maxSpeed. Registered for scenes as
-	// "WaterZone". Where zones overlap, the first by entity order applies.
+	// "WaterZone". Where zones overlap, the first in scene order (ecs::SceneOrderLess: lowest StableId, else top-left) applies.
 	struct WaterZone
 	{
 		float width = 0.0f;
@@ -95,7 +95,7 @@ namespace engine::collision
 	};
 
 	// For a body that is not a PhysicsSystem body (a plain Body stepped by your own code): the water zone whose area
-	// holds the centre of `box`, first by entity order, with how much of the box is inside it. nullopt if none. Zones
+	// holds the centre of `box`, first in scene order (see ecs::SceneOrderLess), with how much of the box is inside it. nullopt if none. Zones
 	// are read each call, so a zone whose Transform y or height changes every frame (a room that floods) is followed.
 	[[nodiscard]] std::optional<WaterHit> FindWaterZone(const ecs::Registry& registry, const PixelBox& box);
 

@@ -192,6 +192,14 @@ namespace engine::ecs
 			return pool != nullptr && pool->HasComponent(entity) ? &pool->GetComponent(entity) : nullptr;
 		}
 
+		// The entities that have a T, in no particular order (the pool reorders when entities are removed). Valid until the
+		// next structural change. For a lookup that must not depend on that order, use SceneOrderLess (ecs/stableid.hpp).
+		template <Component T> std::span<const Entity> EntitiesOf() const
+		{
+			const ComponentPool<T>* pool = FindPool<T>();
+			return pool != nullptr ? pool->Entities() : std::span<const Entity>{};
+		}
+
 		template <Component T> bool HasComponent(Entity entity) const
 		{
 			const ComponentPool<T>* pool = FindPool<T>();

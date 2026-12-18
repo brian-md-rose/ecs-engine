@@ -27,7 +27,7 @@ namespace engine::graphics
 		float transition = -1.0f;
 	};
 
-	// Clears `zones` and adds a zone for every entity with a RoomZone and a Transform, in entity order. If
+	// Clears `zones` and adds a zone for every entity with a RoomZone and a Transform, in scene order (ecs::SceneOrderLess, so the order does not depend on entity numbers). If
 	// `entities` is given, it is filled with the entity of each added zone, so zone index i is entities[i].
 	// Returns how many zones were added. Rebuilding drops the current room (the next Update picks one with no
 	// glide), so call it when rooms load or unload and then CameraZones::Snap the target.

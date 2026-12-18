@@ -31,7 +31,7 @@ Not here yet: bodies pushing each other, mass, and friction on the ground.
 A `WaterZone` (width, height; the entity's Transform is the top-left) changes how bodies move while their centre is
 inside it: gravity is times `gravityScale` (default 0.25; 0 floats), `drag` is added to the body's own (default 3), and
 `maxSpeed` caps the speed (0 for no extra cap). It works for any `Velocity` + `RigidBody`, with or without a
-`Collider`, and the first zone in entity order wins where they overlap. A body that also has a `Submerged`
+`Collider`, and the first zone in scene order wins (lowest `StableId`, else top-left; not entity number) where they overlap. A body that also has a `Submerged`
 component gets `inWater` and `depth` (the share of its collider under the zone, 0 to 1) each step, so the game can
 switch to swim controls, or lower its jump, without testing boxes itself. Zones are registered for scenes as
 `WaterZone`; `Submerged` is runtime only. Swimming itself (stroke and surfacing) is the game's, using `Velocity`.

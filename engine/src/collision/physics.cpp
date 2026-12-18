@@ -7,6 +7,7 @@
 #include "collision/colliders.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scheduler.hpp"
+#include "ecs/stableid.hpp"
 #include "ecs/world.hpp"
 #include "graphics/transform.hpp"
 
@@ -69,15 +70,21 @@ namespace engine::collision
 
 		struct Water
 		{
+			ecs::Entity entity;
 			Box area;
 			WaterZone zone;
 		};
 		std::vector<Water> waters;
 		registry.Each<graphics::Transform, WaterZone>(
-		    [&](ecs::Entity, const graphics::Transform& at, const WaterZone& zone)
+		    [&](ecs::Entity entity, const graphics::Transform& at, const WaterZone& zone)
 		{
 			if (zone.width > 0.0f && zone.height > 0.0f)
-				waters.push_back({{at.position.x, at.position.y, zone.width, zone.height}, zone});
+				waters.push_back({entity, {at.position.x, at.position.y, zone.width, zone.height}, zone});
+		});
+		// A body in overlapping zones takes the first in scene order, not whichever the pool lists first.
+		std::sort(waters.begin(), waters.end(), [&](const Water& a, const Water& b)
+		{
+			return ecs::SceneOrderLess(registry, a.entity, b.entity);
 		});
 
 		registry.Each<graphics::Transform, Velocity, RigidBody, ecs::Optional<Collider>, ecs::Optional<BodyContacts>,
@@ -196,15 +203,19 @@ namespace engine::collision
 		const float bottom = static_cast<float>(box.Bottom());
 		const float centreX = static_cast<float>(box.x) + static_cast<float>(box.w) * 0.5f;
 		const float centreY = (top + bottom) * 0.5f;
-		for (const ecs::Entity entity : registry.AllEntities())
+		std::optional<WaterHit> found;
+		for (const ecs::Entity entity : registry.EntitiesOf<WaterZone>())
 		{
 			const WaterZone* zone = registry.TryGetComponent<WaterZone>(entity);
 			const graphics::Transform* at = registry.TryGetComponent<graphics::Transform>(entity);
 			if (zone == nullptr || at == nullptr || !(zone->width > 0.0f) || !(zone->height > 0.0f)) continue;
 			const float left = at->position.x;
 			const float zoneTop = at->position.y;
-			if (centreX < left || centreX >= left + zone->width || centreY < zoneTop || centreY >= zoneTop + zone->height)
+			if (centreX < left || centreX >= left + zone->width || centreY < zoneTop ||
+			    centreY >= zoneTop + zone->height)
 				continue;
+			// Overlapping zones: the first in scene order wins, not the lowest entity number.
+			if (found.has_value() && !ecs::SceneOrderLess(registry, entity, found->entity)) continue;
 			WaterHit hit;
 			hit.entity = entity;
 			hit.zone = *zone;
@@ -214,8 +225,8 @@ namespace engine::collision
 				const float overlap = std::min(bottom, zoneTop + zone->height) - std::max(top, zoneTop);
 				hit.depth = std::clamp(overlap / static_cast<float>(box.h), 0.0f, 1.0f);
 			}
-			return hit;
+			found = hit;
 		}
-		return std::nullopt;
+		return found;
 	}
 } // namespace engine::collision

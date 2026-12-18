@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "ecs/registry.hpp"
+#include "ecs/stableid.hpp"
 #include "graphics/roomzone.hpp"
 
 using namespace engine;
@@ -52,4 +53,22 @@ TEST_CASE("BuildCameraZones replaces the earlier zones after a room goes", "[gra
 	CHECK(BuildCameraZones(registry, zones) == 1);
 	CHECK(zones.Count() == 1);
 	CHECK_FALSE(zones.Current().has_value());
+}
+
+TEST_CASE("BuildCameraZones order does not depend on entity numbers", "[graphics][camera][zones][determinism]")
+{
+	ecs::Registry registry;
+	const ecs::Entity filler = registry.Create();
+	const ecs::Entity right = AddRoom(registry, {640, 0}, 320, 180); // number 1
+	registry.Destroy(filler);
+	const ecs::Entity left = AddRoom(registry, {0, 0}, 640, 360); // reuses number 0
+	REQUIRE(left.id < right.id);
+	registry.Add<ecs::StableId>(right, ecs::StableId{1});
+	registry.Add<ecs::StableId>(left, ecs::StableId{2});
+
+	CameraZones zones;
+	std::vector<ecs::Entity> rooms;
+	REQUIRE(BuildCameraZones(registry, zones, &rooms) == 2);
+	CHECK(rooms[0] == right); // lowest StableId first, though it has the higher entity number
+	CHECK(rooms[1] == left);
 }

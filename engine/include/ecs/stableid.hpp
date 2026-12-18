@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 #include <span>
+#include <vector>
 
 #include "ecs/registry.hpp"
 
@@ -43,4 +44,14 @@ namespace engine::ecs
 	// For copies and pasted entities: gives each of `entities` that has a StableId a new id if it is 0 or if an
 	// entity outside `entities` has the same one. Returns how many were changed.
 	std::size_t RenumberStableIds(Registry& registry, std::span<const Entity> entities);
+	// A fixed order for "the first one" lookups (the first spawn, the first portal touched, the water zone that
+	// applies). Entity numbers are reused after a destroy, so the order of entities in the registry differs between
+	// loading a room the first time and the second; this order does not. a comes before b when: it has a StableId and b
+	// has none, or both do and a's is smaller; else (neither has one) when its Transform is higher, then further left;
+	// else (no Transform on one or both, or the same place) by entity id, the one fallback that can change with reuse.
+	// Give entities you look up a StableId (the editor does) or distinct positions to be fully independent of reuse.
+	[[nodiscard]] bool SceneOrderLess(const Registry& registry, Entity a, Entity b);
+
+	// `entities` sorted by SceneOrderLess.
+	[[nodiscard]] std::vector<Entity> InSceneOrder(const Registry& registry, std::span<const Entity> entities);
 } // namespace engine::ecs
