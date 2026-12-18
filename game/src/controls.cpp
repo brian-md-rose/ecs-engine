@@ -13,7 +13,7 @@ namespace game
 		using engine::input::Key;
 
 		constexpr std::array<const char*, kActionCount> kActionNames = {
-		    "MoveUp", "MoveDown", "MoveLeft", "MoveRight", "Pause", "Confirm", "ToggleStressTest"};
+		    {"MoveUp", "MoveDown", "MoveLeft", "MoveRight", "Pause", "Confirm", "ToggleStressTest"}};
 
 		engine::input::ActionId Id(Action action)
 		{

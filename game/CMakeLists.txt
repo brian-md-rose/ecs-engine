@@ -101,7 +101,9 @@ if(ENGINE_BUILD_EDITOR)
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tangle_run_editor>/assets
         VERBATIM)
+    # All asset targets copy into the same output folder: run them one after another, never in parallel.
     add_dependencies(tangle_run_editor tangle_run_editor_assets)
+    add_dependencies(tangle_run_editor_assets game_assets)
     if(WIN32)
         target_sources(tangle_run_editor PRIVATE ${APP_ICON_RC})
     endif()
@@ -120,6 +122,10 @@ if(TARGET engine_devui)
             ${CMAKE_CURRENT_SOURCE_DIR}/assets $<TARGET_FILE_DIR:tangle_run_devui>/assets
         VERBATIM)
     add_dependencies(tangle_run_devui tangle_run_devui_assets)
+    add_dependencies(tangle_run_devui_assets game_assets)
+    if(TARGET tangle_run_editor_assets)
+        add_dependencies(tangle_run_devui_assets tangle_run_editor_assets)
+    endif()
     if(WIN32)
         target_sources(tangle_run_devui PRIVATE ${APP_ICON_RC})
     endif()
