@@ -97,6 +97,11 @@ namespace engine::scripting
 		entityType["Set"] = [this](const EntityRef& self, const std::string& name, const sol::object& fields)
 		{
 			if (!self.IsValid() || fields.get_type() != sol::type::table) return false;
+			if (name == "Parent")
+			{
+				core::LogError("[LUA ERROR] Set: use SetParent to change an entity's parent");
+				return false;
+			}
 			return QueueAdd(self.entity, name, &fields, PendingOp::Kind::MergeComponent);
 		};
 	}

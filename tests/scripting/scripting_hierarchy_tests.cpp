@@ -142,7 +142,7 @@ TEST_CASE("Set cannot write an entity-valued component, and Get on one returns n
 		function S:OnFixedUpdate()
 			if done then return end
 			done = true
-			queued = self.entity:Set("Parent", {entity = 1})   -- accepted for queuing, refused when applied
+			queued = self.entity:Set("Parent", {entity = 1})   -- refused: use SetParent
 			got = self.entity:Get("Parent")
 		end
 		return S
@@ -152,7 +152,7 @@ TEST_CASE("Set cannot write an entity-valued component, and Get on one returns n
 	rig.world.registry.Add<ecs::Parent>(entity, ecs::Parent{other});
 	rig.Update();
 	rig.Update();
-	CHECK(rig.Lua()["queued"].get<bool>());
+	CHECK_FALSE(rig.Lua()["queued"].get<bool>());
 	CHECK(rig.Lua()["got"].get_type() != sol::type::table);
 	CHECK(rig.world.registry.GetComponent<ecs::Parent>(entity).entity == other); // unchanged
 }
@@ -179,4 +179,27 @@ TEST_CASE("SetParent to a parent destroyed before the flush leaves the old paren
 	rig.Update();
 	REQUIRE(rig.world.registry.HasComponent<ecs::Parent>(entity));
 	CHECK(rig.world.registry.GetComponent<ecs::Parent>(entity).entity == oldParent);
+}
+
+TEST_CASE("Set with a partial table adds a missing component with defaults for the rest", "[scripting][hierarchy]")
+{
+	Rig rig;
+	rig.source.Put("a.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if done then return end
+			done = true
+			other = World.Find("other")
+			ok = other:Set("Transform", {position = {x = 4}})
+		end
+		return S
+	)");
+	(void)rig.Script("a.lua", "a");
+	const ecs::Entity other = rig.world.registry.Create();
+	rig.world.registry.Add<ecs::Name>(other, ecs::Name{"other"});
+	rig.Update();
+	CHECK(rig.Lua()["ok"].get<bool>());
+	REQUIRE(rig.world.registry.HasComponent<graphics::Transform>(other));
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(other).position.x == 4.0f);
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(other).position.y == 0.0f);
 }
