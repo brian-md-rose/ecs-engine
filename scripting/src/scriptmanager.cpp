@@ -1,5 +1,7 @@
 #include "scripting/scriptmanager.hpp"
 
+#include "entityref.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -25,46 +27,7 @@ namespace engine::scripting
 {
 	namespace
 	{
-		// What Lua sees of an entity: a generation-checked handle. It never owns the entity, and every
-		// call checks that the entity is still alive, so a stale reference fails safely.
-		struct EntityRef
-		{
-			ecs::World* world = nullptr;
-			ecs::Entity entity = ecs::Entity::Null;
-			const bool* closing = nullptr; // the owning manager's shutdown flag
-
-			[[nodiscard]] bool IsValid() const { return world != nullptr && world->registry.IsAlive(entity); }
-			void Destroy() const
-			{
-				// Deferred: the entity goes when the phase's commands are applied, not mid-callback.
-				if (IsValid() && !*closing) world->commands.Destroy(entity);
-			}
-			[[nodiscard]] bool HasTransform() const
-			{
-				return IsValid() && world->registry.HasComponent<graphics::Transform>(entity);
-			}
-			[[nodiscard]] float X() const
-			{
-				if (!HasTransform()) return 0;
-				return world->registry.GetComponent<graphics::Transform>(entity).position.x;
-			}
-			[[nodiscard]] float Y() const
-			{
-				if (!HasTransform()) return 0;
-				return world->registry.GetComponent<graphics::Transform>(entity).position.y;
-			}
-			[[nodiscard]] bool SetPosition(float x, float y) const
-			{
-				if (!HasTransform()) return false;
-				graphics::Transform& transform = world->registry.GetComponent<graphics::Transform>(entity);
-				transform.position = {x, y};
-				return true;
-			}
-			[[nodiscard]] bool Equals(const EntityRef& other) const
-			{
-				return entity.id == other.entity.id && entity.generation == other.entity.generation;
-			}
-		};
+		using detail::EntityRef;
 
 
 		// Entity references never appear in script-built components: a handle has no id in a file. A field of type
@@ -454,6 +417,8 @@ namespace engine::scripting
 			return currentInput != nullptr && key && currentInput->keyboard.WasPressed(*key);
 		});
 		lua["Input"] = std::move(keys);
+		BindInputApi();
+		BindRandomApi();
 
 		sol::table script = lua.create_table();
 		script["ApiVersion"] = kScriptApiVersion;
@@ -609,6 +574,7 @@ namespace engine::scripting
 			pendingOps.push_back(std::move(op));
 			return true;
 		});
+		BindQueryApi(worldApi);
 		lua["World"] = std::move(worldApi);
 	}
 
@@ -690,6 +656,8 @@ namespace engine::scripting
 		entry.asset = asset;
 		const sol::object collision = entry.table.get<sol::object>("OnCollision");
 		entry.collides = collision.is<sol::function>();
+		entry.enters = entry.table.get<sol::object>("OnCollisionEnter").is<sol::function>();
+		entry.exits = entry.table.get<sol::object>("OnCollisionExit").is<sol::function>();
 		return entry;
 	}
 
@@ -993,27 +961,55 @@ namespace engine::scripting
 
 	void ScriptManager::DeliverCollisions()
 	{
+		auto ready = [](const Instance& instance)
+		{
+			return !instance.failed && instance.active && instance.started;
+		};
 		bool anyListener = false;
 		for (const auto& [entity, instance] : instances)
-			anyListener = anyListener || (instance.collides && !instance.failed && instance.active && instance.started);
-		if (!anyListener) return;
+			anyListener = anyListener || (ready(instance) && (instance.collides || instance.enters || instance.exits));
+		if (!anyListener)
+		{
+			touching.clear();
+			return;
+		}
 
 		colliders.Collect(world->registry);
 		colliders.SortByEntity(); // the same entities always report in the same order
 		collision::QueryStats stats;
+		const std::unordered_set<Touch, TouchHash> before(touching.begin(), touching.end());
+		std::vector<Touch> now; // pairs reported this step, to an instance that wants enter or exit
 		auto notify = [&](ecs::Entity self, ecs::Entity other)
 		{
 			const auto found = instances.find(self);
 			if (found == instances.end()) return;
 			Instance& instance = found->second;
-			if (!instance.collides || instance.failed || !instance.active || !instance.started) return;
-			Invoke(self, instance, "OnCollision", EntityRef{world, other, &closing});
+			if (!ready(instance)) return;
+			if (instance.enters || instance.exits)
+			{
+				now.push_back({self, other});
+				if (instance.enters && !before.contains({self, other}))
+					Invoke(self, instance, "OnCollisionEnter", EntityRef{world, other, &closing});
+			}
+			if (instance.collides) Invoke(self, instance, "OnCollision", EntityRef{world, other, &closing});
 		};
 		colliders.ForEachOverlap(collision::kAllLayers, collision::kAllLayers, stats, [&](ecs::Entity a, ecs::Entity b)
 		{
 			notify(a, b);
 			notify(b, a);
 		});
+
+		// Exit: touching last step, not this one. Only to an instance that is still there and ready, and `other` may
+		// be gone by now (its handle then reports IsValid false).
+		const std::unordered_set<Touch, TouchHash> after(now.begin(), now.end());
+		for (const Touch& touch : touching)
+		{
+			if (after.contains(touch)) continue;
+			const auto found = instances.find(touch.self);
+			if (found == instances.end() || !ready(found->second) || !found->second.exits) continue;
+			Invoke(touch.self, found->second, "OnCollisionExit", EntityRef{world, touch.other, &closing});
+		}
+		touching = std::move(now);
 	}
 
 	void ScriptManager::RemoveOwned(ecs::Entity owner)
