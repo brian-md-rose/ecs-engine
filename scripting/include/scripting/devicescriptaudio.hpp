@@ -2,6 +2,7 @@
 
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "audio/audiodevice.hpp"
 #include "audio/soundfile.hpp"
@@ -21,7 +22,7 @@ namespace engine::scripting
 	{
 		audio::AudioDevice* device;
 		std::unordered_map<std::string, audio::Sound> sounds;
-		std::unordered_map<std::string, bool> failed;
+		std::unordered_set<std::string> failed;
 
 		// nullptr for a sound that can't be loaded.
 		const audio::Sound* Find(const std::string& asset)
@@ -37,7 +38,7 @@ namespace engine::scripting
 				error = loaded.error;
 			}
 			core::LogError("[LUA ERROR] Audio: " + asset + ": " + error);
-			failed.emplace(asset, true);
+			failed.insert(asset);
 			return nullptr;
 		}
 

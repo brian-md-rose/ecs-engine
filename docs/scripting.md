@@ -121,7 +121,7 @@ scripting::DeviceScriptAudio scriptAudio{device};
 world.resources.Get<scripting::ScriptManager>().SetAudio(&scriptAudio); // must outlive its use
 ```
 
-Sounds are read through the AssetSource on first use (so from a pack too), kept, and a file that can't be read is logged once. Music goes to `AudioDevice::PlayMusic` as a file path. Without `SetAudio`, `Audio.IsAvailable()` is false and the other calls do nothing.
+Sounds are read through the AssetSource on first use (so from a pack too), kept, and a file that can't be read is logged once. Music goes to `AudioDevice::PlayMusic` as a file path. Without `SetAudio`, `Audio.IsAvailable()` is false and the other calls do nothing. The `ScriptAudio` must outlive the manager's use of it: the manager's destructor runs `OnDestroy` scripts, which may call `Audio`, so destroy the manager first or call `SetAudio(nullptr)` before the bridge goes.
 
 - `Audio.Play(asset, options)` returns a `Voice` or nil (nothing started: missing file, refused by a limit, no device). Options: `bus` (`"Music"`, `"Sfx"` (default), `"Ui"`, `"Jingle"`, `"Voice"`), `volume`, `pitchVariance`, `priority`, `maxInstances`, `cooldown` (seconds), `loop`, `limitKey`, with the meanings of `audio::PlayOptions`. A bad value falls back to the default, and an unknown bus name refuses the call.
 - `voice:Stop(fadeSeconds)`, `voice:Fade(level, seconds)`, `voice:IsPlaying()`.

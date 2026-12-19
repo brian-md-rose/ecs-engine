@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
@@ -14,6 +15,21 @@
 #include "scripting/scriptmanager.hpp"
 
 using namespace engine;
+
+namespace
+{
+	// Chosen before main, so SDL has not looked for an audio driver yet. The dummy driver plays nothing, so the
+	// machine needs no sound card (and the sanitizer job never probes ALSA).
+	[[maybe_unused]] const bool kDummyAudioChosen = []
+	{
+#ifdef _WIN32
+		_putenv_s("SDL_AUDIO_DRIVER", "dummy");
+#else
+		setenv("SDL_AUDIO_DRIVER", "dummy", 1);
+#endif
+		return true;
+	}();
+} // namespace
 
 namespace
 {
