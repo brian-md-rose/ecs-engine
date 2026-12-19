@@ -208,3 +208,20 @@ TEST_CASE("A tween started after Tween.StopAll still runs", "[scripting][game]")
 	rig.Update();
 	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == 10.0f);
 }
+
+TEST_CASE("Serving Scene.Load stops the running tweens", "[scripting][game]")
+{
+	Rig rig;
+	rig.source.Put("none.lua", "return {}");
+	const ecs::Entity entity = rig.Script("none.lua", "walker");
+	rig.Manager().SetSceneLoader([](const std::string&) { return true; });
+	CHECK(rig.Run(R"(
+		Tween.Position(World.Find('walker'), 100, 0, 4.0)
+		Scene.Load('next')
+	)"));
+	rig.Update(); // the tween moves once, then the scene request is served and ends it
+	const float after = rig.world.registry.GetComponent<graphics::Transform>(entity).position.x;
+	rig.Update();
+	rig.Update();
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == after);
+}

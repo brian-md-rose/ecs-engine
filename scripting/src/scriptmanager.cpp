@@ -786,6 +786,9 @@ namespace engine::scripting
 		{
 			const std::string scene = std::move(*pendingScene);
 			pendingScene.reset();
+			// A scene change ends the running tweens: their entities and callbacks belong to the old scene.
+			tweens.clear();
+			newTweens.clear();
 			const SceneLoader loader = sceneLoader;
 			if (!loader || !loader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
 		}
