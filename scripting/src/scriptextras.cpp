@@ -244,7 +244,7 @@ namespace engine::scripting
 			{
 				const sol::object value = weights.get<sol::object>(i);
 				const double number = value.get_type() == sol::type::number ? value.as<double>() : 0.0;
-				values.push_back(std::isfinite(number) ? static_cast<float>(number) : 0.0f);
+				values.push_back(std::isfinite(number) ? static_cast<float>(std::clamp(number, -3.0e38, 3.0e38)) : 0.0f);
 			}
 			if (values.empty()) return sol::nullopt;
 			return rng.PickWeighted(values) + 1;

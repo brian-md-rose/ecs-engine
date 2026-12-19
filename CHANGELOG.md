@@ -9,8 +9,6 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
-### Added
-- **More of the Lua API** (`engine::scripting`, Provisional, see [docs/scripting.md](docs/scripting.md)): `Input` gains pad buttons, sticks, triggers, mouse, last device and typed text; `OnCollisionEnter` / `OnCollisionExit` callbacks; `World.OverlapBox/OverlapCircle/OverlapPoint/Raycast/Layer`; and `Random` (`Unit`, `Range`, `Chance`, `Choice`, `Shuffle`, `Weighted`, `Seed`), backed by a seeded `core::Random` that C++ can reach with `ScriptManager::Rng()` / `SeedRandom()`. All additive, so `kScriptApiVersion` stays at 1.
 
 ### Added
 - **Lua can spawn and change entities** (`engine::scripting`, Provisional, see [docs/scripting.md](docs/scripting.md)): `World.Spawn{name, x, y, components}`, `World.SpawnPrefab(asset, x, y, onSpawn)` and `entity:Add/Remove/Has(componentName)` for any component registered in the world's `TypeRegistry`. Requests are queued and applied when the script system's registry loop ends (also after `OnCollision`), so they are safe inside `OnFixedUpdate`.

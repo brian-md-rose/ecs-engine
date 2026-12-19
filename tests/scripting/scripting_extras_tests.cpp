@@ -167,6 +167,7 @@ TEST_CASE("Random helpers stay in range and keep every element", "[scripting][ra
 		onlyThird = true
 		for i = 1, 200 do if Random.Weighted({ 0, 0, 5 }) ~= 3 then onlyThird = false end end
 		noWeights = Random.Weighted({})
+		huge = Random.Weighted({ 1e300, 0, -1e300 })
 		hugeRange = Random.Range(0, 1/0)
 	)"));
 	CHECK(rig.Lua()["inRange"].get<bool>());
@@ -178,6 +179,7 @@ TEST_CASE("Random helpers stay in range and keep every element", "[scripting][ra
 	CHECK(rig.Lua().get<sol::object>("emptyPick").get_type() == sol::type::lua_nil);
 	CHECK(rig.Lua()["onlyThird"].get<bool>());
 	CHECK(rig.Lua().get<sol::object>("noWeights").get_type() == sol::type::lua_nil);
+	CHECK(rig.Lua()["huge"].get<int>() == 1); // a weight beyond float range is clamped, not undefined
 	CHECK(rig.Lua().get<sol::object>("hugeRange").get_type() == sol::type::lua_nil);
 }
 
