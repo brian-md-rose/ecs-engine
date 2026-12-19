@@ -16,6 +16,7 @@
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
 #include "ecs/name.hpp"
+#include "ecs/particles.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scene.hpp"
 #include "ecs/typeregistry.hpp"
@@ -419,6 +420,7 @@ namespace engine::scripting
 		lua["Input"] = std::move(keys);
 		BindInputApi();
 		BindRandomApi();
+		BindEffectsApi();
 
 		sol::table script = lua.create_table();
 		script["ApiVersion"] = kScriptApiVersion;
@@ -879,7 +881,7 @@ namespace engine::scripting
 		std::vector<PendingOp> batch;
 		batch.swap(pendingOps);
 		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
-		if (types == nullptr) return;
+		// Component and prefab ops need the TypeRegistry; effect ops do not.
 		const NoEntityIds noIds;
 		ecs::Registry& registry = world->registry;
 
@@ -890,7 +892,7 @@ namespace engine::scripting
 			case PendingOp::Kind::AddComponent:
 			{
 				if (!registry.IsAlive(op.entity)) break;
-				const ecs::TypeInfo* info = types->Find(op.name);
+				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
 				if (info == nullptr) break;
 				ecs::Issues issues;
 				if (!info->Load(registry, op.entity, op.json, noIds, issues, op.name))
@@ -902,7 +904,7 @@ namespace engine::scripting
 			}
 			case PendingOp::Kind::RemoveComponent:
 			{
-				const ecs::TypeInfo* info = types->Find(op.name);
+				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
 				if (info != nullptr && registry.IsAlive(op.entity) && info->Has(registry, op.entity))
 					info->Remove(registry, op.entity);
 				break;
@@ -923,8 +925,24 @@ namespace engine::scripting
 				velocity->y = op.addToVelocity ? velocity->y + op.y : op.y;
 				break;
 			}
+			case PendingOp::Kind::ParticleBurst:
+			{
+				const auto* look = registry.TryGetComponent<ecs::ParticleEmitter>(op.look);
+				if (look == nullptr) break;
+				if (!world->resources.Has<ecs::ParticleSettings>())
+				{
+					core::LogError("[LUA ERROR] Particles.BurstAt: the game has no ParticleSettings resource");
+					break;
+				}
+				(void)ecs::BurstAt(*world, *look, {op.x, op.y}, op.count, op.owner);
+				break;
+			}
+			case PendingOp::Kind::ClearParticles:
+				(void)ecs::ClearParticles(registry);
+				break;
 			case PendingOp::Kind::Prefab:
 			{
+				if (types == nullptr) break;
 				const core::JsonResult parsed = core::LoadAssetJson(op.name);
 				if (!parsed.value)
 				{
