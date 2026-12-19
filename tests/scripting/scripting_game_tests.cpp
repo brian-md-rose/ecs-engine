@@ -192,3 +192,19 @@ TEST_CASE("Tween.StopAll is safe from inside a tween callback", "[scripting][gam
 	CHECK(rig.Lua()["calls"].get<int>() == afterFirst); // nothing runs after the stop
 	CHECK(rig.Lua()["other"].get_type() != sol::type::boolean);
 }
+
+TEST_CASE("A tween started after Tween.StopAll still runs", "[scripting][game]")
+{
+	Rig rig;
+	rig.source.Put("none.lua", "return {}");
+	const ecs::Entity entity = rig.Script("none.lua", "again");
+	CHECK(rig.Run(R"(
+		local e = World.Find('again')
+		Tween.Position(e, 100, 0, 1.0)
+		Tween.StopAll()
+		Tween.Position(e, 10, 0, 1.0)
+	)"));
+	rig.Update();
+	rig.Update();
+	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == 10.0f);
+}

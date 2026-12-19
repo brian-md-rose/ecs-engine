@@ -49,13 +49,15 @@ namespace engine::scripting
 		for (auto& added : newTweens) tweens.push_back(std::move(added));
 		newTweens.clear();
 		// By index: a callback that starts a tween adds to newTweens, never to this list.
+		ticking = true;
 		for (std::size_t i = 0; i < tweens.size() && !stopTweens; ++i) (void)tweens[i]->Update(dt);
+		ticking = false;
 		if (stopTweens)
 		{
-			// Tween.StopAll was called, perhaps from a callback: drop them now that none is running.
+			// Tween.StopAll was called from a callback: drop the running ones now that none is updating. Tweens
+			// started after the call wait in newTweens and are kept.
 			stopTweens = false;
 			tweens.clear();
-			newTweens.clear();
 			return;
 		}
 		std::erase_if(tweens, [](const std::unique_ptr<sequence::Sequencer>& tween) { return tween->Empty(); });
@@ -275,9 +277,10 @@ namespace engine::scripting
 		});
 		tween.set_function("StopAll", [this]
 		{
-			// Not cleared here: this may be called from a tween's own callback, while its Sequencer is updating.
-			stopTweens = true;
 			newTweens.clear();
+			// From a tween's own callback a Sequencer is updating, so the running ones are dropped after the pass.
+			if (ticking) stopTweens = true;
+			else tweens.clear();
 		});
 		lua["Tween"] = std::move(tween);
 
