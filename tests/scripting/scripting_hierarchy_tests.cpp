@@ -64,7 +64,9 @@ TEST_CASE("Entities can be parented, listed and unparented from a script", "[scr
 				local a, b = World.Find("a"), World.Find("b")
 				beforeNone = b:Parent() == nil
 				okSet = b:SetParent(a)
-				selfParent = a:SetParent(a)
+				selfParent = a:SetParent(a)   -- queued; refused when applied
+				badArg = b:SetParent(5)
+				badStr = b:SetParent("a")
 			elseif step == 1 then
 				step = 2
 				local a, b = World.Find("a"), World.Find("b")
@@ -90,6 +92,8 @@ TEST_CASE("Entities can be parented, listed and unparented from a script", "[scr
 	(void)a;
 	CHECK(rig.Lua()["beforeNone"].get<bool>());
 	CHECK(rig.Lua()["okSet"].get<bool>());
+	CHECK_FALSE(rig.Lua()["badArg"].get<bool>());
+	CHECK_FALSE(rig.Lua()["badStr"].get<bool>());
 	CHECK(rig.Lua()["parentName"].get<std::string>() == "a");
 	CHECK(rig.Lua()["kids"].get<int>() == 1);
 	CHECK_FALSE(rig.Lua()["aHasParent"].get<bool>()); // the cycle was refused

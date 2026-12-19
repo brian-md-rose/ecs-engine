@@ -1,5 +1,4 @@
 // Lua: entity hierarchy (Parent/Children/SetParent) and component field access (Get/Set).
-#include <cmath>
 #include <string>
 
 #include "core/log.hpp"
@@ -58,10 +57,17 @@ namespace engine::scripting
 			return result;
 		};
 		// Queued. nil (or no argument) removes the parent. An entity cannot become its own ancestor.
-		entityType["SetParent"] = [this](const EntityRef& self, sol::optional<EntityRef> parent)
+		entityType["SetParent"] = [this](const EntityRef& self, sol::stack_object argument)
 		{
 			if (!self.IsValid() || closing) return false;
-			if (parent && !parent->IsValid()) return false;
+			// Only a missing or nil argument unparents; anything else must be a live entity.
+			const bool none = argument.get_type() == sol::type::none || argument.get_type() == sol::type::lua_nil;
+			sol::optional<EntityRef> parent;
+			if (!none)
+			{
+				parent = argument.as<sol::optional<EntityRef>>();
+				if (!parent || !parent->IsValid()) return false;
+			}
 			PendingOp op;
 			op.kind = PendingOp::Kind::SetParent;
 			op.entity = self.entity;
