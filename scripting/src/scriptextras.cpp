@@ -315,7 +315,7 @@ namespace engine::scripting
 		worldApi.set_function(
 		    "Raycast",
 		    [this, collect, maskOf](float x, float y, float dx, float dy, float maxDistance,
-		                            sol::optional<double> mask) -> std::tuple<sol::object, sol::object, sol::object, sol::object>
+		                            sol::optional<double> mask, sol::optional<EntityRef> ignore) -> std::tuple<sol::object, sol::object, sol::object, sol::object>
 		    {
 			    const sol::object none = sol::make_object(state.Lua(), sol::lua_nil);
 			    const std::tuple<sol::object, sol::object, sol::object, sol::object> nothing{none, none, none, none};
@@ -332,6 +332,7 @@ namespace engine::scripting
 			    for (const collision::Item& item : queryColliders.Items())
 			    {
 				    if ((item.layer & layers) == 0) continue;
+				    if (ignore && queryColliders.EntityOf(item) == ignore->entity) continue;
 				    const collision::Box target = collision::BoundsOf(item.shape);
 				    const collision::SweepHit hit = collision::Sweep(ray, ux * maxDistance, uy * maxDistance, target);
 				    if (hit.hit && hit.time * maxDistance < best)

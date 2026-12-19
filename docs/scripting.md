@@ -148,7 +148,7 @@ Named input actions (`input::ActionMap`) are not bound: an action map is typed b
 
 - `OnCollisionEnter(other)` runs the first update a pair of colliders overlaps, `OnCollisionExit(other)` the first update they don't, and `OnCollision(other)` keeps running every update they do. A script that has none of the three costs nothing. Exit also runs when the other entity was destroyed; its handle then reports `IsValid() == false`. A script only gets events from the update it has started: a pair already overlapping when the script starts is reported as entering on its first update.
 - `World.OverlapBox(x, y, w, h [, mask])`, `World.OverlapCircle(x, y, r [, mask])` and `World.OverlapPoint(x, y [, mask])` return a list of the entities whose `Collider` overlaps, in entity order. `World.Layer(n)` is the bit for layer n (0 to 31), so a mask is `World.Layer(0) | World.Layer(3)`; the default mask is every layer.
-- `World.Raycast(x, y, dx, dy, maxDistance [, mask])` returns `entity, distance, hitX, hitY` for the first collider along the ray, or nil. Colliders are tested as boxes (a circle by its bounding box); a ray that starts inside one hits it at distance 0.
+- `World.Raycast(x, y, dx, dy, maxDistance [, mask [, ignore]])` returns `entity, distance, hitX, hitY` for the first collider along the ray, or nil. Colliders are tested as boxes (a circle by its bounding box); a ray that starts inside one hits it at distance 0, so pass your own entity as `ignore` (`World.Raycast(x, y, dx, dy, 100, nil, self.entity)`) to skip the collider you cast from.
 - Each query takes a snapshot of the world's colliders, so use them for the occasional question, not for every entity every update. Use `OnCollision` or C++ for broad checks.
 
 ### Random
