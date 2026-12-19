@@ -274,3 +274,19 @@ TEST_CASE("A script with only OnCollisionEnter still gets it", "[scripting][coll
 	rig.Update();
 	CHECK(rig.Lua()["hits"].get<int>() == 1);
 }
+
+TEST_CASE("A raycast that starts inside a collider hits it at distance 0, and the mask filters", "[scripting][collision]")
+{
+	Rig rig;
+	rig.Script("", 0, 0, true);
+	const ecs::Entity onLayer = rig.Script("", 50, 0, true);
+	rig.world.registry.GetComponent<collision::Collider>(onLayer).layer = 2;
+	CHECK(rig.Run(R"(
+		inside, d = World.Raycast(5, 5, 1, 0, 100)
+		masked, md = World.Raycast(-20, 5, 1, 0, 200, World.Layer(2))
+	)"));
+	CHECK(rig.Lua()["inside"].get<sol::object>().is<sol::userdata>());
+	CHECK(rig.Lua()["d"].get<float>() < 0.01f);
+	CHECK(rig.Lua()["md"].get<float>() > 69.9f); // skips the layer 0 box, hits the one at x = 50
+	CHECK(rig.Lua()["md"].get<float>() < 70.1f);
+}
