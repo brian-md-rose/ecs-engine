@@ -140,14 +140,16 @@ namespace engine::scripting
 		});
 		lua["Screen"] = std::move(screen);
 
-		// Particles. Both are queued, because they create or destroy entities (see PendingOp).
+		// Particles. BurstAt and Clear are queued, because they create or destroy entities (see PendingOp); Burst only
+		// writes a value on an existing emitter, so it applies at once.
 		sol::table particles = lua.create_table();
 		// Adds `count` to the entity's emitter, which spawns them on its next update.
 		particles.set_function("Burst", [this](const EntityRef& emitter, int count)
 		{
 			if (!emitter.IsValid() || count <= 0) return false;
+			if (!world->registry.HasComponent<ecs::ParticleEmitter>(emitter.entity)) return false;
 			ecs::Burst(world->registry, emitter.entity, count);
-			return world->registry.HasComponent<ecs::ParticleEmitter>(emitter.entity);
+			return true;
 		});
 		// Spawns `count` particles at x, y, looking like the ParticleEmitter on `look`; `owner` (optional) takes them
 		// with it when it is destroyed.
