@@ -241,7 +241,7 @@ namespace engine::scripting
 		});
 		// Value(from, to, seconds, ease, fn): calls fn(value) every update, the last time with `to`. An error in fn is
 		// logged and ends the calls.
-		tween.set_function("Value", [this, start](double from, double to, double seconds,
+		tween.set_function("Value", [start](double from, double to, double seconds,
 		                                          sol::optional<std::string> ease, sol::protected_function callback)
 		{
 			if (!callback.valid() || !std::isfinite(from + to)) return false;
