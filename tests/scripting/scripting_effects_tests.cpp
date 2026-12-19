@@ -1,3 +1,4 @@
+#include <limits>
 #include <string>
 
 #include <catch2/catch_test_macros.hpp>
@@ -120,7 +121,7 @@ TEST_CASE("Screen fades and flashes the fade resource", "[scripting][effects]")
 	CHECK(rig.Lua()["op"].get<float>() == 1.0f);
 	CHECK(fade.color.r == 255);
 	CHECK(fade.color.g == 0);
-	CHECK_FALSE(rig.Lua()["Screen"]["FadeOut"].get<sol::function>()(0 / 0.0).get<bool>());
+	CHECK_FALSE(rig.Lua()["Screen"]["FadeOut"].get<sol::function>()(std::numeric_limits<double>::quiet_NaN()).get<bool>());
 }
 
 TEST_CASE("Particles.Burst and BurstAt make particles; Clear removes them", "[scripting][effects]")
