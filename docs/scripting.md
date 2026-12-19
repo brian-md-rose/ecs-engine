@@ -106,7 +106,7 @@ local bullet = World.Spawn{
 
 The `Velocity`, `RigidBody`, `BodyContacts`, `Submerged` and `PhysicsWorld` of `collision/physics.hpp` (see [physics.md](physics.md)) are reachable from an entity handle. Units are world units per second.
 
-- `entity:VX()`, `entity:VY()` read the velocity (0 with none). `entity:SetVelocity(x, y)` and `entity:AddVelocity(dx, dy)` (an impulse) change it. If the entity has no `Velocity` it is added when the queue is applied; calling twice before then keeps only the last call's value.
+- `entity:VX()`, `entity:VY()` read the velocity (0 with none). `entity:SetVelocity(x, y)` and `entity:AddVelocity(dx, dy)` (an impulse) change it. If the entity has no `Velocity` it is added when the queue is applied; calls made before then are applied in order (`SetVelocity(5, 0)` then `AddVelocity(1, 0)` gives 6), but `VX()` still reads 0.
 - `entity:SetBody{gravityScale=, drag=, bounce=, maxSpeed=, collide=}` sets a `RigidBody`. On an entity that has one, only the fields named change; on one that has none a body is added with the other fields at their defaults. A body is moved by `PhysicsSystem` only with a `Velocity` and (to hit things) a `Collider`.
 - `entity:Contacts()` returns `{left=, right=, up=, down=}` from `BodyContacts` (all false with none), `entity:OnGround()` is `Contacts().down`, and `entity:InWater()` and `entity:WaterDepth()` read `Submerged`. Put those components on the entity (`Add("BodyContacts")`) for `PhysicsSystem` to fill them.
 - `Physics.Gravity()` returns `x, y` and `Physics.SetGravity(x, y)` changes them (false with no `PhysicsWorld` resource, or a value that is not finite).

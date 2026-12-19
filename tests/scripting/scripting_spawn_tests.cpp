@@ -464,3 +464,25 @@ TEST_CASE("A script-spawned body is moved by the physics system", "[scripting][p
 	    });
 	CHECK(found);
 }
+
+TEST_CASE("SetVelocity and AddVelocity compose before the Velocity exists", "[scripting][physics]")
+{
+	SpawnRig rig;
+	rig.source.Put("s.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if done then return end
+			done = true
+			self.entity:SetVelocity(5, 2)
+			self.entity:AddVelocity(1, 3)
+			self.entity:AddVelocity(1, 0)
+		end
+		return S
+	)");
+	const ecs::Entity entity = rig.Script("s.lua");
+	rig.Update();
+	const auto* velocity = rig.world.registry.TryGetComponent<collision::Velocity>(entity);
+	REQUIRE(velocity != nullptr);
+	CHECK(velocity->x == 7.0f);
+	CHECK(velocity->y == 5.0f);
+}

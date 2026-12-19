@@ -855,12 +855,17 @@ namespace engine::scripting
 			velocity->y = add ? velocity->y + y : y;
 			return true;
 		}
-		// No Velocity yet: it is added when the scripts' pass ends (the first velocity is the one asked for).
-		sol::table fields = state.Lua().create_table();
-		fields["x"] = x;
-		fields["y"] = y;
-		const sol::object object = fields;
-		return QueueAdd(entity, "Velocity", &object);
+		// No Velocity yet: the calls are kept in order and applied when the scripts' pass ends, so
+		// SetVelocity(5, 0) then AddVelocity(1, 0) gives 6.
+		if (closing || !world->registry.IsAlive(entity)) return false;
+		PendingOp op;
+		op.kind = PendingOp::Kind::Velocity;
+		op.entity = entity;
+		op.x = x;
+		op.y = y;
+		op.addToVelocity = add;
+		pendingOps.push_back(std::move(op));
+		return true;
 	}
 
 	bool ScriptManager::SetBody(ecs::Entity entity, const sol::table& fields)
@@ -939,6 +944,15 @@ namespace engine::scripting
 				if (!registry.IsAlive(op.entity)) break;
 				if (auto* existing = registry.TryGetComponent<ecs::Name>(op.entity)) existing->value = op.name;
 				else registry.Add<ecs::Name>(op.entity, ecs::Name{op.name});
+				break;
+			}
+			case PendingOp::Kind::Velocity:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				auto* velocity = registry.TryGetComponent<collision::Velocity>(op.entity);
+				if (velocity == nullptr) velocity = &registry.Add<collision::Velocity>(op.entity);
+				velocity->x = op.addToVelocity ? velocity->x + op.x : op.x;
+				velocity->y = op.addToVelocity ? velocity->y + op.y : op.y;
 				break;
 			}
 			case PendingOp::Kind::Prefab:

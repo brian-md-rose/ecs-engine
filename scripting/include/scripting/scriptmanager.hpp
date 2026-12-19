@@ -120,6 +120,7 @@ namespace engine::scripting
 				AddComponent,
 				RemoveComponent,
 				SetName,
+				Velocity,
 				Prefab
 			};
 			Kind kind = Kind::AddComponent;
@@ -127,12 +128,15 @@ namespace engine::scripting
 			std::string name;                       // component name, or the prefab's asset path
 			core::JsonValue json;                   // AddComponent: the component's fields
 			bool placed = false;                    // Prefab: set the root's position
+			bool addToVelocity = false;             // Velocity: add x, y to the velocity instead of setting it
 			float x = 0;
 			float y = 0;
 			sol::object onSpawn;                // Prefab: called with the root entity once loaded
 			ecs::Entity owner = ecs::Entity::Null; // whose script asked, for timers and events made by onSpawn
 		};
 		std::vector<PendingOp> pendingOps;
+		// Applied at the end of Update and after OnCollision callbacks. Timers and script events run inside Update; a
+		// ScriptManager::Emit from C++ outside the fixed update waits for the next one.
 		void FlushPending();
 		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
 		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
