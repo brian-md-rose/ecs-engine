@@ -17,6 +17,7 @@
 #include "core/log.hpp"
 #include "ecs/name.hpp"
 #include "ecs/hierarchy.hpp"
+#include "sequence/sequencer.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scene.hpp"
@@ -427,6 +428,7 @@ namespace engine::scripting
 		BindRandomApi();
 		BindEffectsApi();
 		BindHierarchyApi();
+		BindGameApi();
 
 		sol::table script = lua.create_table();
 		script["ApiVersion"] = kScriptApiVersion;
@@ -775,6 +777,13 @@ namespace engine::scripting
 			Invoke(entity, found->second, "OnFixedUpdate", context.dt);
 		});
 		FlushPending();
+		TickTweens(context.dt);
+		if (pendingScene)
+		{
+			const std::string scene = std::move(*pendingScene);
+			pendingScene.reset();
+			if (!sceneLoader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
+		}
 		currentInput = nullptr;
 		deltaSeconds = 0;
 	}

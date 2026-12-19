@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -26,6 +27,10 @@
 namespace engine::graphics
 {
 	struct Transform;
+}
+namespace engine::sequence
+{
+	class Sequencer;
 }
 namespace engine::input
 {
@@ -176,7 +181,15 @@ namespace engine::scripting
 		void BindRandomApi();
 		void BindEffectsApi();
 		void BindHierarchyApi();
+		void BindGameApi();
+		void TickTweens(double dt);
 		void BindQueryApi(sol::table& worldApi);
+		// Tween.*: one Sequencer per tween, so they run side by side. New ones wait in newTweens until the next tick,
+		// because a tween callback can start another. Declared after `state`, so they die before the Lua state does.
+		std::vector<std::unique_ptr<sequence::Sequencer>> tweens;
+		std::vector<std::unique_ptr<sequence::Sequencer>> newTweens;
+		std::function<bool(const std::string&)> sceneLoader;
+		std::optional<std::string> pendingScene; // Scene.Load: the last request this pass, run once the pass is over
 		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
@@ -216,6 +229,10 @@ namespace engine::scripting
 		// Where Lua's `Audio` plays. Not owned: it must outlive the manager's use of it (set nullptr to detach). Without
 		// one, Audio.IsAvailable() is false and every other Audio call does nothing.
 		void SetAudio(ScriptAudio* backend) noexcept { audioBackend = backend; }
+		// What Scene.Load(name) calls once the scripts' pass is over. It returns whether the scene was started. The
+		// game owns scene changes (states, fades, saves), so with no loader Scene.Load only logs an error.
+		using SceneLoader = std::function<bool(const std::string& name)>;
+		void SetSceneLoader(SceneLoader loader) { sceneLoader = std::move(loader); }
 
 		// Reseeds Random.* (same as Lua's Random.Seed). The default seed is 1, so a run is repeatable unless a game says
 		// otherwise. The generator is exposed so a game can save and restore it with its other state.

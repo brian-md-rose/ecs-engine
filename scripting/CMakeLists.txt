@@ -69,6 +69,7 @@ add_library(engine_scripting
     src/scriptmanager.cpp
     src/scripteffects.cpp
     src/scripthierarchy.cpp
+    src/scriptgame.cpp
     src/scriptextras.cpp
     src/scriptstate.cpp
     include/scripting/scriptcomponent.hpp
