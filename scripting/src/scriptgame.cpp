@@ -1,5 +1,7 @@
 // Lua: Save (world state flags and values), Loc (localization), Tween and Scene.
+#include <array>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -139,9 +141,9 @@ namespace engine::scripting
 				else if (argument.get_type() == sol::type::number)
 				{
 					const double number = argument.as<double>();
-					text.push_back(number == std::floor(number) && std::fabs(number) < 1e15
-					                   ? std::to_string(static_cast<std::int64_t>(number))
-					                   : std::to_string(number));
+					std::array<char, 40> buffer{};
+					const int written = std::snprintf(buffer.data(), buffer.size(), "%.15g", number);
+					text.emplace_back(buffer.data(), written > 0 ? static_cast<std::size_t>(written) : 0U);
 				}
 				else text.emplace_back();
 			}

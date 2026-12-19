@@ -104,10 +104,18 @@ TEST_CASE("Loc looks up, formats and switches language", "[scripting][game]")
 	CHECK(rig.Lua()["a"].get<std::string>() == "Start");
 	CHECK(rig.Lua()["b"].get<std::string>() == "Score: 3 of ten");
 	CHECK(rig.Lua()["okFr"].get<bool>());
-	CHECK(rig.Lua()["fr"].get<std::string>() == "Score : 4.500000 sur 9");
+	CHECK(rig.Lua()["fr"].get<std::string>() == "Score : 4.5 sur 9");
 	CHECK_FALSE(rig.Lua()["badLang"].get<bool>());
 	CHECK(rig.Lua()["langs"].get<sol::table>().size() == 2);
 	CHECK(rig.Lua()["current"].get<std::string>() == "fr");
+	CHECK(rig.Run(R"(
+		five = Loc.Format('b', 1, 2, 3, 4, 5)      -- arguments past the fourth are ignored
+		holes = Loc.Format('b', nil, 'x')          -- a nil argument is an empty string
+		short = Loc.Format('b', 7)                 -- a missing argument leaves {1} as written
+	)"));
+	CHECK(rig.Lua()["five"].get<std::string>() == "Score : 1 sur 2");
+	CHECK(rig.Lua()["holes"].get<std::string>() == "Score :  sur x");
+	CHECK(rig.Lua()["short"].get<std::string>() == "Score : 7 sur {1}");
 }
 
 TEST_CASE("Tween moves, scales and calls back over fixed updates", "[scripting][game]")
