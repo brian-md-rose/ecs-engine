@@ -9,7 +9,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
-
+### Added
 ### Added
 - **Lua can spawn and change entities** (`engine::scripting`, Provisional, see [docs/scripting.md](docs/scripting.md)): `World.Spawn{name, x, y, components}`, `World.SpawnPrefab(asset, x, y, onSpawn)` and `entity:Add/Remove/Has(componentName)` for any component registered in the world's `TypeRegistry`. Requests are queued and applied when the script system's registry loop ends (also after `OnCollision`), so they are safe inside `OnFixedUpdate`.
 - **Lua physics bindings**: `entity:VX/VY/SetVelocity/AddVelocity/SetBody/Contacts/OnGround/InWater/WaterDepth` over `collision/physics.hpp`, and `Physics.Gravity/SetGravity`.
