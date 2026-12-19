@@ -67,6 +67,7 @@ FetchContent_MakeAvailable(sol2)
 
 add_library(engine_scripting
     src/scriptmanager.cpp
+    src/scriptextras.cpp
     src/scriptstate.cpp
     include/scripting/scriptcomponent.hpp
     include/scripting/scriptmanager.hpp

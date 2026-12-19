@@ -14,6 +14,7 @@
 
 #include "collision/colliders.hpp"
 #include "core/json.hpp"
+#include "core/random.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
@@ -57,6 +58,8 @@ namespace engine::scripting
 			bool failed = false;
 			bool active = true;
 			bool collides = false;               // the script defines OnCollision
+			bool enters = false;                 // the script defines OnCollisionEnter
+			bool exits = false;                  // the script defines OnCollisionExit
 			bool global = false;                 // not attached to an entity
 			ecs::Entity key = ecs::Entity::Null; // global scripts: the owner of their subscriptions and timers
 		};
@@ -142,6 +145,28 @@ namespace engine::scripting
 		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
 		bool ChangeVelocity(ecs::Entity entity, float x, float y, bool add);
 		bool SetBody(ecs::Entity entity, const sol::table& fields);
+		// OnCollisionEnter/Exit: which (receiver, other) pairs were reported touching in the last step, in order.
+		struct Touch
+		{
+			ecs::Entity self = ecs::Entity::Null;
+			ecs::Entity other = ecs::Entity::Null;
+			[[nodiscard]] bool operator==(const Touch&) const = default;
+		};
+		struct TouchHash
+		{
+			[[nodiscard]] std::size_t operator()(const Touch& touch) const noexcept
+			{
+				const std::size_t a = std::hash<ecs::Entity>{}(touch.self);
+				const std::size_t b = std::hash<ecs::Entity>{}(touch.other);
+				return a ^ (b + 0x9e3779b97f4a7c15ULL + (a << 6) + (a >> 2));
+			}
+		};
+		std::vector<Touch> touching;
+		collision::ColliderSet queryColliders; // for World.Overlap*/Raycast, apart from the one collisions walk
+		core::Random rng{1};                    // Random.*; the same seed gives the same numbers
+		void BindInputApi();
+		void BindRandomApi();
+		void BindQueryApi(sol::table& worldApi);
 		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
@@ -181,6 +206,11 @@ namespace engine::scripting
 		// Where Lua's `Audio` plays. Not owned: it must outlive the manager's use of it (set nullptr to detach). Without
 		// one, Audio.IsAvailable() is false and every other Audio call does nothing.
 		void SetAudio(ScriptAudio* backend) noexcept { audioBackend = backend; }
+
+		// Reseeds Random.* (same as Lua's Random.Seed). The default seed is 1, so a run is repeatable unless a game says
+		// otherwise. The generator is exposed so a game can save and restore it with its other state.
+		void SeedRandom(std::uint64_t seed) { rng = core::Random(seed); }
+		[[nodiscard]] core::Random& Rng() noexcept { return rng; }
 
 		[[nodiscard]] ScriptState& State() noexcept { return state; }
 		[[nodiscard]] std::size_t InstanceCount() const noexcept { return instances.size(); }

@@ -128,7 +128,37 @@ Sounds are read through the AssetSource on first use (so from a pack too), kept,
 - `Audio.PlayMusic(asset, fadeSeconds)` (false, logged, on failure), `Audio.StopMusic(fadeSeconds)`, `Audio.IsMusicPlaying()`.
 - The mixer groups are the buses: `Audio.SetBusVolume(bus, volume)`, `Audio.BusVolume(bus)`, `Audio.FadeBusVolume(bus, volume, seconds)`, and `Audio.SetMasterVolume(volume)` / `Audio.MasterVolume()`.
 
-Not included: animation bindings, which wait for a game that needs them.
+## Input, collision events and queries, and Random
+
+Provisional additions; the Lua API only grows, so `kScriptApiVersion` stays at 1.
+
+### Input
+
+`Input` has more than keys. All of it reads the input of the current fixed update, and gives `false`, `0` or an empty string when called outside one.
+
+- Keys: `IsDown(key)`, `WasPressed(key)`, `WasReleased(key)`.
+- Pads (every connected pad counts, as `Input::PadDown` does): `PadDown(button)`, `PadPressed(button)`, `PadReleased(button)` with button names `South`, `East`, `West`, `North`, `Start`, `Back`, `L1`, `R1`, `LStick`, `RStick`, `DUp`, `DDown`, `DLeft`, `DRight`; `PadDirectionHeld(dir)` and `PadPushed(dir)` (d-pad or left stick) with `"Up"`, `"Down"`, `"Left"`, `"Right"`; `PadConnected()`.
+- Sticks and triggers: `LeftStick()` and `RightStick()` return `x, y` (deadzoned, summed over the pads and kept in the unit circle, y down), `RawRightStick()` is the right stick before the deadzone, `LeftTrigger()` and `RightTrigger()` are 0 to 1.
+- Mouse: `MousePosition()` returns `x, y` in screen (logical) pixels, `MouseInside()`, `MouseDown(b)`, `MousePressed(b)`, `MouseReleased(b)` with `"Left"`, `"Right"`, `"Middle"`, and `MouseWheel()`. A world position needs the camera, which the game owns.
+- `LastDevice()` is `"Keyboard"`, `"Mouse"` or `"Pad"` (for button icons), and `Typed()` is the text typed this update, as UTF-8.
+
+Named input actions (`input::ActionMap`) are not bound: an action map is typed by each game's own enum, so a game binds the few it wants (see how Tangle Run binds `Game`).
+
+### Collision events and queries
+
+- `OnCollisionEnter(other)` runs the first update a pair of colliders overlaps, `OnCollisionExit(other)` the first update they don't, and `OnCollision(other)` keeps running every update they do. A script that has none of the three costs nothing. Exit also runs when the other entity was destroyed; its handle then reports `IsValid() == false`. A script only gets events from the update it has started: a pair already overlapping when the script starts is reported as entering on its first update.
+- `World.OverlapBox(x, y, w, h [, mask])`, `World.OverlapCircle(x, y, r [, mask])` and `World.OverlapPoint(x, y [, mask])` return a list of the entities whose `Collider` overlaps, in entity order. `World.Layer(n)` is the bit for layer n (0 to 31), so a mask is `World.Layer(0) | World.Layer(3)`; the default mask is every layer.
+- `World.Raycast(x, y, dx, dy, maxDistance [, mask])` returns `entity, distance, hitX, hitY` for the first collider along the ray, or nil. Colliders are tested as boxes (a circle by its bounding box); a ray that starts inside one hits it at distance 0.
+- Each query takes a snapshot of the world's colliders, so use them for the occasional question, not for every entity every update. Use `OnCollision` or C++ for broad checks.
+
+### Random
+
+`Random` is the engine's seeded generator, not Lua's `math.random`, so a run is repeatable and its state can be saved. The default seed is 1; `Random.Seed(n)` (or `ScriptManager::SeedRandom(n)`) reseeds it, and `ScriptManager::Rng()` gives C++ the generator to save and restore with the game's other state.
+
+- `Random.Unit()` is a number from 0 up to but not including 1; `Random.Range(a, b)` is a whole number from a to b, both included, in either order; `Random.Chance(p)` is true with probability p.
+- `Random.Choice(list)` returns a random element (nil for an empty list), `Random.Shuffle(list)` reorders it in place, and `Random.Weighted(weights)` returns an index from 1 in proportion to the weights (nil for an empty list; a weight of 0 or less is never picked unless all are).
+
+Not included: animation, camera, particle, save and localization bindings, which wait for a game that needs them.
 
 ## Hot reload, saved state and profiling
 
