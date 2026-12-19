@@ -158,7 +158,16 @@ Named input actions (`input::ActionMap`) are not bound: an action map is typed b
 - `Random.Unit()` is a number from 0 up to but not including 1; `Random.Range(a, b)` is a whole number from a to b, both included, in either order; `Random.Chance(p)` is true with probability p.
 - `Random.Choice(list)` returns a random element (nil for an empty list), `Random.Shuffle(list)` reorders it in place, and `Random.Weighted(weights)` returns an index from 1 in proportion to the weights (nil for an empty list; a weight of 0 or less is never picked unless all are).
 
-Not included: animation, camera, particle, save and localization bindings, which wait for a game that needs them.
+Not included: hierarchy, component field access, save, localization, tween and scene-change bindings, which wait for a game that needs them.
+
+## Camera, screen, particles and animator
+
+These work on resources the game owns, and do nothing (or return `false`) when the resource is missing.
+
+- `Camera.Position()` returns x, y. `Camera.SetPosition(x, y)`, `Camera.Zoom()`, `Camera.SetZoom(n)` (clamped 1 to 64), `Camera.ScreenToWorld(x, y)`, `Camera.WorldToScreen(x, y)`, `Camera.Shake(trauma)` (needs a `graphics::CameraShake` resource) and `Camera.StopShake()`.
+- `Screen.FadeOut(seconds)`, `Screen.FadeIn(seconds)`, `Screen.Cover()`, `Screen.Flash(r, g, b, [seconds])`, `Screen.SetFadeColor(r, g, b)`, `Screen.IsCovered()` and `Screen.FadeOpacity()`. Colours are 0 to 255.
+- `Particles.Burst(entity, count)` makes the entity's emitter burst on its next update. `Particles.BurstAt(x, y, count, lookEntity, [owner])` makes particles at a point, copying the look of `lookEntity`'s emitter; it needs the `ecs::ParticleSettings` resource (the particle system creates it on its first run). `Particles.Clear()` removes every particle. `BurstAt` and `Clear` are queued like spawns.
+- Animator: `entity:SetFloat(name, v)`, `SetBool(name, v)`, `SetTrigger(name)`, `GetParam(name)` and `AnimState()`. The setters return `false` when the entity has no `Animator`; `GetParam` then returns `0` and `AnimState` returns `""`.
 
 ## Hot reload, saved state and profiling
 

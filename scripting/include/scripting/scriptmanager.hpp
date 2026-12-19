@@ -123,6 +123,8 @@ namespace engine::scripting
 				AddComponent,
 				RemoveComponent,
 				SetName,
+				ParticleBurst,
+				ClearParticles,
 				Velocity,
 				Prefab
 			};
@@ -136,6 +138,8 @@ namespace engine::scripting
 			float y = 0;
 			sol::object onSpawn;                // Prefab: called with the root entity once loaded
 			ecs::Entity owner = ecs::Entity::Null; // whose script asked, for timers and events made by onSpawn
+			int count = 0;                         // ParticleBurst
+			ecs::Entity look = ecs::Entity::Null;  // ParticleBurst: the entity whose ParticleEmitter says how it looks
 		};
 		std::vector<PendingOp> pendingOps;
 		// Applied at the end of Update and after OnCollision callbacks. Timers and script events run inside Update; a
@@ -166,6 +170,7 @@ namespace engine::scripting
 		core::Random rng{1};                    // Random.*; the same seed gives the same numbers
 		void BindInputApi();
 		void BindRandomApi();
+		void BindEffectsApi();
 		void BindQueryApi(sol::table& worldApi);
 		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
