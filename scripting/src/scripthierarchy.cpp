@@ -71,6 +71,7 @@ namespace engine::scripting
 			PendingOp op;
 			op.kind = PendingOp::Kind::SetParent;
 			op.entity = self.entity;
+			op.unparent = !parent;
 			op.owner = parent ? parent->entity : ecs::Entity::Null;
 			pendingOps.push_back(std::move(op));
 			return true;

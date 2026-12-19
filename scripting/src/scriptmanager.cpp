@@ -933,16 +933,23 @@ namespace engine::scripting
 					MergeObjects(merged, *changes);
 				ecs::Issues loadIssues;
 				if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
+				{
 					for (const ecs::Issue& issue : loadIssues.errors)
 						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
+				}
 				break;
 			}
 			case PendingOp::Kind::SetParent:
 			{
 				if (!registry.IsAlive(op.entity)) break;
-				if (!registry.IsAlive(op.owner))
+				if (op.unparent)
 				{
 					if (registry.HasComponent<ecs::Parent>(op.entity)) registry.Remove<ecs::Parent>(op.entity);
+					break;
+				}
+				if (!registry.IsAlive(op.owner))
+				{
+					core::LogError("[LUA ERROR] SetParent: the new parent was destroyed before the change was applied");
 					break;
 				}
 				// Refuse a cycle: the new parent must not be the entity or sit under it.

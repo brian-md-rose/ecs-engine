@@ -134,6 +134,7 @@ namespace engine::scripting
 			ecs::Entity entity = ecs::Entity::Null; // AddComponent, RemoveComponent
 			std::string name;                       // component name, or the prefab's asset path
 			core::JsonValue json;                   // AddComponent: the component's fields
+			bool unparent = false;                  // SetParent: remove the parent (owner is then Null)
 			bool placed = false;                    // Prefab: set the root's position
 			bool addToVelocity = false;             // Velocity: add x, y to the velocity instead of setting it
 			float x = 0;

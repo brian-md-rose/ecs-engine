@@ -155,3 +155,28 @@ TEST_CASE("Set cannot write an entity-valued component, and Get on one returns n
 	CHECK(rig.Lua()["got"].get_type() != sol::type::table);
 	CHECK(rig.world.registry.GetComponent<ecs::Parent>(entity).entity == other); // unchanged
 }
+
+TEST_CASE("SetParent to a parent destroyed before the flush leaves the old parent", "[scripting][hierarchy]")
+{
+	Rig rig;
+	rig.source.Put("d.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if done then return end
+			done = true
+			self.entity:SetParent(World.Find("new"))
+			World.Find("new"):Destroy()   -- destroyed with the phase's commands, after the queued change? either way it must not unparent
+		end
+		return S
+	)");
+	const ecs::Entity entity = rig.Script("d.lua", "d");
+	const ecs::Entity oldParent = rig.world.registry.Create();
+	const ecs::Entity target = rig.world.registry.Create();
+	rig.world.registry.Add<ecs::Name>(target, ecs::Name{"new"});
+	rig.world.registry.Add<ecs::Parent>(entity, ecs::Parent{oldParent});
+	rig.Update();
+	rig.Update();
+	REQUIRE(rig.world.registry.HasComponent<ecs::Parent>(entity));
+	const ecs::Entity now = rig.world.registry.GetComponent<ecs::Parent>(entity).entity;
+	CHECK((now == oldParent || now == target)); // never removed
+}
