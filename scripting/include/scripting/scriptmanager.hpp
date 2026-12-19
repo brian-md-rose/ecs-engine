@@ -126,12 +126,15 @@ namespace engine::scripting
 				ParticleBurst,
 				ClearParticles,
 				Velocity,
-				Prefab
+				Prefab,
+				MergeComponent,
+				SetParent
 			};
 			Kind kind = Kind::AddComponent;
 			ecs::Entity entity = ecs::Entity::Null; // AddComponent, RemoveComponent
 			std::string name;                       // component name, or the prefab's asset path
 			core::JsonValue json;                   // AddComponent: the component's fields
+			bool unparent = false;                  // SetParent: remove the parent (owner is then Null)
 			bool placed = false;                    // Prefab: set the root's position
 			bool addToVelocity = false;             // Velocity: add x, y to the velocity instead of setting it
 			float x = 0;
@@ -146,7 +149,8 @@ namespace engine::scripting
 		// ScriptManager::Emit from C++ outside the fixed update waits for the next one.
 		void FlushPending();
 		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
-		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
+		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields,
+		              PendingOp::Kind kind = PendingOp::Kind::AddComponent);
 		bool ChangeVelocity(ecs::Entity entity, float x, float y, bool add);
 		bool SetBody(ecs::Entity entity, const sol::table& fields);
 		// OnCollisionEnter/Exit: which (receiver, other) pairs were reported touching in the last step, in order.
@@ -171,6 +175,7 @@ namespace engine::scripting
 		void BindInputApi();
 		void BindRandomApi();
 		void BindEffectsApi();
+		void BindHierarchyApi();
 		void BindQueryApi(sol::table& worldApi);
 		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
