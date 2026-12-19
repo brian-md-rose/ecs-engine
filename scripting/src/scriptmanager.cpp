@@ -778,14 +778,17 @@ namespace engine::scripting
 		});
 		FlushPending();
 		TickTweens(context.dt);
+		currentInput = nullptr;
+		deltaSeconds = 0;
+		// Last, because a loader normally rebuilds the world and may destroy this manager: nothing here may touch
+		// it afterwards. The loader is copied so it can safely replace itself.
 		if (pendingScene)
 		{
 			const std::string scene = std::move(*pendingScene);
 			pendingScene.reset();
-			if (!sceneLoader || !sceneLoader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
+			const SceneLoader loader = sceneLoader;
+			if (!loader || !loader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
 		}
-		currentInput = nullptr;
-		deltaSeconds = 0;
 	}
 
 	const ecs::TypeInfo* ScriptManager::FindType(const std::string& name) const

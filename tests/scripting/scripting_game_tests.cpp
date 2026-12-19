@@ -55,6 +55,8 @@ TEST_CASE("Save reads and writes flags and per-entity values", "[scripting][game
 	CHECK(rig.Run("none = Save.SetFlag('door')  noneFlag = Save.Flag('door', 7)"));
 	CHECK_FALSE(rig.Lua()["none"].get<bool>()); // no WorldState in the world yet
 	CHECK(rig.Lua()["noneFlag"].get<double>() == 7.0);
+	CHECK(rig.Run("nanFlag = Save.Flag('x', 0/0)"));
+	CHECK(rig.Lua()["nanFlag"].get<double>() == 0.0); // the same with and without a WorldState
 
 	rig.world.resources.Emplace<save::WorldState>();
 	CHECK(rig.Run(R"(
@@ -168,6 +170,19 @@ TEST_CASE("A tween ends with its entity, and an erroring callback is logged once
 	CHECK(rig.Lua()["calls"].get<int>() == 1); // stopped after the first error
 	CHECK(rig.Lua()["inner"].get<bool>());     // a tween started from a callback ran
 	CHECK(rig.Run("Tween.StopAll()"));
+}
+
+TEST_CASE("Tween.StopAll is safe from inside a tween callback", "[scripting][game]")
+{
+	Rig rig;
+	CHECK(rig.Run(R"(
+		calls = 0
+		Tween.Value(0, 1, 2.0, 'Linear', function(v) calls = calls + 1 Tween.StopAll() end)
+		Tween.Value(0, 1, 2.0, 'Linear', function(v) other = true end)
+	)"));
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Lua()["calls"].get<int>() >= 1);
 }
 
 TEST_CASE("Scene.Load asks the game once the pass is over", "[scripting][game]")

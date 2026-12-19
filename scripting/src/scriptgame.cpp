@@ -4,7 +4,9 @@
 #include <cstdio>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/log.hpp"
@@ -62,8 +64,8 @@ namespace engine::scripting
 		{
 			auto* saved = worldState();
 			const auto fallbackValue = WholeNumber(fallback.value_or(0.0));
-			return saved != nullptr ? static_cast<double>(saved->Flag(key, fallbackValue.value_or(0)))
-			                        : fallback.value_or(0.0);
+			const std::int64_t base = fallbackValue.value_or(0);
+			return static_cast<double>(saved != nullptr ? saved->Flag(key, base) : base);
 		});
 		saveApi.set_function("HasFlag", [worldState](const std::string& key)
 		{
