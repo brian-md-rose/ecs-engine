@@ -929,8 +929,13 @@ namespace engine::scripting
 						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
 					break;
 				}
-				if (const core::JsonObject* changes = op.json.AsObject())
-					MergeObjects(merged, *changes);
+				const core::JsonObject* changes = op.json.AsObject();
+				if (changes == nullptr)
+				{
+					core::LogError("[LUA ERROR] Set " + op.name + ": the fields must be a table of names to values");
+					break;
+				}
+				MergeObjects(merged, *changes);
 				ecs::Issues loadIssues;
 				if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
 				{
@@ -953,9 +958,16 @@ namespace engine::scripting
 					break;
 				}
 				// Refuse a cycle: the new parent must not be the entity or sit under it.
+				// (Bounded, in case the data already holds a loop that does not pass through the entity.)
 				bool cycle = false;
-				for (ecs::Entity up = op.owner; registry.IsAlive(up);)
+				std::size_t steps = 0;
+				for (ecs::Entity up = op.owner; registry.IsAlive(up); ++steps)
 				{
+					if (steps > 10000)
+					{
+						cycle = true;
+						break;
+					}
 					if (up == op.entity)
 					{
 						cycle = true;
