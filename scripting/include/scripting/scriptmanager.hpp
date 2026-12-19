@@ -13,10 +13,12 @@
 #include <sol/sol.hpp>
 
 #include "collision/colliders.hpp"
+#include "core/json.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
 #include "ecs/world.hpp"
+#include "scripting/scriptaudio.hpp"
 #include "scripting/scriptcomponent.hpp"
 #include "scripting/scriptstate.hpp"
 
@@ -107,6 +109,40 @@ namespace engine::scripting
 		    brokenAssets; // scripts that failed to load; not retried until they change
 		void MarkBroken(const std::string& asset);
 		collision::ColliderSet colliders;
+
+		// Structural changes a script asks for (adding or removing a component, loading a prefab). A callback runs
+		// inside a registry loop, where those are not allowed, so they wait here and are applied at the end of the
+		// script system, once the loop is over.
+		struct PendingOp
+		{
+			enum class Kind : std::uint8_t
+			{
+				AddComponent,
+				RemoveComponent,
+				SetName,
+				Velocity,
+				Prefab
+			};
+			Kind kind = Kind::AddComponent;
+			ecs::Entity entity = ecs::Entity::Null; // AddComponent, RemoveComponent
+			std::string name;                       // component name, or the prefab's asset path
+			core::JsonValue json;                   // AddComponent: the component's fields
+			bool placed = false;                    // Prefab: set the root's position
+			bool addToVelocity = false;             // Velocity: add x, y to the velocity instead of setting it
+			float x = 0;
+			float y = 0;
+			sol::object onSpawn;                // Prefab: called with the root entity once loaded
+			ecs::Entity owner = ecs::Entity::Null; // whose script asked, for timers and events made by onSpawn
+		};
+		std::vector<PendingOp> pendingOps;
+		// Applied at the end of Update and after OnCollision callbacks. Timers and script events run inside Update; a
+		// ScriptManager::Emit from C++ outside the fixed update waits for the next one.
+		void FlushPending();
+		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
+		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
+		bool ChangeVelocity(ecs::Entity entity, float x, float y, bool add);
+		bool SetBody(ecs::Entity entity, const sol::table& fields);
+		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
@@ -141,6 +177,10 @@ namespace engine::scripting
 		ScriptManager& operator=(const ScriptManager&) = delete;
 		ScriptManager(ScriptManager&&) = delete;
 		ScriptManager& operator=(ScriptManager&&) = delete;
+
+		// Where Lua's `Audio` plays. Not owned: it must outlive the manager's use of it (set nullptr to detach). Without
+		// one, Audio.IsAvailable() is false and every other Audio call does nothing.
+		void SetAudio(ScriptAudio* backend) noexcept { audioBackend = backend; }
 
 		[[nodiscard]] ScriptState& State() noexcept { return state; }
 		[[nodiscard]] std::size_t InstanceCount() const noexcept { return instances.size(); }

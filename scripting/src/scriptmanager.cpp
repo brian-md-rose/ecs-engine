@@ -2,15 +2,21 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 
+#include "collision/physics.hpp"
 #include "collision/shapes.hpp"
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
 #include "ecs/name.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scene.hpp"
+#include "ecs/typeregistry.hpp"
 #include "graphics/transform.hpp"
 #include "input/input.hpp"
 #include "input/names.hpp"
@@ -60,6 +66,98 @@ namespace engine::scripting
 			}
 		};
 
+
+		// Entity references never appear in script-built components: a handle has no id in a file. A field of type
+		// Entity is therefore refused with the field's own error.
+		class NoEntityIds final : public ecs::IEntityIds
+		{
+		public:
+			[[nodiscard]] std::optional<std::int64_t> IdOf(ecs::Entity) const override { return std::nullopt; }
+			[[nodiscard]] std::optional<ecs::Entity> EntityOf(std::int64_t) const override { return std::nullopt; }
+		};
+
+		constexpr int kMaxJsonDepth = 16;
+
+		std::optional<audio::Bus> BusByName(std::string_view name)
+		{
+			if (name == "Music") return audio::Bus::Music;
+			if (name == "Sfx") return audio::Bus::Sfx;
+			if (name == "Ui") return audio::Bus::Ui;
+			if (name == "Jingle") return audio::Bus::Jingle;
+			if (name == "Voice") return audio::Bus::Voice;
+			core::LogError("[LUA ERROR] Audio: no bus named \"" + std::string(name) +
+			               "\" (Music, Sfx, Ui, Jingle or Voice)");
+			return std::nullopt;
+		}
+
+		// A Lua value as JSON, for component fields. A table whose keys are 1..n is an array, any other table is an
+		// object with string keys (an empty one is an object). Numbers with no fraction become integers. Functions,
+		// userdata, cycles (by depth) and keys that are not strings are refused, with `error` saying why.
+		std::optional<core::JsonValue> LuaToJson(const sol::object& value, int depth, std::string& error)
+		{
+			if (depth > kMaxJsonDepth)
+			{
+				error = "value nested too deeply (or a table that contains itself)";
+				return std::nullopt;
+			}
+			// If-chain, not a switch: MSVC /Wall flags a switch over sol::type that doesn't list every enumerator.
+			const sol::type type = value.get_type();
+			if (type == sol::type::boolean) return core::JsonValue(value.as<bool>());
+			if (type == sol::type::string) return core::JsonValue(value.as<std::string>());
+			if (type == sol::type::number)
+			{
+				const double number = value.as<double>();
+				if (number == std::floor(number) && std::abs(number) < 9.0e15)
+					return core::JsonValue(static_cast<std::int64_t>(number));
+				return core::JsonValue(number);
+			}
+			if (type != sol::type::table)
+			{
+				error = "only booleans, numbers, strings and tables can be component values";
+				return std::nullopt;
+			}
+			const sol::table table = value.as<sol::table>();
+			std::size_t count = 0;
+			bool onlyIndices = true;
+			for (const auto& [key, member] : table)
+			{
+				(void)member;
+				++count;
+				if (key.get_type() != sol::type::number)
+				{
+					onlyIndices = false;
+					continue;
+				}
+				const double index = key.as<double>();
+				if (index != std::floor(index) || index < 1 || index > static_cast<double>(table.size()))
+					onlyIndices = false;
+			}
+			if (count > 0 && onlyIndices && count == table.size())
+			{
+				core::JsonValue array = core::JsonValue::Array();
+				for (std::size_t i = 1; i <= count; ++i)
+				{
+					auto element = LuaToJson(table.get<sol::object>(i), depth + 1, error);
+					if (!element) return std::nullopt;
+					array.Append(std::move(*element));
+				}
+				return array;
+			}
+			core::JsonValue object = core::JsonValue::Object();
+			for (const auto& [key, member] : table)
+			{
+				if (key.get_type() != sol::type::string)
+				{
+					error = "only string keys are allowed in a component table";
+					return std::nullopt;
+				}
+				auto element = LuaToJson(member, depth + 1, error);
+				if (!element) return std::nullopt;
+				object.Set(key.as<std::string>(), std::move(*element));
+			}
+			return object;
+		}
+
 		void LogScriptError(const std::string& asset, ecs::Entity entity, std::string_view callback,
 		                    std::string_view error)
 		{
@@ -86,10 +184,237 @@ namespace engine::scripting
 	void ScriptManager::BindApi()
 	{
 		sol::state& lua = state.Lua();
-		lua.new_usertype<EntityRef>("Entity", sol::no_constructor, "IsValid", &EntityRef::IsValid, "Destroy",
-		                            &EntityRef::Destroy, "HasTransform", &EntityRef::HasTransform, "X", &EntityRef::X,
-		                            "Y", &EntityRef::Y, "SetPosition", &EntityRef::SetPosition,
-		                            sol::meta_function::equal_to, &EntityRef::Equals);
+		lua.new_usertype<EntityRef>(
+		    "Entity", sol::no_constructor, "IsValid", &EntityRef::IsValid, "Destroy", &EntityRef::Destroy,
+		    "HasTransform", &EntityRef::HasTransform, "X", &EntityRef::X, "Y", &EntityRef::Y, "SetPosition",
+		    &EntityRef::SetPosition, sol::meta_function::equal_to, &EntityRef::Equals,
+		    // Components by their scene name ("Transform", "Collider", ...), with the fields a scene file would hold.
+		    // Adding and removing wait until the scripts' pass is over (see PendingOp), so Has() does not see them yet.
+		    "Has",
+		    [this](const EntityRef& self, const std::string& name)
+		    {
+			    const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
+			    const ecs::TypeInfo* info = types != nullptr ? types->Find(name) : nullptr;
+			    return self.IsValid() && info != nullptr && info->Has(world->registry, self.entity);
+		    },
+		    "Add",
+		    [this](const EntityRef& self, const std::string& name, sol::optional<sol::object> fields)
+		    {
+			    return self.IsValid() && QueueAdd(self.entity, name, fields ? &*fields : nullptr);
+		    },
+		    "Remove",
+		    [this](const EntityRef& self, const std::string& name)
+		    {
+			    if (!self.IsValid() || closing || FindType(name) == nullptr) return false;
+			    PendingOp op;
+			    op.kind = PendingOp::Kind::RemoveComponent;
+			    op.entity = self.entity;
+			    op.name = name;
+			    pendingOps.push_back(std::move(op));
+			    return true;
+		    },
+		    // Physics (collision/physics.hpp). Velocity is in world units per second; a body also needs a RigidBody
+		    // (SetBody) and usually a Collider (Add("Collider", ...)) to be moved by the PhysicsSystem.
+		    "VX",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* velocity = self.IsValid() ? world->registry.TryGetComponent<collision::Velocity>(self.entity)
+			                                          : nullptr;
+			    return velocity != nullptr ? velocity->x : 0.0f;
+		    },
+		    "VY",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* velocity = self.IsValid() ? world->registry.TryGetComponent<collision::Velocity>(self.entity)
+			                                          : nullptr;
+			    return velocity != nullptr ? velocity->y : 0.0f;
+		    },
+		    "SetVelocity",
+		    [this](const EntityRef& self, float x, float y)
+		    {
+			    return self.IsValid() && ChangeVelocity(self.entity, x, y, false);
+		    },
+		    "AddVelocity",
+		    [this](const EntityRef& self, float x, float y)
+		    {
+			    return self.IsValid() && ChangeVelocity(self.entity, x, y, true);
+		    },
+		    "SetBody",
+		    [this](const EntityRef& self, const sol::table& fields)
+		    {
+			    return self.IsValid() && SetBody(self.entity, fields);
+		    },
+		    "Contacts",
+		    [this](const EntityRef& self, sol::this_state view)
+		    {
+			    sol::table result = sol::state_view(view).create_table();
+			    const auto* contacts =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::BodyContacts>(self.entity) : nullptr;
+			    result["left"] = contacts != nullptr && contacts->left;
+			    result["right"] = contacts != nullptr && contacts->right;
+			    result["up"] = contacts != nullptr && contacts->up;
+			    result["down"] = contacts != nullptr && contacts->down;
+			    return result;
+		    },
+		    "OnGround",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* contacts =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::BodyContacts>(self.entity) : nullptr;
+			    return contacts != nullptr && contacts->down;
+		    },
+		    "InWater",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* water =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::Submerged>(self.entity) : nullptr;
+			    return water != nullptr && water->inWater;
+		    },
+		    "WaterDepth",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* water =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::Submerged>(self.entity) : nullptr;
+			    return water != nullptr ? water->depth : 0.0f;
+		    });
+
+		sol::table physics = lua.create_table();
+		physics.set_function("Gravity", [this]() -> std::tuple<float, float>
+		{
+			const auto* physicsWorld = world->resources.TryGet<collision::PhysicsWorld>();
+			if (physicsWorld == nullptr) return {0.0f, 0.0f};
+			return {physicsWorld->gravityX, physicsWorld->gravityY};
+		});
+		physics.set_function("SetGravity", [this](float x, float y)
+		{
+			auto* physicsWorld = world->resources.TryGet<collision::PhysicsWorld>();
+			if (physicsWorld == nullptr || !std::isfinite(x) || !std::isfinite(y)) return false;
+			physicsWorld->gravityX = x;
+			physicsWorld->gravityY = y;
+			return true;
+		});
+		lua["Physics"] = std::move(physics);
+
+		// Audio: plays through the ScriptAudio the game gave (SetAudio). Buses are the mixer groups.
+		struct VoiceRef
+		{
+			audio::VoiceHandle handle;
+		};
+		lua.new_usertype<VoiceRef>(
+		    "Voice", sol::no_constructor, "Stop",
+		    [this](const VoiceRef& voice, sol::optional<float> fade)
+		    {
+			    if (audioBackend != nullptr) audioBackend->StopVoice(voice.handle, std::max(0.0f, fade.value_or(0.0f)));
+		    },
+		    "Fade",
+		    [this](const VoiceRef& voice, float level, sol::optional<float> seconds)
+		    {
+			    if (audioBackend != nullptr && std::isfinite(level))
+				    audioBackend->FadeVoice(voice.handle, level, std::max(0.0f, seconds.value_or(0.0f)));
+		    },
+		    "IsPlaying",
+		    [this](const VoiceRef& voice)
+		    {
+			    return audioBackend != nullptr && audioBackend->IsVoicePlaying(voice.handle);
+		    });
+
+		sol::table audioApi = lua.create_table();
+		audioApi.set_function("IsAvailable", [this]
+		{
+			return audioBackend != nullptr && audioBackend->IsAvailable();
+		});
+		audioApi.set_function("Play", [this](const std::string& asset, sol::optional<sol::table> options)
+		                      -> sol::optional<VoiceRef>
+		{
+			if (audioBackend == nullptr) return sol::nullopt;
+			audio::PlayOptions play;
+			if (options)
+			{
+				const sol::table& given = *options;
+				auto number = [&given](const char* key, float& target)
+				{
+					const sol::object value = given.get<sol::object>(key);
+					if (value.get_type() == sol::type::number && std::isfinite(value.as<double>()))
+						target = static_cast<float>(value.as<double>());
+				};
+				auto whole = [&given](const char* key, int& target)
+				{
+					const sol::object value = given.get<sol::object>(key);
+					if (value.get_type() == sol::type::number && std::isfinite(value.as<double>()))
+						target = static_cast<int>(std::clamp(value.as<double>(), -1.0e9, 1.0e9));
+				};
+				number("volume", play.volume);
+				number("pitchVariance", play.pitchVariance);
+				number("cooldown", play.cooldownSeconds);
+				whole("priority", play.priority);
+				whole("maxInstances", play.maxInstances);
+				if (const sol::object loop = given.get<sol::object>("loop"); loop.get_type() == sol::type::boolean)
+					play.loop = loop.as<bool>();
+				if (const sol::object key = given.get<sol::object>("limitKey"); key.get_type() == sol::type::number)
+				{
+					const double value = key.as<double>();
+					if (value >= 1 && value < 9.0e15) play.limitKey = static_cast<std::uint64_t>(value);
+				}
+				if (const sol::object bus = given.get<sol::object>("bus"); bus.get_type() != sol::type::lua_nil)
+				{
+					const std::optional<audio::Bus> found =
+					    bus.get_type() == sol::type::string ? BusByName(bus.as<std::string>()) : std::nullopt;
+					if (!found)
+					{
+						core::LogError("[LUA ERROR] Audio.Play: bus must be one of Music, Sfx, Ui, Jingle, Voice");
+						return sol::nullopt;
+					}
+					play.bus = *found;
+				}
+			}
+			const audio::VoiceHandle handle = audioBackend->Play(asset, play);
+			if (!handle) return sol::nullopt;
+			return VoiceRef{handle};
+		});
+		audioApi.set_function("PlayMusic", [this](const std::string& asset, sol::optional<float> fade)
+		{
+			if (audioBackend == nullptr) return false;
+			std::string error;
+			if (audioBackend->PlayMusic(asset, std::max(0.0f, fade.value_or(0.0f)), error)) return true;
+			core::LogError("[LUA ERROR] Audio.PlayMusic " + asset + ": " + error);
+			return false;
+		});
+		audioApi.set_function("StopMusic", [this](sol::optional<float> fade)
+		{
+			if (audioBackend != nullptr) audioBackend->StopMusic(std::max(0.0f, fade.value_or(0.0f)));
+		});
+		audioApi.set_function("IsMusicPlaying", [this]
+		{
+			return audioBackend != nullptr && audioBackend->IsMusicPlaying();
+		});
+		audioApi.set_function("SetBusVolume", [this](const std::string& name, float volume)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			if (audioBackend == nullptr || !bus || !std::isfinite(volume)) return false;
+			audioBackend->SetBusVolume(*bus, volume);
+			return true;
+		});
+		audioApi.set_function("BusVolume", [this](const std::string& name)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			return audioBackend != nullptr && bus ? audioBackend->BusVolume(*bus) : 0.0f;
+		});
+		audioApi.set_function("FadeBusVolume", [this](const std::string& name, float volume, float seconds)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			if (audioBackend == nullptr || !bus || !std::isfinite(volume) || !std::isfinite(seconds)) return false;
+			audioBackend->FadeBusVolume(*bus, volume, std::max(0.0f, seconds));
+			return true;
+		});
+		audioApi.set_function("SetMasterVolume", [this](float volume)
+		{
+			if (audioBackend != nullptr && std::isfinite(volume)) audioBackend->SetMasterVolume(volume);
+		});
+		audioApi.set_function("MasterVolume", [this]
+		{
+			return audioBackend != nullptr ? audioBackend->MasterVolume() : 0.0f;
+		});
+		lua["Audio"] = std::move(audioApi);
 
 		sol::table log = lua.create_table();
 		log.set_function("Debug", [](std::string_view message)
@@ -197,6 +522,92 @@ namespace engine::scripting
 				if (!found && value.value == name) found = EntityRef{world, entity, &closing};
 			});
 			return found;
+		});
+		// Spawning. Both return at once; the components and the prefab's entities arrive when the scripts' pass ends
+		// (Spawn's entity exists now, so it can be kept and used, but is empty until then).
+		worldApi.set_function("Spawn", [this](sol::optional<sol::table> definition) -> sol::optional<EntityRef>
+		{
+			if (closing) return sol::nullopt;
+			if (world->resources.TryGet<ecs::TypeRegistry>() == nullptr)
+			{
+				core::LogError("[LUA ERROR] World.Spawn needs an ecs::TypeRegistry resource in the world");
+				return sol::nullopt;
+			}
+			const ecs::Entity entity = world->registry.Create();
+			const EntityRef ref{world, entity, &closing};
+			if (!definition) return ref;
+			const sol::table& def = *definition;
+
+			if (const sol::object name = def.get<sol::object>("name"); name.get_type() == sol::type::string)
+			{
+				PendingOp op;
+				op.kind = PendingOp::Kind::SetName;
+				op.entity = entity;
+				op.name = name.as<std::string>();
+				pendingOps.push_back(std::move(op));
+			}
+			// x and y are a shortcut for Transform.position.
+			const sol::object x = def.get<sol::object>("x");
+			const sol::object y = def.get<sol::object>("y");
+			const bool placed = x.get_type() == sol::type::number || y.get_type() == sol::type::number;
+			const sol::object components = def.get<sol::object>("components");
+			bool placedHandled = false;
+			if (components.get_type() == sol::type::table)
+			{
+				for (const auto& [key, fields] : components.as<sol::table>())
+				{
+					if (key.get_type() != sol::type::string) continue;
+					const std::string name = key.as<std::string>();
+					if (placed && name == "Transform" && fields.get_type() == sol::type::table)
+					{
+						// Merge the shortcut into the Transform the script wrote.
+						sol::table merged = state.Lua().create_table();
+						for (const auto& [field, value] : fields.as<sol::table>())
+							merged[field] = value;
+						sol::table position = state.Lua().create_table();
+						position["x"] = x.get_type() == sol::type::number ? x.as<double>() : 0.0;
+						position["y"] = y.get_type() == sol::type::number ? y.as<double>() : 0.0;
+						merged["position"] = position;
+						const sol::object mergedObject = merged;
+						(void)QueueAdd(entity, name, &mergedObject);
+						placedHandled = true;
+						continue;
+					}
+					(void)QueueAdd(entity, name, &fields);
+				}
+			}
+			if (placed && !placedHandled)
+			{
+				sol::table transform = state.Lua().create_table();
+				sol::table position = state.Lua().create_table();
+				position["x"] = x.get_type() == sol::type::number ? x.as<double>() : 0.0;
+				position["y"] = y.get_type() == sol::type::number ? y.as<double>() : 0.0;
+				transform["position"] = position;
+				const sol::object transformObject = transform;
+				(void)QueueAdd(entity, "Transform", &transformObject);
+			}
+			return ref;
+		});
+		worldApi.set_function("SpawnPrefab",
+		                      [this](const std::string& asset, sol::optional<double> x, sol::optional<double> y,
+		                             sol::optional<sol::object> onSpawn)
+		{
+			if (closing || asset.empty()) return false;
+			if (world->resources.TryGet<ecs::TypeRegistry>() == nullptr)
+			{
+				core::LogError("[LUA ERROR] World.SpawnPrefab needs an ecs::TypeRegistry resource in the world");
+				return false;
+			}
+			PendingOp op;
+			op.kind = PendingOp::Kind::Prefab;
+			op.name = asset;
+			op.placed = x.has_value() || y.has_value();
+			op.x = static_cast<float>(x.value_or(0.0));
+			op.y = static_cast<float>(y.value_or(0.0));
+			if (onSpawn && onSpawn->is<sol::function>()) op.onSpawn = *onSpawn;
+			op.owner = currentOwner;
+			pendingOps.push_back(std::move(op));
+			return true;
 		});
 		lua["World"] = std::move(worldApi);
 	}
@@ -387,8 +798,197 @@ namespace engine::scripting
 			}
 			Invoke(entity, found->second, "OnFixedUpdate", context.dt);
 		});
+		FlushPending();
 		currentInput = nullptr;
 		deltaSeconds = 0;
+	}
+
+	const ecs::TypeInfo* ScriptManager::FindType(const std::string& name) const
+	{
+		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
+		return types != nullptr ? types->Find(name) : nullptr;
+	}
+
+	bool ScriptManager::QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields)
+	{
+		if (closing || !world->registry.IsAlive(entity)) return false;
+		if (FindType(name) == nullptr)
+		{
+			core::LogError("[LUA ERROR] Unknown component \"" + name + "\" (not registered with the TypeRegistry)");
+			return false;
+		}
+		PendingOp op;
+		op.kind = PendingOp::Kind::AddComponent;
+		op.entity = entity;
+		op.name = name;
+		if (fields == nullptr || fields->get_type() == sol::type::lua_nil)
+		{
+			op.json = core::JsonValue::Object();
+		}
+		else if (fields->get_type() == sol::type::table)
+		{
+			std::string error;
+			auto json = LuaToJson(*fields, 0, error);
+			if (!json || !json->IsObject())
+			{
+				core::LogError("[LUA ERROR] Component \"" + name + "\": " +
+				               (json ? "the fields must be a table of names to values" : error));
+				return false;
+			}
+			op.json = std::move(*json);
+		}
+		else
+		{
+			core::LogError("[LUA ERROR] Component \"" + name + "\": the fields must be a table");
+			return false;
+		}
+		pendingOps.push_back(std::move(op));
+		return true;
+	}
+
+	bool ScriptManager::ChangeVelocity(ecs::Entity entity, float x, float y, bool add)
+	{
+		if (!std::isfinite(x) || !std::isfinite(y)) return false;
+		if (auto* velocity = world->registry.TryGetComponent<collision::Velocity>(entity))
+		{
+			velocity->x = add ? velocity->x + x : x;
+			velocity->y = add ? velocity->y + y : y;
+			return true;
+		}
+		// No Velocity yet: the calls are kept in order and applied when the scripts' pass ends, so
+		// SetVelocity(5, 0) then AddVelocity(1, 0) gives 6.
+		if (closing || !world->registry.IsAlive(entity)) return false;
+		PendingOp op;
+		op.kind = PendingOp::Kind::Velocity;
+		op.entity = entity;
+		op.x = x;
+		op.y = y;
+		op.addToVelocity = add;
+		pendingOps.push_back(std::move(op));
+		return true;
+	}
+
+	bool ScriptManager::SetBody(ecs::Entity entity, const sol::table& fields)
+	{
+		auto* body = world->registry.TryGetComponent<collision::RigidBody>(entity);
+		if (body == nullptr)
+		{
+			const sol::object object = fields; // a new body: unnamed fields keep their defaults
+			return QueueAdd(entity, "RigidBody", &object);
+		}
+		// An existing body: only the fields given change.
+		bool ok = true;
+		auto number = [&](const char* key, float& target)
+		{
+			const sol::object value = fields.get<sol::object>(key);
+			if (value.get_type() == sol::type::lua_nil) return;
+			if (value.get_type() != sol::type::number || !std::isfinite(value.as<double>()))
+			{
+				core::LogError(std::string("[LUA ERROR] SetBody: ") + key + " must be a number");
+				ok = false;
+				return;
+			}
+			target = static_cast<float>(value.as<double>());
+		};
+		number("gravityScale", body->gravityScale);
+		number("drag", body->drag);
+		number("bounce", body->bounce);
+		number("maxSpeed", body->maxSpeed);
+		const sol::object collide = fields.get<sol::object>("collide");
+		if (collide.get_type() == sol::type::boolean) body->collide = collide.as<bool>();
+		else if (collide.get_type() != sol::type::lua_nil)
+		{
+			core::LogError("[LUA ERROR] SetBody: collide must be a boolean");
+			ok = false;
+		}
+		return ok;
+	}
+
+	void ScriptManager::FlushPending()
+	{
+		if (pendingOps.empty() || closing) return;
+		// What new script code asks for while this runs (OnCreate of a spawned entity) waits for the next pass.
+		std::vector<PendingOp> batch;
+		batch.swap(pendingOps);
+		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
+		if (types == nullptr) return;
+		const NoEntityIds noIds;
+		ecs::Registry& registry = world->registry;
+
+		for (PendingOp& op : batch)
+		{
+			switch (op.kind)
+			{
+			case PendingOp::Kind::AddComponent:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				const ecs::TypeInfo* info = types->Find(op.name);
+				if (info == nullptr) break;
+				ecs::Issues issues;
+				if (!info->Load(registry, op.entity, op.json, noIds, issues, op.name))
+				{
+					for (const ecs::Issue& issue : issues.errors)
+						core::LogError("[LUA ERROR] Component " + issue.path + ": " + issue.message);
+				}
+				break;
+			}
+			case PendingOp::Kind::RemoveComponent:
+			{
+				const ecs::TypeInfo* info = types->Find(op.name);
+				if (info != nullptr && registry.IsAlive(op.entity) && info->Has(registry, op.entity))
+					info->Remove(registry, op.entity);
+				break;
+			}
+			case PendingOp::Kind::SetName:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				if (auto* existing = registry.TryGetComponent<ecs::Name>(op.entity)) existing->value = op.name;
+				else registry.Add<ecs::Name>(op.entity, ecs::Name{op.name});
+				break;
+			}
+			case PendingOp::Kind::Velocity:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				auto* velocity = registry.TryGetComponent<collision::Velocity>(op.entity);
+				if (velocity == nullptr) velocity = &registry.Add<collision::Velocity>(op.entity);
+				velocity->x = op.addToVelocity ? velocity->x + op.x : op.x;
+				velocity->y = op.addToVelocity ? velocity->y + op.y : op.y;
+				break;
+			}
+			case PendingOp::Kind::Prefab:
+			{
+				const core::JsonResult parsed = core::LoadAssetJson(op.name);
+				if (!parsed.value)
+				{
+					core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + parsed.error.message);
+					break;
+				}
+				const ecs::SceneLoadResult loaded = ecs::LoadScene(registry, *types, *parsed.value);
+				if (!loaded.Ok() || loaded.entities.empty())
+				{
+					for (const ecs::Issue& issue : loaded.issues.errors)
+						core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + issue.path + ": " + issue.message);
+					break;
+				}
+				const ecs::Entity root = loaded.entities.front();
+				if (op.placed)
+				{
+					if (auto* transform = registry.TryGetComponent<graphics::Transform>(root))
+						transform->position = {op.x, op.y};
+				}
+				if (op.onSpawn.is<sol::function>())
+				{
+					const ecs::Entity previousOwner = currentOwner;
+					currentOwner = op.owner;
+					std::string error;
+					if (!state.Call(op.onSpawn, error, EntityRef{world, root, &closing}))
+						core::LogError("[LUA ERROR] SpawnPrefab " + op.name + " callback: " + error);
+					currentOwner = previousOwner;
+				}
+				break;
+			}
+			}
+		}
 	}
 
 	void ScriptManager::DeliverCollisions()
@@ -709,6 +1309,7 @@ namespace engine::scripting
 		ScriptManager& manager = world.resources.Get<ScriptManager>();
 		manager.deltaSeconds = context.dt;
 		manager.DeliverCollisions();
+		manager.FlushPending();
 		manager.deltaSeconds = 0;
 	}
 

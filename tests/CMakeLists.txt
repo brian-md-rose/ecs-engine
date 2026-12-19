@@ -76,7 +76,7 @@ endif()
 # The Lua scripting tests, only when scripting is built (ENGINE_BUILD_SCRIPTING).
 if(TARGET engine_scripting)
     add_executable(scripting_tests ${SCRIPTING_TEST_SOURCES} ${TEST_HEADERS})
-    target_link_libraries(scripting_tests PRIVATE engine::scripting engine::warnings Catch2::Catch2WithMain)
+    target_link_libraries(scripting_tests PRIVATE engine::scripting engine::platform engine::warnings Catch2::Catch2WithMain)
     target_include_directories(scripting_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
     if(MSVC)
         target_compile_options(scripting_tests PRIVATE /wd4868)
