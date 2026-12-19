@@ -43,7 +43,7 @@ return Player
 
 Each entity receives a new instance table whose metatable points at the cached definition table. Mutable instance fields
 such as `speed` can be changed independently. The exposed `self.entity` is a generation-checked handle wrapper. It has
-`IsValid`, `Destroy`, `HasTransform`, `X`, `Y`, and `SetPosition`; `Destroy` records a deferred world command. `Input`
+`IsValid`, `Destroy`, `HasTransform`, `X`, `Y`, and `SetPosition` (and the component and physics methods below); `Destroy` records a deferred world command. `Input`
 provides `IsDown(keyName)` and `WasPressed(keyName)`. `Time.DeltaSeconds()` returns the fixed update duration, and `Log`
 provides `Debug`, `Info`, `Warning`, and `Error`.
 
@@ -75,7 +75,60 @@ thread.
 
 `ScriptManager::AddGlobalScript(asset)` loads a script that is not attached to an entity (quest rules, game mode). It gets `OnCreate`, `OnStart` and `OnFixedUpdate` like an entity script; `self.entity` is an invalid handle.
 
-Not included: spawning entities from scripts (the engine's command buffer can add and destroy but not create, so it needs its own design), and physics, audio and animation bindings, which wait for a game that needs them.
+## Spawning, components, physics and audio
+
+These bindings are Provisional (`docs/api-stability.md`); they only add to the Lua API, so `kScriptApiVersion` stays at 1.
+
+### Spawning and components
+
+A callback runs inside a loop over the registry, where adding or removing components is not allowed. So a script's structural requests wait in a queue and are applied when the script system finishes its loop (and again after `OnCollision` callbacks). Components added this way are therefore **not there yet** for the rest of the callback, or for `Has`, but are there for every system that runs after the scripts in the same update.
+
+```lua
+local bullet = World.Spawn{
+    name = "Bullet", x = 40, y = 60,                      -- x, y set Transform.position
+    components = {
+        Velocity = { x = 120 },
+        RigidBody = { gravityScale = 0 },
+        Collider = { width = 4, height = 4 },
+        Lifetime = { updates = 90 },
+        Script   = { asset = "assets/scripts/bullet.lua" },
+    },
+}
+```
+
+- `World.Spawn{name=, x=, y=, components={...}}` creates an entity at once and returns its handle (every field is optional; `World.Spawn()` makes an empty entity). Components are named and filled as in a scene file (`Transform = { position = {x=1, y=2} }`); a field left out keeps its default. `x` and `y` are a shortcut that merges into `Transform`. An entity that is destroyed before the queue is applied is skipped.
+- `World.SpawnPrefab(asset, x, y, onSpawn)` loads a scene or prefab JSON file through the AssetSource, as `ecs::LoadScene` would, and puts the first entity (the root) at `x, y` if given (the others keep their saved places or follow it through `Parent`). `onSpawn(root)` is optional and runs once the entities exist. Returns whether the request was queued; a file that fails to load is logged when the queue is applied.
+- `entity:Add(name, fields)`, `entity:Remove(name)`, `entity:Has(name)` work with any component registered in the world's `ecs::TypeRegistry`. Adding one the entity has replaces it. A component value is a Lua boolean, number, string or table (a table with keys 1..n is an array); entity references and functions are refused. Mistakes (an unknown component, a field of the wrong type) are logged and the script goes on.
+- Both need an `ecs::TypeRegistry` resource in the world (`RegisterEngineComponents`, plus your own types). A `Script` component added this way attaches the script like any other, which gets `OnCreate` when the queue is applied.
+- A script spawned by `OnCreate` of another spawned script is held until the next time the queue is applied, so a script that spawns copies of itself grows by a few entities per update, never in one runaway loop.
+
+### Physics
+
+The `Velocity`, `RigidBody`, `BodyContacts`, `Submerged` and `PhysicsWorld` of `collision/physics.hpp` (see [physics.md](physics.md)) are reachable from an entity handle. Units are world units per second.
+
+- `entity:VX()`, `entity:VY()` read the velocity (0 with none). `entity:SetVelocity(x, y)` and `entity:AddVelocity(dx, dy)` (an impulse) change it. If the entity has no `Velocity` it is added when the queue is applied; calling twice before then keeps only the last call's value.
+- `entity:SetBody{gravityScale=, drag=, bounce=, maxSpeed=, collide=}` sets a `RigidBody`. On an entity that has one, only the fields named change; on one that has none a body is added with the other fields at their defaults. A body is moved by `PhysicsSystem` only with a `Velocity` and (to hit things) a `Collider`.
+- `entity:Contacts()` returns `{left=, right=, up=, down=}` from `BodyContacts` (all false with none), `entity:OnGround()` is `Contacts().down`, and `entity:InWater()` and `entity:WaterDepth()` read `Submerged`. Put those components on the entity (`Add("BodyContacts")`) for `PhysicsSystem` to fill them.
+- `Physics.Gravity()` returns `x, y` and `Physics.SetGravity(x, y)` changes them (false with no `PhysicsWorld` resource, or a value that is not finite).
+
+### Audio
+
+`Audio` plays through a `scripting::ScriptAudio`, a small interface the game hands the manager, because the scripting module does not link the platform (and so has no sound device of its own). `scripting/devicescriptaudio.hpp` has `DeviceScriptAudio`, which plays through an `audio::AudioDevice`:
+
+```cpp
+audio::AudioDevice device;
+scripting::DeviceScriptAudio scriptAudio{device};
+world.resources.Get<scripting::ScriptManager>().SetAudio(&scriptAudio); // must outlive its use
+```
+
+Sounds are read through the AssetSource on first use (so from a pack too), kept, and a file that can't be read is logged once. Music goes to `AudioDevice::PlayMusic` as a file path. Without `SetAudio`, `Audio.IsAvailable()` is false and the other calls do nothing.
+
+- `Audio.Play(asset, options)` returns a `Voice` or nil (nothing started: missing file, refused by a limit, no device). Options: `bus` (`"Music"`, `"Sfx"` (default), `"Ui"`, `"Jingle"`, `"Voice"`), `volume`, `pitchVariance`, `priority`, `maxInstances`, `cooldown` (seconds), `loop`, `limitKey`, with the meanings of `audio::PlayOptions`. A bad value falls back to the default, and an unknown bus name refuses the call.
+- `voice:Stop(fadeSeconds)`, `voice:Fade(level, seconds)`, `voice:IsPlaying()`.
+- `Audio.PlayMusic(asset, fadeSeconds)` (false, logged, on failure), `Audio.StopMusic(fadeSeconds)`, `Audio.IsMusicPlaying()`.
+- The mixer groups are the buses: `Audio.SetBusVolume(bus, volume)`, `Audio.BusVolume(bus)`, `Audio.FadeBusVolume(bus, volume, seconds)`, and `Audio.SetMasterVolume(volume)` / `Audio.MasterVolume()`.
+
+Not included: animation bindings, which wait for a game that needs them.
 
 ## Hot reload, saved state and profiling
 

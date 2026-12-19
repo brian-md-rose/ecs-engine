@@ -1,9 +1,9 @@
 #include "scripting/scriptmanager.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
-#include <chrono>
 #include <optional>
 #include <string>
 #include <tuple>
@@ -78,6 +78,18 @@ namespace engine::scripting
 
 		constexpr int kMaxJsonDepth = 16;
 
+		std::optional<audio::Bus> BusByName(std::string_view name)
+		{
+			if (name == "Music") return audio::Bus::Music;
+			if (name == "Sfx") return audio::Bus::Sfx;
+			if (name == "Ui") return audio::Bus::Ui;
+			if (name == "Jingle") return audio::Bus::Jingle;
+			if (name == "Voice") return audio::Bus::Voice;
+			core::LogError("[LUA ERROR] Audio: no bus named \"" + std::string(name) +
+			               "\" (Music, Sfx, Ui, Jingle or Voice)");
+			return std::nullopt;
+		}
+
 		// A Lua value as JSON, for component fields. A table whose keys are 1..n is an array, any other table is an
 		// object with string keys (an empty one is an object). Numbers with no fraction become integers. Functions,
 		// userdata, cycles (by depth) and keys that are not strings are refused, with `error` saying why.
@@ -88,66 +100,62 @@ namespace engine::scripting
 				error = "value nested too deeply (or a table that contains itself)";
 				return std::nullopt;
 			}
-			switch (value.get_type())
-			{
-			case sol::type::boolean:
-				return core::JsonValue(value.as<bool>());
-			case sol::type::string:
-				return core::JsonValue(value.as<std::string>());
-			case sol::type::number:
+			// If-chain, not a switch: MSVC /Wall flags a switch over sol::type that doesn't list every enumerator.
+			const sol::type type = value.get_type();
+			if (type == sol::type::boolean) return core::JsonValue(value.as<bool>());
+			if (type == sol::type::string) return core::JsonValue(value.as<std::string>());
+			if (type == sol::type::number)
 			{
 				const double number = value.as<double>();
 				if (number == std::floor(number) && std::abs(number) < 9.0e15)
 					return core::JsonValue(static_cast<std::int64_t>(number));
 				return core::JsonValue(number);
 			}
-			case sol::type::table:
+			if (type != sol::type::table)
 			{
-				const sol::table table = value.as<sol::table>();
-				std::size_t count = 0;
-				bool onlyIndices = true;
-				for (const auto& [key, member] : table)
-				{
-					(void)member;
-					++count;
-					if (key.get_type() != sol::type::number)
-					{
-						onlyIndices = false;
-						continue;
-					}
-					const double index = key.as<double>();
-					if (index != std::floor(index) || index < 1 || index > static_cast<double>(table.size()))
-						onlyIndices = false;
-				}
-				if (count > 0 && onlyIndices && count == table.size())
-				{
-					core::JsonValue array = core::JsonValue::Array();
-					for (std::size_t i = 1; i <= count; ++i)
-					{
-						auto element = LuaToJson(table.get<sol::object>(i), depth + 1, error);
-						if (!element) return std::nullopt;
-						array.Append(std::move(*element));
-					}
-					return array;
-				}
-				core::JsonValue object = core::JsonValue::Object();
-				for (const auto& [key, member] : table)
-				{
-					if (key.get_type() != sol::type::string)
-					{
-						error = "only string keys are allowed in a component table";
-						return std::nullopt;
-					}
-					auto element = LuaToJson(member, depth + 1, error);
-					if (!element) return std::nullopt;
-					object.Set(key.as<std::string>(), std::move(*element));
-				}
-				return object;
-			}
-			default:
 				error = "only booleans, numbers, strings and tables can be component values";
 				return std::nullopt;
 			}
+			const sol::table table = value.as<sol::table>();
+			std::size_t count = 0;
+			bool onlyIndices = true;
+			for (const auto& [key, member] : table)
+			{
+				(void)member;
+				++count;
+				if (key.get_type() != sol::type::number)
+				{
+					onlyIndices = false;
+					continue;
+				}
+				const double index = key.as<double>();
+				if (index != std::floor(index) || index < 1 || index > static_cast<double>(table.size()))
+					onlyIndices = false;
+			}
+			if (count > 0 && onlyIndices && count == table.size())
+			{
+				core::JsonValue array = core::JsonValue::Array();
+				for (std::size_t i = 1; i <= count; ++i)
+				{
+					auto element = LuaToJson(table.get<sol::object>(i), depth + 1, error);
+					if (!element) return std::nullopt;
+					array.Append(std::move(*element));
+				}
+				return array;
+			}
+			core::JsonValue object = core::JsonValue::Object();
+			for (const auto& [key, member] : table)
+			{
+				if (key.get_type() != sol::type::string)
+				{
+					error = "only string keys are allowed in a component table";
+					return std::nullopt;
+				}
+				auto element = LuaToJson(member, depth + 1, error);
+				if (!element) return std::nullopt;
+				object.Set(key.as<std::string>(), std::move(*element));
+			}
+			return object;
 		}
 
 		void LogScriptError(const std::string& asset, ecs::Entity entity, std::string_view callback,
@@ -286,6 +294,127 @@ namespace engine::scripting
 			return true;
 		});
 		lua["Physics"] = std::move(physics);
+
+		// Audio: plays through the ScriptAudio the game gave (SetAudio). Buses are the mixer groups.
+		struct VoiceRef
+		{
+			audio::VoiceHandle handle;
+		};
+		lua.new_usertype<VoiceRef>(
+		    "Voice", sol::no_constructor, "Stop",
+		    [this](const VoiceRef& voice, sol::optional<float> fade)
+		    {
+			    if (audioBackend != nullptr) audioBackend->StopVoice(voice.handle, std::max(0.0f, fade.value_or(0.0f)));
+		    },
+		    "Fade",
+		    [this](const VoiceRef& voice, float level, sol::optional<float> seconds)
+		    {
+			    if (audioBackend != nullptr && std::isfinite(level))
+				    audioBackend->FadeVoice(voice.handle, level, std::max(0.0f, seconds.value_or(0.0f)));
+		    },
+		    "IsPlaying",
+		    [this](const VoiceRef& voice)
+		    {
+			    return audioBackend != nullptr && audioBackend->IsVoicePlaying(voice.handle);
+		    });
+
+		sol::table audioApi = lua.create_table();
+		audioApi.set_function("IsAvailable", [this]
+		{
+			return audioBackend != nullptr && audioBackend->IsAvailable();
+		});
+		audioApi.set_function("Play", [this](const std::string& asset, sol::optional<sol::table> options)
+		                      -> sol::optional<VoiceRef>
+		{
+			if (audioBackend == nullptr) return sol::nullopt;
+			audio::PlayOptions play;
+			if (options)
+			{
+				const sol::table& given = *options;
+				auto number = [&given](const char* key, float& target)
+				{
+					const sol::object value = given.get<sol::object>(key);
+					if (value.get_type() == sol::type::number && std::isfinite(value.as<double>()))
+						target = static_cast<float>(value.as<double>());
+				};
+				auto whole = [&given](const char* key, int& target)
+				{
+					const sol::object value = given.get<sol::object>(key);
+					if (value.get_type() == sol::type::number && std::isfinite(value.as<double>()))
+						target = static_cast<int>(std::clamp(value.as<double>(), -1.0e9, 1.0e9));
+				};
+				number("volume", play.volume);
+				number("pitchVariance", play.pitchVariance);
+				number("cooldown", play.cooldownSeconds);
+				whole("priority", play.priority);
+				whole("maxInstances", play.maxInstances);
+				if (const sol::object loop = given.get<sol::object>("loop"); loop.get_type() == sol::type::boolean)
+					play.loop = loop.as<bool>();
+				if (const sol::object key = given.get<sol::object>("limitKey"); key.get_type() == sol::type::number)
+				{
+					const double value = key.as<double>();
+					if (value >= 1 && value < 9.0e15) play.limitKey = static_cast<std::uint64_t>(value);
+				}
+				if (const sol::object bus = given.get<sol::object>("bus"); bus.get_type() != sol::type::lua_nil)
+				{
+					const std::optional<audio::Bus> found =
+					    bus.get_type() == sol::type::string ? BusByName(bus.as<std::string>()) : std::nullopt;
+					if (!found)
+					{
+						core::LogError("[LUA ERROR] Audio.Play: bus must be one of Music, Sfx, Ui, Jingle, Voice");
+						return sol::nullopt;
+					}
+					play.bus = *found;
+				}
+			}
+			const audio::VoiceHandle handle = audioBackend->Play(asset, play);
+			if (!handle) return sol::nullopt;
+			return VoiceRef{handle};
+		});
+		audioApi.set_function("PlayMusic", [this](const std::string& asset, sol::optional<float> fade)
+		{
+			if (audioBackend == nullptr) return false;
+			std::string error;
+			if (audioBackend->PlayMusic(asset, std::max(0.0f, fade.value_or(0.0f)), error)) return true;
+			core::LogError("[LUA ERROR] Audio.PlayMusic " + asset + ": " + error);
+			return false;
+		});
+		audioApi.set_function("StopMusic", [this](sol::optional<float> fade)
+		{
+			if (audioBackend != nullptr) audioBackend->StopMusic(std::max(0.0f, fade.value_or(0.0f)));
+		});
+		audioApi.set_function("IsMusicPlaying", [this]
+		{
+			return audioBackend != nullptr && audioBackend->IsMusicPlaying();
+		});
+		audioApi.set_function("SetBusVolume", [this](const std::string& name, float volume)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			if (audioBackend == nullptr || !bus || !std::isfinite(volume)) return false;
+			audioBackend->SetBusVolume(*bus, volume);
+			return true;
+		});
+		audioApi.set_function("BusVolume", [this](const std::string& name)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			return audioBackend != nullptr && bus ? audioBackend->BusVolume(*bus) : 0.0f;
+		});
+		audioApi.set_function("FadeBusVolume", [this](const std::string& name, float volume, float seconds)
+		{
+			const std::optional<audio::Bus> bus = BusByName(name);
+			if (audioBackend == nullptr || !bus || !std::isfinite(volume) || !std::isfinite(seconds)) return false;
+			audioBackend->FadeBusVolume(*bus, volume, std::max(0.0f, seconds));
+			return true;
+		});
+		audioApi.set_function("SetMasterVolume", [this](float volume)
+		{
+			if (audioBackend != nullptr && std::isfinite(volume)) audioBackend->SetMasterVolume(volume);
+		});
+		audioApi.set_function("MasterVolume", [this]
+		{
+			return audioBackend != nullptr ? audioBackend->MasterVolume() : 0.0f;
+		});
+		lua["Audio"] = std::move(audioApi);
 
 		sol::table log = lua.create_table();
 		log.set_function("Debug", [](std::string_view message)

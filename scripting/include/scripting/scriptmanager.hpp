@@ -18,6 +18,7 @@
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
 #include "ecs/world.hpp"
+#include "scripting/scriptaudio.hpp"
 #include "scripting/scriptcomponent.hpp"
 #include "scripting/scriptstate.hpp"
 
@@ -137,6 +138,7 @@ namespace engine::scripting
 		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
 		bool ChangeVelocity(ecs::Entity entity, float x, float y, bool add);
 		bool SetBody(ecs::Entity entity, const sol::table& fields);
+		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
@@ -171,6 +173,10 @@ namespace engine::scripting
 		ScriptManager& operator=(const ScriptManager&) = delete;
 		ScriptManager(ScriptManager&&) = delete;
 		ScriptManager& operator=(ScriptManager&&) = delete;
+
+		// Where Lua's `Audio` plays. Not owned: it must outlive the manager's use of it (set nullptr to detach). Without
+		// one, Audio.IsAvailable() is false and every other Audio call does nothing.
+		void SetAudio(ScriptAudio* backend) noexcept { audioBackend = backend; }
 
 		[[nodiscard]] ScriptState& State() noexcept { return state; }
 		[[nodiscard]] std::size_t InstanceCount() const noexcept { return instances.size(); }
