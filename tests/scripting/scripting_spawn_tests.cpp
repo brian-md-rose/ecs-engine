@@ -343,3 +343,124 @@ TEST_CASE("Spawning from OnCollision is applied the same pass", "[scripting][spa
 	rig.scheduler.Run(ecs::Phase::Update, rig.world, ecs::FrameContext{.dt = 0.5}); // started on the first
 	CHECK(rig.Count("Spark") == 1);
 }
+
+TEST_CASE("Entity velocity, body and contact bindings follow physics.hpp", "[scripting][physics]")
+{
+	SpawnRig rig;
+	rig.source.Put("s.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if step == nil then
+				step = 1
+				vxBefore = self.entity:VX()
+				self.entity:SetBody{ gravityScale = 0.5, bounce = 0.25 }
+				self.entity:SetVelocity(10, -4)
+			elseif step == 1 then
+				step = 2
+				vx, vy = self.entity:VX(), self.entity:VY()
+				self.entity:AddVelocity(5, 1)
+				self.entity:SetBody{ drag = 2 }
+				badBody = self.entity:SetBody{ drag = "a lot" }
+				c = self.entity:Contacts()
+				ground = self.entity:OnGround()
+				wet, depth = self.entity:InWater(), self.entity:WaterDepth()
+			end
+		end
+		return S
+	)");
+	const ecs::Entity entity = rig.Script("s.lua");
+	rig.Update();
+	CHECK(rig.Lua()["vxBefore"].get<float>() == 0.0f);
+	rig.Update();
+	CHECK(rig.Lua()["vx"].get<float>() == 10.0f);
+	CHECK(rig.Lua()["vy"].get<float>() == -4.0f);
+	CHECK_FALSE(rig.Lua()["badBody"].get<bool>());
+	const auto* velocity = rig.world.registry.TryGetComponent<collision::Velocity>(entity);
+	REQUIRE(velocity != nullptr);
+	CHECK(velocity->x == 15.0f);
+	CHECK(velocity->y == -3.0f);
+	const auto* body = rig.world.registry.TryGetComponent<collision::RigidBody>(entity);
+	REQUIRE(body != nullptr);
+	CHECK(body->gravityScale == 0.5f); // fields not named by the second SetBody stay
+	CHECK(body->bounce == 0.25f);
+	CHECK(body->drag == 2.0f);
+	CHECK_FALSE(rig.Lua()["c"]["down"].get<bool>());
+	CHECK_FALSE(rig.Lua()["ground"].get<bool>());
+	CHECK_FALSE(rig.Lua()["wet"].get<bool>());
+	CHECK(rig.Lua()["depth"].get<float>() == 0.0f);
+}
+
+TEST_CASE("Body contacts and water reach scripts after a physics step", "[scripting][physics]")
+{
+	SpawnRig rig;
+	auto& physics = rig.world.resources.Emplace<collision::PhysicsWorld>();
+	physics.gravityY = 100.0f;
+	rig.source.Put("s.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			grounded = self.entity:OnGround()
+			down = self.entity:Contacts().down
+			wet = self.entity:InWater()
+		end
+		return S
+	)");
+	const ecs::Entity entity = rig.Script("s.lua");
+	// Stand it on a solid floor and read what the step recorded.
+	rig.world.registry.Add<collision::Velocity>(entity, collision::Velocity{});
+	rig.world.registry.Add<collision::RigidBody>(entity, collision::RigidBody{});
+	rig.world.registry.Add<collision::BodyContacts>(entity, collision::BodyContacts{.down = true});
+	rig.world.registry.Add<collision::Submerged>(entity, collision::Submerged{.inWater = true, .depth = 0.5f});
+	rig.Update();
+	CHECK(rig.Lua()["grounded"].get<bool>());
+	CHECK(rig.Lua()["down"].get<bool>());
+	CHECK(rig.Lua()["wet"].get<bool>());
+}
+
+TEST_CASE("Physics.Gravity reads and sets the world's gravity", "[scripting][physics]")
+{
+	SpawnRig rig;
+	ScriptManager& manager = rig.Manager();
+	CHECK(manager.State().ExecuteString("ok = Physics.SetGravity(1, 2) gx, gy = Physics.Gravity()"));
+	CHECK_FALSE(rig.Lua()["ok"].get<bool>()); // no PhysicsWorld resource yet
+	CHECK(rig.Lua()["gy"].get<float>() == 0.0f);
+	auto& physics = rig.world.resources.Emplace<collision::PhysicsWorld>();
+	CHECK(manager.State().ExecuteString("ok = Physics.SetGravity(3, 900) gx, gy = Physics.Gravity()"));
+	CHECK(rig.Lua()["ok"].get<bool>());
+	CHECK(physics.gravityX == 3.0f);
+	CHECK(physics.gravityY == 900.0f);
+	CHECK(rig.Lua()["gy"].get<float>() == 900.0f);
+	CHECK(manager.State().ExecuteString("bad = Physics.SetGravity(0, 0/0)"));
+	CHECK_FALSE(rig.Lua()["bad"].get<bool>());
+	CHECK(physics.gravityY == 900.0f);
+}
+
+TEST_CASE("A script-spawned body is moved by the physics system", "[scripting][physics]")
+{
+	SpawnRig rig;
+	auto& physics = rig.world.resources.Emplace<collision::PhysicsWorld>();
+	physics.gravityY = 100.0f;
+	rig.scheduler.Add(ecs::Phase::Update, collision::PhysicsSystem);
+	rig.source.Put("s.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if done then return end
+			done = true
+			local e = World.Spawn{ name = "Ball", x = 0, y = 0, components = { Velocity = { x = 10 }, RigidBody = {} } }
+		end
+		return S
+	)");
+	rig.Script("s.lua");
+	rig.Update(); // spawned, and moved by the physics system that runs after the scripts
+	rig.Update();
+	bool found = false;
+	rig.world.registry.Each<ecs::Name, graphics::Transform, collision::Velocity>(
+	    [&](ecs::Entity, const ecs::Name& name, const graphics::Transform& transform, const collision::Velocity& v)
+	    {
+		    if (name.value != "Ball") return;
+		    found = true;
+		    CHECK(transform.position.x > 0.0f);
+		    CHECK(transform.position.y > 0.0f);
+		    CHECK(v.y > 0.0f);
+	    });
+	CHECK(found);
+}

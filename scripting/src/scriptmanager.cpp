@@ -6,8 +6,10 @@
 #include <chrono>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <utility>
 
+#include "collision/physics.hpp"
 #include "collision/shapes.hpp"
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
@@ -202,7 +204,88 @@ namespace engine::scripting
 			    op.name = name;
 			    pendingOps.push_back(std::move(op));
 			    return true;
+		    },
+		    // Physics (collision/physics.hpp). Velocity is in world units per second; a body also needs a RigidBody
+		    // (SetBody) and usually a Collider (Add("Collider", ...)) to be moved by the PhysicsSystem.
+		    "VX",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* velocity = self.IsValid() ? world->registry.TryGetComponent<collision::Velocity>(self.entity)
+			                                          : nullptr;
+			    return velocity != nullptr ? velocity->x : 0.0f;
+		    },
+		    "VY",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* velocity = self.IsValid() ? world->registry.TryGetComponent<collision::Velocity>(self.entity)
+			                                          : nullptr;
+			    return velocity != nullptr ? velocity->y : 0.0f;
+		    },
+		    "SetVelocity",
+		    [this](const EntityRef& self, float x, float y)
+		    {
+			    return self.IsValid() && ChangeVelocity(self.entity, x, y, false);
+		    },
+		    "AddVelocity",
+		    [this](const EntityRef& self, float x, float y)
+		    {
+			    return self.IsValid() && ChangeVelocity(self.entity, x, y, true);
+		    },
+		    "SetBody",
+		    [this](const EntityRef& self, const sol::table& fields)
+		    {
+			    return self.IsValid() && SetBody(self.entity, fields);
+		    },
+		    "Contacts",
+		    [this](const EntityRef& self, sol::this_state view)
+		    {
+			    sol::table result = sol::state_view(view).create_table();
+			    const auto* contacts =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::BodyContacts>(self.entity) : nullptr;
+			    result["left"] = contacts != nullptr && contacts->left;
+			    result["right"] = contacts != nullptr && contacts->right;
+			    result["up"] = contacts != nullptr && contacts->up;
+			    result["down"] = contacts != nullptr && contacts->down;
+			    return result;
+		    },
+		    "OnGround",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* contacts =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::BodyContacts>(self.entity) : nullptr;
+			    return contacts != nullptr && contacts->down;
+		    },
+		    "InWater",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* water =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::Submerged>(self.entity) : nullptr;
+			    return water != nullptr && water->inWater;
+		    },
+		    "WaterDepth",
+		    [this](const EntityRef& self)
+		    {
+			    const auto* water =
+			        self.IsValid() ? world->registry.TryGetComponent<collision::Submerged>(self.entity) : nullptr;
+			    return water != nullptr ? water->depth : 0.0f;
 		    });
+
+		sol::table physics = lua.create_table();
+		physics.set_function("Gravity", [this]() -> std::tuple<float, float>
+		{
+			const auto* physicsWorld = world->resources.TryGet<collision::PhysicsWorld>();
+			if (physicsWorld == nullptr) return {0.0f, 0.0f};
+			return {physicsWorld->gravityX, physicsWorld->gravityY};
+		});
+		physics.set_function("SetGravity", [this](float x, float y)
+		{
+			auto* physicsWorld = world->resources.TryGet<collision::PhysicsWorld>();
+			if (physicsWorld == nullptr || !std::isfinite(x) || !std::isfinite(y)) return false;
+			physicsWorld->gravityX = x;
+			physicsWorld->gravityY = y;
+			return true;
+		});
+		lua["Physics"] = std::move(physics);
 
 		sol::table log = lua.create_table();
 		log.set_function("Debug", [](std::string_view message)
@@ -632,6 +715,59 @@ namespace engine::scripting
 		}
 		pendingOps.push_back(std::move(op));
 		return true;
+	}
+
+	bool ScriptManager::ChangeVelocity(ecs::Entity entity, float x, float y, bool add)
+	{
+		if (!std::isfinite(x) || !std::isfinite(y)) return false;
+		if (auto* velocity = world->registry.TryGetComponent<collision::Velocity>(entity))
+		{
+			velocity->x = add ? velocity->x + x : x;
+			velocity->y = add ? velocity->y + y : y;
+			return true;
+		}
+		// No Velocity yet: it is added when the scripts' pass ends (the first velocity is the one asked for).
+		sol::table fields = state.Lua().create_table();
+		fields["x"] = x;
+		fields["y"] = y;
+		const sol::object object = fields;
+		return QueueAdd(entity, "Velocity", &object);
+	}
+
+	bool ScriptManager::SetBody(ecs::Entity entity, const sol::table& fields)
+	{
+		auto* body = world->registry.TryGetComponent<collision::RigidBody>(entity);
+		if (body == nullptr)
+		{
+			const sol::object object = fields; // a new body: unnamed fields keep their defaults
+			return QueueAdd(entity, "RigidBody", &object);
+		}
+		// An existing body: only the fields given change.
+		bool ok = true;
+		auto number = [&](const char* key, float& target)
+		{
+			const sol::object value = fields.get<sol::object>(key);
+			if (value.get_type() == sol::type::lua_nil) return;
+			if (value.get_type() != sol::type::number || !std::isfinite(value.as<double>()))
+			{
+				core::LogError(std::string("[LUA ERROR] SetBody: ") + key + " must be a number");
+				ok = false;
+				return;
+			}
+			target = static_cast<float>(value.as<double>());
+		};
+		number("gravityScale", body->gravityScale);
+		number("drag", body->drag);
+		number("bounce", body->bounce);
+		number("maxSpeed", body->maxSpeed);
+		const sol::object collide = fields.get<sol::object>("collide");
+		if (collide.get_type() == sol::type::boolean) body->collide = collide.as<bool>();
+		else if (collide.get_type() != sol::type::lua_nil)
+		{
+			core::LogError("[LUA ERROR] SetBody: collide must be a boolean");
+			ok = false;
+		}
+		return ok;
 	}
 
 	void ScriptManager::FlushPending()

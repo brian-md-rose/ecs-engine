@@ -135,6 +135,8 @@ namespace engine::scripting
 		void FlushPending();
 		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
 		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
+		bool ChangeVelocity(ecs::Entity entity, float x, float y, bool add);
+		bool SetBody(ecs::Entity entity, const sol::table& fields);
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
