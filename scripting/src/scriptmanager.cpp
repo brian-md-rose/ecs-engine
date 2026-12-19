@@ -782,7 +782,7 @@ namespace engine::scripting
 		{
 			const std::string scene = std::move(*pendingScene);
 			pendingScene.reset();
-			if (!sceneLoader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
+			if (!sceneLoader || !sceneLoader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
 		}
 		currentInput = nullptr;
 		deltaSeconds = 0;
