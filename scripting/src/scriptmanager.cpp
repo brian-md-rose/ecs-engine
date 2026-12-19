@@ -16,6 +16,7 @@
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
 #include "ecs/name.hpp"
+#include "ecs/hierarchy.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scene.hpp"
@@ -421,6 +422,7 @@ namespace engine::scripting
 		BindInputApi();
 		BindRandomApi();
 		BindEffectsApi();
+		BindHierarchyApi();
 
 		sol::table script = lua.create_table();
 		script["ApiVersion"] = kScriptApiVersion;
@@ -779,7 +781,8 @@ namespace engine::scripting
 		return types != nullptr ? types->Find(name) : nullptr;
 	}
 
-	bool ScriptManager::QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields)
+	bool ScriptManager::QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields,
+	                           PendingOp::Kind kind)
 	{
 		if (closing || !world->registry.IsAlive(entity)) return false;
 		if (FindType(name) == nullptr)
@@ -788,7 +791,7 @@ namespace engine::scripting
 			return false;
 		}
 		PendingOp op;
-		op.kind = PendingOp::Kind::AddComponent;
+		op.kind = kind;
 		op.entity = entity;
 		op.name = name;
 		if (fields == nullptr || fields->get_type() == sol::type::lua_nil)
@@ -907,6 +910,57 @@ namespace engine::scripting
 				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
 				if (info != nullptr && registry.IsAlive(op.entity) && info->Has(registry, op.entity))
 					info->Remove(registry, op.entity);
+				break;
+			}
+			case PendingOp::Kind::MergeComponent:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
+				if (info == nullptr) break;
+				core::JsonValue merged = core::JsonValue::Object();
+				ecs::Issues issues;
+				if (info->Has(registry, op.entity) && !info->Save(registry, op.entity, noIds, merged, issues, op.name))
+				{
+					for (const ecs::Issue& issue : issues.errors)
+						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
+					break;
+				}
+				if (const core::JsonObject* changes = op.json.AsObject())
+					for (const auto& [key, value] : *changes) merged.Set(key, value);
+				ecs::Issues loadIssues;
+				if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
+					for (const ecs::Issue& issue : loadIssues.errors)
+						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
+				break;
+			}
+			case PendingOp::Kind::SetParent:
+			{
+				if (!registry.IsAlive(op.entity)) break;
+				if (!registry.IsAlive(op.owner))
+				{
+					if (registry.HasComponent<ecs::Parent>(op.entity)) registry.Remove<ecs::Parent>(op.entity);
+					break;
+				}
+				// Refuse a cycle: the new parent must not be the entity or sit under it.
+				bool cycle = false;
+				for (ecs::Entity up = op.owner; registry.IsAlive(up);)
+				{
+					if (up == op.entity)
+					{
+						cycle = true;
+						break;
+					}
+					const auto* link = registry.TryGetComponent<ecs::Parent>(up);
+					if (link == nullptr) break;
+					up = link->entity;
+				}
+				if (cycle)
+				{
+					core::LogError("[LUA ERROR] SetParent: that would make an entity its own ancestor");
+					break;
+				}
+				if (auto* link = registry.TryGetComponent<ecs::Parent>(op.entity)) link->entity = op.owner;
+				else registry.Add<ecs::Parent>(op.entity, ecs::Parent{op.owner});
 				break;
 			}
 			case PendingOp::Kind::SetName:

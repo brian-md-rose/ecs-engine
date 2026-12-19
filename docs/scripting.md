@@ -158,7 +158,7 @@ Named input actions (`input::ActionMap`) are not bound: an action map is typed b
 - `Random.Unit()` is a number from 0 up to but not including 1; `Random.Range(a, b)` is a whole number from a to b, both included, in either order; `Random.Chance(p)` is true with probability p.
 - `Random.Choice(list)` returns a random element (nil for an empty list), `Random.Shuffle(list)` reorders it in place, and `Random.Weighted(weights)` returns an index from 1 in proportion to the weights (nil for an empty list; a weight of 0 or less is never picked unless all are).
 
-Not included: hierarchy, component field access, save, localization, tween and scene-change bindings, which wait for a game that needs them.
+Not included: save, localization, tween and scene-change bindings, which wait for a game that needs them.
 
 ## Camera, screen, particles and animator
 
@@ -168,6 +168,13 @@ These work on resources the game owns, and do nothing (or return `false`) when t
 - `Screen.FadeOut(seconds)`, `Screen.FadeIn(seconds)`, `Screen.Cover()`, `Screen.Flash(r, g, b, [seconds])`, `Screen.SetFadeColor(r, g, b)`, `Screen.IsCovered()` and `Screen.FadeOpacity()`. Colours are 0 to 255.
 - `Particles.Burst(entity, count)` makes the entity's emitter burst on its next update. `Particles.BurstAt(x, y, count, lookEntity, [owner])` makes particles at a point, copying the look of `lookEntity`'s emitter; it needs the `ecs::ParticleSettings` resource (the particle system creates it on its first run). `Particles.Clear()` removes every particle. `BurstAt` and `Clear` are queued like spawns.
 - Animator: `entity:SetFloat(name, v)`, `SetBool(name, v)`, `SetTrigger(name)`, `GetParam(name)` and `AnimState()`. The setters return `false` when the entity has no `Animator`; `GetParam` then returns `0` and `AnimState` returns `""`.
+
+## Hierarchy and component fields
+
+- `entity:Parent()` returns the parent entity, or `nil` when there is none or it was destroyed. `entity:Children()` returns a list of the entities whose `Parent` is this one, in no particular order.
+- `entity:SetParent(other)` is queued. `entity:SetParent(nil)` removes the parent. A change that would make an entity its own ancestor is refused when it is applied, with an error in the log.
+- `entity:Get("Sprite")` returns a copy of the component's registered fields as a table (nested tables for structs, lists for arrays), or `nil` if the entity lacks the component or the type is not registered. A component with an entity-valued field cannot be read this way. Changing the copy changes nothing.
+- `entity:Set("Sprite", {tint = ...})` is queued and changes only the fields in the table; the others keep their values. It adds the component when the entity lacks it. Both need an `ecs::TypeRegistry` resource.
 
 ## Hot reload, saved state and profiling
 
