@@ -133,3 +133,25 @@ TEST_CASE("Get returns a copy of a component and Set changes only the given fiel
 	CHECK(transform.position.y == 7.0f);
 	CHECK(rig.world.registry.GetComponent<ecs::Name>(entity).value == "renamed");
 }
+
+TEST_CASE("Set cannot write an entity-valued component, and Get on one returns nothing", "[scripting][hierarchy]")
+{
+	Rig rig;
+	rig.source.Put("e.lua", R"(
+		local S = {}
+		function S:OnFixedUpdate()
+			if done then return end
+			done = true
+			queued = self.entity:Set("Parent", {entity = 1})
+			got = self.entity:Get("Parent")
+		end
+		return S
+	)");
+	const ecs::Entity entity = rig.Script("e.lua", "e");
+	const ecs::Entity other = rig.world.registry.Create();
+	rig.world.registry.Add<ecs::Parent>(entity, ecs::Parent{other});
+	rig.Update();
+	rig.Update();
+	CHECK(rig.Lua()["got"].get_type() != sol::type::table);
+	CHECK(rig.world.registry.GetComponent<ecs::Parent>(entity).entity == other); // unchanged
+}

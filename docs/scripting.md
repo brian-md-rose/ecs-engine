@@ -171,7 +171,7 @@ These work on resources the game owns, and do nothing (or return `false`) when t
 
 ## Hierarchy and component fields
 
-- `entity:Parent()` returns the parent entity, or `nil` when there is none or it was destroyed. `entity:Children()` returns a list of the entities whose `Parent` is this one, in no particular order.
+- `entity:Parent()` returns the parent entity, or `nil` when there is none or it was destroyed. `entity:Children()` returns a list of the entities whose `Parent` is this one, in no particular order. It scans every `Parent`, so avoid calling it for many entities every frame.
 - `entity:SetParent(other)` is queued. `entity:SetParent(nil)` removes the parent. A change that would make an entity its own ancestor is refused when it is applied, with an error in the log.
 - `entity:Get("Sprite")` returns a copy of the component's registered fields as a table (nested tables for structs, lists for arrays), or `nil` if the entity lacks the component or the type is not registered. A component with an entity-valued field cannot be read this way. Changing the copy changes nothing.
 - `entity:Set("Sprite", {tint = ...})` is queued and changes only the fields in the table, nested tables included (`{position = {x = 9}}` leaves `y` alone). It adds the component when the entity lacks it. Both need an `ecs::TypeRegistry` resource.
