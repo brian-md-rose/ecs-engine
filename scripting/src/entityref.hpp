@@ -1,6 +1,10 @@
 #pragma once
 
+#include <cstdint>
+#include <optional>
+
 #include "ecs/entity.hpp"
+#include "ecs/typeregistry.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/world.hpp"
 #include "graphics/transform.hpp"
@@ -8,6 +12,15 @@
 // Private to the scripting module: what Lua sees of an entity.
 namespace engine::scripting::detail
 {
+	// Entity references never appear in script-built or script-read components: a handle has no id in a file. A field
+	// of type Entity is therefore refused with the field's own error.
+	class NoEntityIds final : public ecs::IEntityIds
+	{
+	public:
+		[[nodiscard]] std::optional<std::int64_t> IdOf(ecs::Entity) const override { return std::nullopt; }
+		[[nodiscard]] std::optional<ecs::Entity> EntityOf(std::int64_t) const override { return std::nullopt; }
+	};
+
 	// What Lua sees of an entity: a generation-checked handle. It never owns the entity, and every
 	// call checks that the entity is still alive, so a stale reference fails safely.
 	struct EntityRef
