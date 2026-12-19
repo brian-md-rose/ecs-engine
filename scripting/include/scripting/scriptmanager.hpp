@@ -188,6 +188,7 @@ namespace engine::scripting
 		// because a tween callback can start another. Declared after `state`, so they die before the Lua state does.
 		std::vector<std::unique_ptr<sequence::Sequencer>> tweens;
 		std::vector<std::unique_ptr<sequence::Sequencer>> newTweens;
+		bool stopTweens = false; // Tween.StopAll: drop every tween at the next safe point
 		std::function<bool(const std::string&)> sceneLoader;
 		std::optional<std::string> pendingScene; // Scene.Load: the last request this pass, run once the pass is over
 		ScriptAudio* audioBackend = nullptr; // not owned; null: Lua's Audio does nothing

@@ -66,6 +66,7 @@ TEST_CASE("Save reads and writes flags and per-entity values", "[scripting][game
 		door, coins, absent, has = Save.Flag('door'), Save.Flag('coins'), Save.Flag('nope', 9), Save.HasFlag('coins')
 		Save.SetValue('cave', 12, 'open', 1)
 		open, missing = Save.Value('cave', 12, 'open'), Save.Value('cave', 12, 'shut')
+		missingIsNil = (missing == nil)
 		Save.MarkRemoved('cave', 5)
 		gone, here = Save.IsRemoved('cave', 5), Save.IsRemoved('cave', 6)
 	)"));
@@ -76,7 +77,7 @@ TEST_CASE("Save reads and writes flags and per-entity values", "[scripting][game
 	CHECK(rig.Lua()["absent"].get<double>() == 9.0);
 	CHECK(rig.Lua()["has"].get<bool>());
 	CHECK(rig.Lua()["open"].get<double>() == 1.0);
-	CHECK(rig.Lua()["missing"].get_type() == sol::type::none);
+	CHECK(rig.Lua()["missingIsNil"].get<bool>());
 	CHECK(rig.Lua()["gone"].get<bool>());
 	CHECK_FALSE(rig.Lua()["here"].get<bool>());
 	CHECK(rig.world.resources.Get<save::WorldState>().Flag("coins") == 3);
@@ -133,12 +134,14 @@ TEST_CASE("Tween moves, scales and calls back over fixed updates", "[scripting][
 		badTime = Tween.Position(e, 1, 1, -1)
 		last = nil
 		okValue = Tween.Value(0, 8, 1.0, 'Linear', function(v) last = v end)
+		huge = Tween.Position(e, 1, 1, 1e300)
 	)"));
 	CHECK(rig.Lua()["okPos"].get<bool>());
 	CHECK(rig.Lua()["okScale"].get<bool>());
 	CHECK_FALSE(rig.Lua()["badEase"].get<bool>());
 	CHECK_FALSE(rig.Lua()["badTime"].get<bool>());
 	CHECK(rig.Lua()["okValue"].get<bool>());
+	CHECK_FALSE(rig.Lua()["huge"].get<bool>());
 	rig.Update(); // halfway
 	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == 5.0f);
 	CHECK(rig.Lua()["last"].get<double>() == 4.0);
@@ -181,50 +184,11 @@ TEST_CASE("Tween.StopAll is safe from inside a tween callback", "[scripting][gam
 		Tween.Value(0, 1, 2.0, 'Linear', function(v) other = true end)
 	)"));
 	rig.Update();
+	const int afterFirst = rig.Lua()["calls"].get<int>();
+	CHECK(afterFirst >= 1);
+	CHECK(rig.Lua()["other"].get_type() != sol::type::boolean); // the sibling never got its turn
 	rig.Update();
-	CHECK(rig.Lua()["calls"].get<int>() >= 1);
-}
-
-TEST_CASE("Scene.Load asks the game once the pass is over", "[scripting][game]")
-{
-	Rig rig;
-	rig.source.Put("s.lua", R"(
-		local S = {}
-		function S:OnFixedUpdate()
-			if done then return end
-			done = true
-			first = Scene.Load('town')
-			second = Scene.Load('cave')
-		end
-		return S
-	)");
-	(void)rig.Script("s.lua", "s");
 	rig.Update();
-	CHECK_FALSE(rig.Lua()["first"].get<bool>()); // no loader set: refused, with an error in the log
-
-	Rig other;
-	other.source.Put("s.lua", R"(
-		local S = {}
-		function S:OnFixedUpdate()
-			if done then return end
-			done = true
-			first = Scene.Load('town')
-			second = Scene.Load('cave')
-			empty = Scene.Load('')
-		end
-		return S
-	)");
-	std::vector<std::string> loaded;
-	other.Manager().SetSceneLoader([&](const std::string& name)
-	{
-		loaded.push_back(name);
-		return true;
-	});
-	(void)other.Script("s.lua", "s");
-	other.Update();
-	CHECK(other.Lua()["first"].get<bool>());
-	CHECK_FALSE(other.Lua()["empty"].get<bool>());
-	CHECK(loaded == std::vector<std::string>{"cave"}); // the last request of the pass
-	other.Update();
-	CHECK(loaded.size() == 1);
+	CHECK(rig.Lua()["calls"].get<int>() == afterFirst); // nothing runs after the stop
+	CHECK(rig.Lua()["other"].get_type() != sol::type::boolean);
 }

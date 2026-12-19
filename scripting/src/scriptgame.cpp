@@ -49,7 +49,15 @@ namespace engine::scripting
 		for (auto& added : newTweens) tweens.push_back(std::move(added));
 		newTweens.clear();
 		// By index: a callback that starts a tween adds to newTweens, never to this list.
-		for (std::size_t i = 0; i < tweens.size(); ++i) (void)tweens[i]->Update(dt);
+		for (std::size_t i = 0; i < tweens.size() && !stopTweens; ++i) (void)tweens[i]->Update(dt);
+		if (stopTweens)
+		{
+			// Tween.StopAll was called, perhaps from a callback: drop them now that none is running.
+			stopTweens = false;
+			tweens.clear();
+			newTweens.clear();
+			return;
+		}
 		std::erase_if(tweens, [](const std::unique_ptr<sequence::Sequencer>& tween) { return tween->Empty(); });
 	}
 
@@ -186,7 +194,8 @@ namespace engine::scripting
 		sol::table tween = lua.create_table();
 		auto start = [this](auto&& build, const sol::optional<std::string>& easeName, double seconds) -> bool
 		{
-			if (closing || !std::isfinite(seconds) || seconds < 0) return false;
+			// Up to a day: more is a mistake, and a larger value would not fit a float.
+			if (closing || !std::isfinite(seconds) || seconds < 0 || seconds > 86400.0) return false;
 			sequence::Ease ease = sequence::Ease::Linear;
 			if (easeName)
 			{
@@ -266,7 +275,8 @@ namespace engine::scripting
 		});
 		tween.set_function("StopAll", [this]
 		{
-			for (auto& running : tweens) running->Clear();
+			// Not cleared here: this may be called from a tween's own callback, while its Sequencer is updating.
+			stopTweens = true;
 			newTweens.clear();
 		});
 		lua["Tween"] = std::move(tween);
