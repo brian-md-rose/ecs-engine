@@ -158,7 +158,7 @@ Named input actions (`input::ActionMap`) are not bound: an action map is typed b
 - `Random.Unit()` is a number from 0 up to but not including 1; `Random.Range(a, b)` is a whole number from a to b, both included, in either order; `Random.Chance(p)` is true with probability p.
 - `Random.Choice(list)` returns a random element (nil for an empty list), `Random.Shuffle(list)` reorders it in place, and `Random.Weighted(weights)` returns an index from 1 in proportion to the weights (nil for an empty list; a weight of 0 or less is never picked unless all are).
 
-Not included: save, localization, tween and scene-change bindings, which wait for a game that needs them.
+Not included: coroutine waits (`Timer.Wait`), a sandbox for untrusted mods, and writing save files from Lua.
 
 ## Camera, screen, particles and animator
 
@@ -175,6 +175,13 @@ These work on resources the game owns, and do nothing (or return `false`) when t
 - `entity:SetParent(other)` is queued. `entity:SetParent(nil)` removes the parent. A change that would make an entity its own ancestor is refused when it is applied, with an error in the log.
 - `entity:Get("Sprite")` returns a copy of the component's registered fields as a table (nested tables for structs, lists for arrays), or `nil` if the entity lacks the component or the type is not registered. A component with an entity-valued field cannot be read this way. Changing the copy changes nothing.
 - `entity:Set("Sprite", {tint = ...})` is queued and changes only the fields in the table, nested tables included (`{position = {x = 9}}` leaves `y` alone). It adds the component when the entity lacks it. Both need an `ecs::TypeRegistry` resource.
+
+## Save, localization, tween and scene change
+
+- `Save` works on the world's `save::WorldState` resource and does nothing (or returns the fallback) without one. `Save.Flag(key, [fallback])`, `Save.HasFlag(key)` and `Save.SetFlag(key, [value])` (default 1) are named whole numbers. `Save.Value(map, id, key)` (a number or `nil`), `Save.SetValue(map, id, key, value)`, `Save.IsRemoved(map, id)` and `Save.MarkRemoved(map, id)` are per-entity, by the map's name and the entity's `StableId`. Numbers are whole; NaN and huge values are refused. Writing to disk stays with the game.
+- `Loc` works on the world's `data::Localization` resource. `Loc.Get(key)` returns the text (the key itself when there is no table), `Loc.Has(key)`, `Loc.Format(key, ...)` fills `{0}` to `{3}` from up to four string or number arguments, `Loc.Language()`, `Loc.SetLanguage(id)` and `Loc.Languages()`.
+- `Tween.Position(entity, x, y, seconds, [ease])`, `Tween.Rotation(entity, degrees, seconds, [ease])`, `Tween.Scale(entity, x, y, seconds, [ease])` and `Tween.Value(from, to, seconds, ease, fn)` each start a tween that runs beside the others and moves on every fixed update. An entity destroyed meanwhile ends its tween. `fn(value)` is called every update, the last time with `to`; an error in it is logged and ends the calls. `ease` is a name: `Linear`, `InQuad`, `OutQuad`, `InOutQuad`, `InCubic`, `OutCubic`, `InOutCubic`, `OutBack` or `OutBounce`. They return `false` for a bad ease, a negative or non-finite time, or an entity without a `Transform`. `Tween.StopAll()` stops them all (from inside a callback too: the tweens not yet updated that step do not run). A duration above a day is refused. Tweens belong to the script manager and are not saved or reloaded.
+- `Scene.Load(name)` asks the game to change scene once the scripts' pass is over; if a pass asks more than once, the last request wins. A request made outside a fixed update (a script run from `ExecuteString`) or from an `OnCollision*` callback waits for the next one. Serving a request also stops every running tween. The game owns scene changes, so it supplies the loader with `ScriptManager::SetSceneLoader(fn)`, where `fn(name)` returns whether the scene started. It runs last in the update, so it may rebuild the world or destroy the script manager. Without one, `Scene.Load` returns `false` and logs an error.
 
 ## Hot reload, saved state and profiling
 

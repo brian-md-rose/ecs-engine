@@ -17,6 +17,7 @@
 #include "core/log.hpp"
 #include "ecs/name.hpp"
 #include "ecs/hierarchy.hpp"
+#include "sequence/sequencer.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scene.hpp"
@@ -427,6 +428,7 @@ namespace engine::scripting
 		BindRandomApi();
 		BindEffectsApi();
 		BindHierarchyApi();
+		BindGameApi();
 
 		sol::table script = lua.create_table();
 		script["ApiVersion"] = kScriptApiVersion;
@@ -775,8 +777,21 @@ namespace engine::scripting
 			Invoke(entity, found->second, "OnFixedUpdate", context.dt);
 		});
 		FlushPending();
+		TickTweens(context.dt);
 		currentInput = nullptr;
 		deltaSeconds = 0;
+		// Last, because a loader normally rebuilds the world and may destroy this manager: nothing here may touch
+		// it afterwards. The loader is copied so it can safely replace itself.
+		if (pendingScene)
+		{
+			const std::string scene = std::move(*pendingScene);
+			pendingScene.reset();
+			// A scene change ends the running tweens: their entities and callbacks belong to the old scene.
+			tweens.clear();
+			newTweens.clear();
+			const SceneLoader loader = sceneLoader;
+			if (!loader || !loader(scene)) core::LogError("[LUA ERROR] Scene.Load: could not load \"" + scene + "\"");
+		}
 	}
 
 	const ecs::TypeInfo* ScriptManager::FindType(const std::string& name) const
