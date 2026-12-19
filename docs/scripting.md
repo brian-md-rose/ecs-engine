@@ -167,7 +167,7 @@ These work on resources the game owns, and do nothing (or return `false`) when t
 - `Camera.Position()` returns x, y. `Camera.SetPosition(x, y)`, `Camera.Zoom()`, `Camera.SetZoom(n)` (clamped 1 to 64), `Camera.ScreenToWorld(x, y)`, `Camera.WorldToScreen(x, y)`, `Camera.Shake(trauma)` (needs a `graphics::CameraShake` resource) and `Camera.StopShake()`.
 - `Screen.FadeOut(seconds)`, `Screen.FadeIn(seconds)`, `Screen.Cover()`, `Screen.Flash(r, g, b, [seconds])`, `Screen.SetFadeColor(r, g, b)`, `Screen.IsCovered()` and `Screen.FadeOpacity()`. Colours are 0 to 255.
 - `Particles.Burst(entity, count)` makes the entity's emitter burst on its next update. `Particles.BurstAt(x, y, count, lookEntity, [owner])` makes particles at a point, copying the look of `lookEntity`'s emitter; it needs the `ecs::ParticleSettings` resource (the particle system creates it on its first run). `Particles.Clear()` removes every particle. `BurstAt` and `Clear` are queued like spawns.
-- Animator: `entity:SetFloat(name, v)`, `SetBool(name, v)`, `SetTrigger(name)`, `GetParam(name)` and `AnimState()`. They return `false` or `nil` when the entity has no `Animator`.
+- Animator: `entity:SetFloat(name, v)`, `SetBool(name, v)`, `SetTrigger(name)`, `GetParam(name)` and `AnimState()`. The setters return `false` when the entity has no `Animator`; `GetParam` then returns `0` and `AnimState` returns `""`.
 
 ## Hot reload, saved state and profiling
 
