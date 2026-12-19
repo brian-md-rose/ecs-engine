@@ -927,6 +927,7 @@ namespace engine::scripting
 			}
 			case PendingOp::Kind::ParticleBurst:
 			{
+				if (!registry.IsAlive(op.look)) break;
 				const auto* look = registry.TryGetComponent<ecs::ParticleEmitter>(op.look);
 				if (look == nullptr) break;
 				if (!world->resources.Has<ecs::ParticleSettings>())
@@ -934,7 +935,8 @@ namespace engine::scripting
 					core::LogError("[LUA ERROR] Particles.BurstAt: the game has no ParticleSettings resource");
 					break;
 				}
-				(void)ecs::BurstAt(*world, *look, {op.x, op.y}, op.count, op.owner);
+				const ecs::Entity owner = registry.IsAlive(op.owner) ? op.owner : ecs::Entity::Null;
+				(void)ecs::BurstAt(*world, *look, {op.x, op.y}, op.count, owner);
 				break;
 			}
 			case PendingOp::Kind::ClearParticles:
