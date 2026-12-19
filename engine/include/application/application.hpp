@@ -193,10 +193,10 @@ namespace engine::application
 		// both are set, whichever comes first.
 		void SetScreenshotAfterUpdates(int updates) noexcept { screenshotAfterUpdates = updates; }
 
-		// For scripts and soak tests: after this many frames, logs one timing summary line (see core::FormatSummary) and
+		// For scripts and soak tests: after this many frames, logs one timing summary line (see core::detail::FormatSummary) and
 		// closes the application. 0 or less turns it off.
 		void SetBenchFrames(int frames) noexcept { benchFrames = frames; }
-		// Writes the timings of every frame to this CSV file (see core::FrameCsvHeader), for plotting a long run.
+		// Writes the timings of every frame to this CSV file (see core::detail::FrameCsvHeader), for plotting a long run.
 		void SetFrameCsv(std::filesystem::path path) { frameCsvPath = std::move(path); }
 		// Applies core::ParseBenchArgs: --bench-frames and --frame-csv. A bad option is logged and ignored.
 		void SetBenchArgs(const core::BenchArgs& args);
