@@ -13,6 +13,7 @@
 #include <sol/sol.hpp>
 
 #include "collision/colliders.hpp"
+#include "core/json.hpp"
 #include "ecs/entity.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/typeregistry.hpp"
@@ -107,6 +108,33 @@ namespace engine::scripting
 		    brokenAssets; // scripts that failed to load; not retried until they change
 		void MarkBroken(const std::string& asset);
 		collision::ColliderSet colliders;
+
+		// Structural changes a script asks for (adding or removing a component, loading a prefab). A callback runs
+		// inside a registry loop, where those are not allowed, so they wait here and are applied at the end of the
+		// script system, once the loop is over.
+		struct PendingOp
+		{
+			enum class Kind : std::uint8_t
+			{
+				AddComponent,
+				RemoveComponent,
+				SetName,
+				Prefab
+			};
+			Kind kind = Kind::AddComponent;
+			ecs::Entity entity = ecs::Entity::Null; // AddComponent, RemoveComponent
+			std::string name;                       // component name, or the prefab's asset path
+			core::JsonValue json;                   // AddComponent: the component's fields
+			bool placed = false;                    // Prefab: set the root's position
+			float x = 0;
+			float y = 0;
+			sol::object onSpawn;                // Prefab: called with the root entity once loaded
+			ecs::Entity owner = ecs::Entity::Null; // whose script asked, for timers and events made by onSpawn
+		};
+		std::vector<PendingOp> pendingOps;
+		void FlushPending();
+		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
+		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields);
 		bool closing = false; // the destructor is running OnDestroy; world.commands may already be gone
 		double deltaSeconds = 0;
 		const input::Input* currentInput = nullptr;
