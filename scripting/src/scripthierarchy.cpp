@@ -14,14 +14,6 @@ namespace engine::scripting
 	{
 		using detail::EntityRef;
 
-		// Entity-valued fields have no id outside a file, so Get refuses a component that has one.
-		class NoEntityIds final : public ecs::IEntityIds
-		{
-		public:
-			[[nodiscard]] std::optional<std::int64_t> IdOf(ecs::Entity) const override { return std::nullopt; }
-			[[nodiscard]] std::optional<ecs::Entity> EntityOf(std::int64_t) const override { return std::nullopt; }
-		};
-
 		sol::object JsonToLua(sol::state_view lua, const core::JsonValue& value, int depth)
 		{
 			if (depth > 16 || value.IsNull()) return sol::make_object(lua, sol::lua_nil);
@@ -86,9 +78,9 @@ namespace engine::scripting
 				return sol::make_object(view, sol::lua_nil);
 			core::JsonValue json;
 			ecs::Issues issues;
-			if (!info->Save(world->registry, self.entity, NoEntityIds{}, json, issues, name))
+			if (!info->Save(world->registry, self.entity, detail::NoEntityIds{}, json, issues, name))
 			{
-				for (const ecs::Issue& issue : issues.errors) core::LogError("[LUA ERROR] Get " + name + ": " + issue.message);
+				// Quiet: a script may poll this every frame, and the usual cause is an entity-valued field.
 				return sol::make_object(view, sol::lua_nil);
 			}
 			return JsonToLua(view, json, 0);

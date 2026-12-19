@@ -32,16 +32,20 @@ namespace engine::scripting
 		using detail::EntityRef;
 
 
-		// Entity references never appear in script-built components: a handle has no id in a file. A field of type
-		// Entity is therefore refused with the field's own error.
-		class NoEntityIds final : public ecs::IEntityIds
-		{
-		public:
-			[[nodiscard]] std::optional<std::int64_t> IdOf(ecs::Entity) const override { return std::nullopt; }
-			[[nodiscard]] std::optional<ecs::Entity> EntityOf(std::int64_t) const override { return std::nullopt; }
-		};
-
 		constexpr int kMaxJsonDepth = 16;
+
+		// Copies the members of changes into target, going into objects that both have so a nested partial table
+		// changes only the fields it names.
+		void MergeObjects(core::JsonValue& target, const core::JsonObject& changes)
+		{
+			for (const auto& [key, value] : changes)
+			{
+				core::JsonValue* existing = target.Find(key);
+				if (existing != nullptr && existing->IsObject() && value.IsObject())
+					MergeObjects(*existing, *value.AsObject());
+				else target.Set(key, value);
+			}
+		}
 
 		std::optional<audio::Bus> BusByName(std::string_view name)
 		{
@@ -885,7 +889,7 @@ namespace engine::scripting
 		batch.swap(pendingOps);
 		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
 		// Component and prefab ops need the TypeRegistry; effect ops do not.
-		const NoEntityIds noIds;
+		const detail::NoEntityIds noIds;
 		ecs::Registry& registry = world->registry;
 
 		for (PendingOp& op : batch)
@@ -926,7 +930,7 @@ namespace engine::scripting
 					break;
 				}
 				if (const core::JsonObject* changes = op.json.AsObject())
-					for (const auto& [key, value] : *changes) merged.Set(key, value);
+					MergeObjects(merged, *changes);
 				ecs::Issues loadIssues;
 				if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
 					for (const ecs::Issue& issue : loadIssues.errors)

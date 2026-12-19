@@ -111,6 +111,7 @@ TEST_CASE("Get returns a copy of a component and Set changes only the given fiel
 			missing = self.entity:Get("Collider")
 			unknown = self.entity:Get("NoSuchThing")
 			badSet = self.entity:Set("Transform", 3)
+			self.entity:Set("Transform", {position = {x = 9}})   -- y keeps its value
 			addNew = self.entity:Set("Name", {value = "renamed"})
 		end
 		return S
@@ -124,7 +125,7 @@ TEST_CASE("Get returns a copy of a component and Set changes only the given fiel
 	CHECK(rig.Lua()["unknown"].get_type() != sol::type::table);
 	CHECK_FALSE(rig.Lua()["badSet"].get<bool>());
 	const auto& transform = rig.world.registry.GetComponent<graphics::Transform>(entity);
-	CHECK(transform.position.x == 5.0f);
+	CHECK(transform.position.x == 9.0f);
 	CHECK(transform.position.y == 7.0f);
 	CHECK(rig.world.registry.GetComponent<ecs::Name>(entity).value == "renamed");
 }
