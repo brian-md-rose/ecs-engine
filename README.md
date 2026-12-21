@@ -68,7 +68,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   [ADR 0004](docs/decisions/0004-reflection-and-scenes.md)).
 - **Editor** (optional, off by default, Windows only in CI): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
   ([editor](docs/editor.md)).
-- **Lua scripting** (on in this repo's own build, because Tangle Run's rules are in Lua; off by default when the engine is used as a dependency): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks, validated entity handles, input, time and logging bindings, spawning, physics and audio ([scripting](docs/scripting.md)).
+- **Lua scripting** (off by default, including for this repo's top-level build; building the sample game turns it on, because Tangle Run's rules and enemy AI are in Lua): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks and collision events, validated entity handles, input, time and logging, events and timers, spawning and component access, hierarchy, physics and collision queries, audio, camera, screen effects, particles, the animator, save flags, localization, tweens, scene changes and a seeded `Random` ([scripting](docs/scripting.md)).
 - **Maps, grid and collision**: `maps/` loads and switches maps with spawn points and warps; `grid/` has grid movement
   (`GridActor` for what a scene saves, `GridMotion` for the moving part), pathfinding and wandering; `collision/`
   has colliders, a broad phase, tile shapes, a mover and physics bodies (`Velocity`, `RigidBody`)
@@ -111,7 +111,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 
 - Mazes as editor scenes ([format](docs/maze-format.md)) and grid movement with buffered turns,
   corner tolerance, wall stops and wrap tunnels, written as pure functions.
-- Four enemies that steer toward a target tile, each choosing it differently, and switch
+- Four enemies whose AI is a Lua script (`game/assets/scripts/ai.lua`): they steer toward a target tile, each choosing it differently, and switch
   between patrol, chase, frightened and returning home on a per-level schedule
   ([enemies](docs/enemies.md)).
 - Pellets, power pellets, score, high score and lives, driven by engine states
