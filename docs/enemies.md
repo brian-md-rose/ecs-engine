@@ -8,7 +8,7 @@ where they aim. The numbers that are the same on every level live in
 ## Moving: target-tile steering
 
 Each enemy has a **target tile**. Each time it comes to a tile it chooses which way to leave
-it (`steering.hpp`):
+it (`assets/scripts/ai.lua`, in Lua):
 
 1. It may take any open side (walls never; the house door only while going in or out) **except
    the way it came**. It turns back only at a dead end, or when its mode changes (below).
@@ -76,9 +76,10 @@ Another power pellet restarts the count.
 |----------------------|-------------------------------------------------------------------|
 | `enemytuning.hpp`    | The fixed tuning values, and the personality table.               |
 | `difficulty.hpp`     | The per-level table read from `assets/levels.txt`.                |
-| `steering.hpp`       | Exits, steering towards a target, random turns.                   |
+| `scripts/ai.lua`     | The AI, in Lua: exits, steering, patrol corners, the four chase rules. |
 | `enemymodes.hpp`     | The mode clock, the per-enemy state machine, speeds and goals.    |
-| `targeting.hpp`      | Corners, the four chase rules, finding the house from its door.   |
+| `targeting.hpp`      | The personality component, finding the house from its door.       |
+| `luarules.hpp`       | The bridge to the Lua AI (`SteerEnemy`) and the `Game` functions it uses. |
 | `enemysystems.hpp`   | The systems and event handlers that apply all of it to the world. |
 
 Each frame, while playing: `EnemyModeSystem` steps the clock, `EnemySteeringSystem` picks each

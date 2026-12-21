@@ -13,13 +13,13 @@
 #include "graphics/sprite.hpp"
 #include "grid/direction.hpp"
 #include "gridmovement.hpp"
+#include "luarules.hpp"
 #include "hud.hpp"
 #include "input/input.hpp"
 #include "mazegame.hpp"
 #include "mazescene.hpp"
 #include "scenes.hpp"
 #include "stage.hpp"
-#include "steering.hpp"
 #include "targeting.hpp"
 #include "testassets.hpp"
 #include "tilemap.hpp"
@@ -327,10 +327,14 @@ TEST_CASE("an eaten enemy finds its way home from every floor tile of level 1")
 				bool home = at == house->home;
 				for (int step = 0; step < 2000 && !home; ++step)
 				{
-					const auto turn = game::SteerAlongPath(map, at, going,
-					                                       game::Target{.column = static_cast<int>(house->home.column),
-					                                                    .row = static_cast<int>(house->home.row)},
-					                                       true);
+					game::SteerQuery query;
+					query.goal = game::Goal::Home;
+					query.mover.tile = at;
+					query.mover.direction = going;
+					query.mover.throughDoor = true;
+					query.spawn = house->home;
+					query.house = house;
+					const auto turn = game::SteerEnemy(game.maze.world, query).turn;
 					if (turn == engine::grid::Direction::None) break;
 					going = turn;
 					at = *game::Neighbour(map, at, turn);

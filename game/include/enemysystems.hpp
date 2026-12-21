@@ -15,7 +15,7 @@
 #include "tilemap.hpp"
 
 // The enemies' resources, setup, systems and event handlers. The decisions themselves are the
-// pure functions of steering.hpp, enemymodes.hpp and targeting.hpp; these apply them to the
+// pure functions of enemymodes.hpp and targeting.hpp, and the Lua AI (luarules.hpp); these apply them to the
 // world. MazeGame registers the systems in this order (see docs/enemies.md).
 namespace game
 {
@@ -61,7 +61,7 @@ namespace game
 	void EnemyModeSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
 	// Sets each enemy's speed, whether the door lets it through, and the way it turns next:
-	// towards the target its goal calls for (GoalFor, ChaseTarget, PatrolTarget, the house) or,
+	// towards the target its goal calls for (GoalFor, then the Lua AI: chase rules, patrol corners, the house) or,
 	// while frightened, at random. An enemy decides each tile's turn on its way to the tile's
 	// centre; GridMovementSystem takes the turn there. Also notices arrivals at the house's
 	// exit (out) and home (back in), and carries out pending turn-backs.

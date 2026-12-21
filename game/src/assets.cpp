@@ -224,6 +224,7 @@ namespace game
 		assets.difficulty = std::move(*difficulty.table);
 		assets.scenes = std::move(*scenes);
 		assets.rules = folder / "scripts" / "rules.lua";
+		assets.ai = folder / "scripts" / "ai.lua";
 		return assets;
 	}
 } // namespace game

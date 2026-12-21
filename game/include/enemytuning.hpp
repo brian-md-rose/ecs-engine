@@ -10,7 +10,7 @@
 // tuned here without hunting through the code. All of them are our own (see docs/enemies.md).
 namespace game
 {
-	// Steering (steering.hpp)
+	// Steering (assets/scripts/ai.lua)
 
 	// When two exits are equally close to an enemy's target, the one earlier in this list wins:
 	// clockwise, starting from Right.

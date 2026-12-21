@@ -17,7 +17,7 @@ namespace engine::ecs
 
 // Finding a way across a tile map, and seeing along it: A* over the map's flags, and the straight lines a trainer or
 // a guard looks along. Everything reads the map the way grid::GridActor moves on it (tilemap::CellFlags, one-way
-// ledges, solid edges), so a path found here is a path an actor can walk. Tangle Run's SteerAlongPath is separate.
+// ledges, solid edges), so a path found here is a path an actor can walk. Tangle Run's enemy AI (ai.lua) has its own path search.
 //
 //     const auto path = grid::FindPath(world.registry, grid::CellOf(npc), target);
 //     if (!path.empty()) grid::Request(world.registry, npc, grid::DirectionTo(grid::CellOf(npc), path.front()));

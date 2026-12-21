@@ -18,7 +18,7 @@
 //
 // Whenever an enemy roaming the maze changes what it is doing (the schedule switches between
 // Patrol and Chase, or it becomes frightened) it turns back at once. That is the only time an
-// enemy turns back, apart from at a dead end (see steering.hpp).
+// enemy turns back, apart from at a dead end (see assets/scripts/ai.lua).
 namespace game
 {
 	// Resource: the clock every enemy shares. A new round starts it from scratch.

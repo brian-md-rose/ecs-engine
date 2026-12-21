@@ -62,6 +62,7 @@ namespace game
 		DifficultyTable difficulty = FallbackDifficulty(); // assets/levels.txt once loaded
 		SceneFiles scenes;                                 // assets/scenes/*.json once loaded; empty if not
 		std::filesystem::path rules;                       // assets/scripts/rules.lua: the gameplay rules (luarules.hpp)
+		std::filesystem::path ai;                          // assets/scripts/ai.lua: the enemies' AI (luarules.hpp)
 	};
 
 	// The sprites the game needs that spriteSheet doesn't have.
