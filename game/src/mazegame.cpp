@@ -241,7 +241,7 @@ namespace game
 
 		// Who reacts to what, in delivery order.
 		// The rules are in assets/scripts/rules.lua (luarules.hpp); they run before the sounds below.
-		AddLuaRules(world, scheduler, assets.rules);
+		AddLuaRules(world, scheduler, assets.rules, assets.ai);
 		world.events.Subscribe<PelletEaten>(OnPelletEatenEffects);
 		world.events.Subscribe<PowerPelletEaten>(OnPowerPelletEatenEffects);
 		world.events.Subscribe<EnemyEaten>(OnEnemyEatenEffects);

@@ -174,7 +174,7 @@ stop the walker (`blockedBy`, as `GridActor::blockedBy`, so a swimmer clears `kW
 (`maxVisited`, 4096 cells by default, so a walled-off goal costs a bounded search), `avoidActors` (go round standing
 solid actors; `ignore` is the walker itself) and `reachAdjacent` (end next to the goal, for walking up to an NPC or a
 sign whose cell cannot be entered). Call it when the goal changes, not every update, and follow the path with
-`Request`. Tangle Run's `SteerAlongPath` is separate.
+`Request`. Tangle Run's enemy AI (`ai.lua`) has its own path search.
 
 `CellsInFacing(from, facing, range)` lists the cells seen looking in a straight line, nearest first, stopping before
 the first cell with a flag in `opaque` (`kSolid` by default); `SeesInFacing` asks whether a target is among them.

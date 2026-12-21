@@ -11,9 +11,9 @@
 #include "graphics/sprite.hpp"
 #include "grid/direction.hpp"
 #include "gridmovement.hpp"
+#include "luarules.hpp"
 #include "mazegame.hpp"
 #include "scoring.hpp"
-#include "steering.hpp"
 #include "systems.hpp"
 
 namespace game
@@ -132,7 +132,6 @@ namespace game
 	void EnemySteeringSystem(World& world, const FrameContext&)
 	{
 		engine::ecs::Registry& registry = world.registry;
-		const auto& maze = world.resources.Get<TileMap>();
 		const std::optional<House>& house = world.resources.Get<EnemyHouse>().house;
 		const LevelTuning& tuning = LevelTuningOf(world);
 		const ScheduledMode mode = CurrentMode(world.resources.Get<ModeClock>(), tuning.schedule);
@@ -174,44 +173,21 @@ namespace game
 				return;
 			}
 
+			// Where to is the AI script's call (assets/scripts/ai.lua); it knows the goal, the player and the maze.
 			Direction turn = Direction::None;
 			const Goal goal = GoalFor(brain, mode);
-			if (goal == Goal::Wander)
+			if (goal != Goal::Stay)
 			{
-				turn = SteerRandomly(maze, mover.tile, mover.direction, mover.throughDoor, dice.Next());
-			}
-			else if (goal != Goal::Stay)
-			{
-				Target target = ToTarget(spawn.tile);
-				switch (goal)
-				{
-				case Goal::Exit:
-					if (house) target = ToTarget(house->exit);
-					break;
-				case Goal::Home:
-					target = ToTarget(house ? house->home : spawn.tile);
-					break;
-				case Goal::Patrol:
-					target = PatrolTarget(maze, who.kind);
-					break;
-				case Goal::Chase:
-					if (player)
-					{
-						const std::optional<TilePosition>& ally = where[static_cast<std::size_t>(kClaspAlly)];
-						const ChaseView view{.self = mover.tile,
-						                     .player = player->tile,
-						                     .playerHeading = player->direction,
-						                     .ally = ally.value_or(mover.tile)};
-						target = ChaseTarget(maze, who.kind, view);
-					}
-					break;
-				case Goal::Stay:
-				case Goal::Wander:
-					break;
-				}
-				// Going home is a walk through the maze, not a pull in a straight line: that got stuck below the house.
-				turn = goal == Goal::Home ? SteerAlongPath(maze, mover.tile, mover.direction, target, mover.throughDoor)
-				                          : SteerTowards(maze, mover.tile, mover.direction, target, mover.throughDoor);
+				SteerQuery query;
+				query.goal = goal;
+				query.kind = who.kind;
+				query.mover = mover;
+				query.spawn = spawn.tile;
+				query.house = house;
+				query.player = player;
+				if (player) query.ally = where[static_cast<std::size_t>(kClaspAlly)];
+				if (goal == Goal::Wander) query.roll = dice.Next();
+				turn = SteerEnemy(world, query).turn;
 			}
 
 			// The way back is only ever offered at a dead end. Asking StepGridMover for it would

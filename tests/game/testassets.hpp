@@ -21,6 +21,7 @@ namespace gametest
 		game::GameAssets assets;
 		assets.scenes = std::move(*scenes);
 		assets.rules = std::filesystem::path(GAME_ASSETS_DIR) / "scripts" / "rules.lua";
+		assets.ai = std::filesystem::path(GAME_ASSETS_DIR) / "scripts" / "ai.lua";
 		return assets;
 	}
 } // namespace gametest

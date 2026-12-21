@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Changed
+- **Tangle Run's enemy AI is in Lua** (`game/assets/scripts/ai.lua`): where each enemy aims (patrol corners, Grit, Snare, Clasp, Wisp) and which way it turns (steering towards a target, shortest path home, random turns when frightened). `EnemySteeringSystem` still handles arrivals, speed, the door and turn-backs, and asks the script with `SteerEnemy` for the turn; grid stepping and the tile map stay in C++. The C++ `steering.hpp` and the targeting functions of `targeting.hpp` (`SteerTowards`, `SteerAlongPath`, `SteerRandomly`, `ChaseTarget`, `PatrolTarget`, ...) are gone; `FindHouse` stays. Their tests are now Lua-driven (`tests/game/ai_tests.cpp`).
+
 ### Added
 - **More of the Lua API** (`engine::scripting`, Provisional, see [docs/scripting.md](docs/scripting.md)): `Input` gains pad buttons, sticks, triggers, mouse, last device and typed text; `OnCollisionEnter` / `OnCollisionExit` callbacks; `World.OverlapBox/OverlapCircle/OverlapPoint/Raycast/Layer`; and `Random` (`Unit`, `Range`, `Chance`, `Choice`, `Shuffle`, `Weighted`, `Seed`), backed by a seeded `core::Random` that C++ can reach with `ScriptManager::Rng()` / `SeedRandom()`. All additive, so `kScriptApiVersion` stays at 1.
 - **Lua can spawn and change entities** (`engine::scripting`, Provisional, see [docs/scripting.md](docs/scripting.md)): `World.Spawn{name, x, y, components}`, `World.SpawnPrefab(asset, x, y, onSpawn)` and `entity:Add/Remove/Has(componentName)` for any component registered in the world's `TypeRegistry`. Requests are queued and applied when the script system's registry loop ends (also after `OnCollision`), so they are safe inside `OnFixedUpdate`.
