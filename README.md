@@ -68,7 +68,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   [ADR 0004](docs/decisions/0004-reflection-and-scenes.md)).
 - **Editor** (optional, off by default, Windows only in CI): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
   ([editor](docs/editor.md)).
-- **Lua scripting** (on in this repo's own build, because Tangle Run's rules are in Lua; off by default when the engine is used as a dependency): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks, validated entity handles, input, time and logging bindings, spawning, physics and audio ([scripting](docs/scripting.md)).
+- **Lua scripting** (off by default when the engine is used as a dependency; this repo's own build turns it on because it builds the sample game, whose rules and enemy AI are in Lua): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks and collision events, validated entity handles, input, time and logging, events and timers, spawning and component access, hierarchy, physics and collision queries, audio, camera, screen effects, particles, the animator, save flags, localization, tweens, scene changes and a seeded `Random` ([scripting](docs/scripting.md)).
 - **Maps, grid and collision**: `maps/` loads and switches maps with spawn points and warps; `grid/` has grid movement
   (`GridActor` for what a scene saves, `GridMotion` for the moving part), pathfinding and wandering; `collision/`
   has colliders, a broad phase, tile shapes, a mover and physics bodies (`Velocity`, `RigidBody`)
@@ -111,7 +111,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 
 - Mazes as editor scenes ([format](docs/maze-format.md)) and grid movement with buffered turns,
   corner tolerance, wall stops and wrap tunnels, written as pure functions.
-- Four enemies that steer toward a target tile, each choosing it differently, and switch
+- Four enemies whose AI is a Lua script (`game/assets/scripts/ai.lua`): they steer toward a target tile, each choosing it differently, and switch
   between patrol, chase, frightened and returning home on a per-level schedule
   ([enemies](docs/enemies.md)).
 - Pellets, power pellets, score, high score and lives, driven by engine states
@@ -205,7 +205,7 @@ Options:
 - `-DENGINE_BUILD_GAME=OFF` builds the engine only.
 - `-DENGINE_BUILD_DEVUI=ON` builds the Dear ImGui overlay host and performance widget without the editor, and `tangle_run_devui` (off by default; same submodule, see [docs/devui.md](docs/devui.md)).
 - `-DENGINE_BUILD_EDITOR=ON` builds the editor and `tangle_run_editor` (off by default; run `git submodule update --init thirdparty/imgui` first, see [docs/editor.md](docs/editor.md)).
-- `-DENGINE_BUILD_SCRIPTING=ON` builds the Lua module and fetches its pinned Lua and sol2 sources. It is off by default, including for the top-level project. Building the sample game (`ENGINE_BUILD_GAME`) turns it on by itself, since Tangle Run runs its rules in Lua. See [docs/scripting.md](docs/scripting.md).
+- `-DENGINE_BUILD_SCRIPTING=ON` builds the Lua module and fetches its pinned Lua and sol2 sources. It is off by default, but building the sample game (`ENGINE_BUILD_GAME`, on in a top-level build) turns it on by itself, since Tangle Run runs its rules and enemy AI in Lua. A project that uses the engine as a dependency has to turn it on itself. See [docs/scripting.md](docs/scripting.md).
 
 **Benchmarks:** `engine_benchmarks` times `Registry::Each` and component add/remove churn at
 1k, 10k and 100k entities. Timings only mean something in an optimized build, so they have

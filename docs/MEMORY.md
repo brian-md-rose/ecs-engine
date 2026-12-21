@@ -1,7 +1,7 @@
 # Memory manager design
 
-Status: proposal. Nothing here is built. Written against the code as of branch
-`fixedtimestep-time-scale`.
+Status: proposal, dropped. Nothing here is built, and the custom allocator was dropped on purpose (2026-11-23), so
+read this only as background. Written against the code as of branch `fixedtimestep-time-scale`.
 
 ## Summary
 
