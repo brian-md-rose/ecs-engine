@@ -13,16 +13,12 @@ Everything printed is re-read on every later turn, so keep output small.
 - **Read narrowly.** Grep first, then read by line range. Don't `cat` several headers or re-read a file already in the conversation.
 - **One session per feature.** After a PR merges, start the next task in a new session.
 - **Delegate big, well-defined work** to a Sonnet session with a clear brief; keep Opus for planning and review.
-- **Screenshots only to confirm** a visible change, one per change. **Don't poll**: run long waits in the background.
-- **Short replies.** The result and what's left, no recaps.
 
 ## Project facts (so they needn't be rediscovered)
 
 - Build: `cmake --preset msvc`, then `cmake --build --preset debug` (or `release`).
   Tests: `build/msvc/tests/<Config>/engine_core_tests.exe`, `engine_tests.exe` and `game_tests.exe` (plus `devui_tests.exe` with `-DENGINE_BUILD_DEVUI=ON`, and `editor_tests.exe` when configured with `-DENGINE_BUILD_EDITOR=ON`, which also needs `git submodule update --init thirdparty/imgui`).
   The game: `build/msvc/game/<Config>/game.exe`.
-- CI builds MSVC Debug and Release, GCC and Clang, and treats warnings as errors
-  (`/Wall /WX /analyze`, `-Wshadow -Wconversion` and more).
 - Format with clang-format:
   `C:/Program Files/Microsoft Visual Studio/18/Community/VC/Tools/Llvm/x64/bin/clang-format.exe -i <files>`.
 - Python isn't installed; use bash, sed or PowerShell. Files use LF line endings.
