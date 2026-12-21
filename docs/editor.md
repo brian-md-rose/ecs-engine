@@ -15,7 +15,7 @@ The editor owns a `devui::Overlay` for the ImGui context, F1, panels and the men
 
 ## Using it
 
-In `tangle_run_editor`, F1 (which the game never sees) shows and hides the overlay. While it is shown, a menu bar appears with **Panels** (Hierarchy, Inspector and the ImGui demo window) and **Help > About**. The mouse and keyboard go to the overlay's windows when the pointer is over one or a text box has focus, and to the game otherwise. The system mouse pointer is shown while the overlay is, even when the game draws its own.
+In `tangle_run_editor`, F1 (which the game never sees) shows and hides the overlay. While it is shown, a menu bar appears with **Panels** (Assets, Build settings, Console, Data tables, Game, Hierarchy, Inspector, Issues, Profiler, Scene and Viewport, which are described below, plus the ImGui demo window; a game may add its own, and the standalone editor has a File-style menu with Scene, Edit and Play too) and **Help > About**. The mouse and keyboard go to the overlay's windows when the pointer is over one or a text box has focus, and to the game otherwise. The system mouse pointer is shown while the overlay is, even when the game draws its own.
 
 ## Assets
 
