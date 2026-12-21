@@ -38,3 +38,8 @@ everything printed into the conversation is re-read on every later turn.
   only after CI passes and the user says so.
 - When the game is run for a check, confirm the window has focus before sending keys, and
   back up and restore the real save file (`%APPDATA%\ecs-engine\Tangle Run\save.txt`).
+
+## Project agents (`.claude/agents/`)
+
+- **engine-reviewer**: reviews code PRs (not docs) for C5246 braces, order-dependent results, missing API tiers or CHANGELOG entries, and silent Lua errors. Run it before opening or merging a code PR.
+- **windows-tester**: builds with the local MSVC, runs the tests, starts Tangle Run with `--screenshot-after-updates` and reads `log.txt`. Run it before each release. Feel, sound and controller play stay with Brian.
