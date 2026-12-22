@@ -51,3 +51,8 @@ Everything printed is re-read on every later turn, so keep output small.
   `scripts\release.bat x.y.z`.
 - Cloud build recipe (Linux): init the SDL, stb_vorbis and monocypher submodules, then configure with
   `-DENGINE_BUILD_GAME=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DSDL_X11=OFF -DSDL_WAYLAND=OFF`.
+
+## Project agents (`.claude/agents/`)
+
+- **engine-reviewer**: reviews code PRs (not docs) for C5246 braces, order-dependent results, missing API tiers or CHANGELOG entries, and silent Lua errors. Run it before opening or merging a code PR.
+- **windows-tester**: builds with the local MSVC, runs the tests, starts Tangle Run with `--screenshot-after-updates` and reads `log.txt`. Run it before each release. Feel, sound and controller play stay with Brian.
