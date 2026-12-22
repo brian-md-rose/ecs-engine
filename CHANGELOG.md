@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-22
+
 ### Changed
 - **Tangle Run's enemy AI is in Lua** (`game/assets/scripts/ai.lua`): where each enemy aims (patrol corners, Grit, Snare, Clasp, Wisp) and which way it turns (steering towards a target, shortest path home, random turns when frightened). `EnemySteeringSystem` still handles arrivals, speed, the door and turn-backs, and asks the script with `SteerEnemy` for the turn; grid stepping and the tile map stay in C++. The C++ `steering.hpp` and the targeting functions of `targeting.hpp` (`SteerTowards`, `SteerAlongPath`, `SteerRandomly`, `ChaseTarget`, `PatrolTarget`, ...) are gone; `FindHouse` stays. Their tests are now Lua-driven (`tests/game/ai_tests.cpp`).
 
@@ -471,7 +473,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.20.0...v0.21.0
