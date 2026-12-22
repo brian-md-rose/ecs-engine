@@ -3,6 +3,11 @@
 From a read-through of the engine: layout, roadmap, registry, component pool, scheduler and CI
 config. Nothing was built or run. Ordered by value.
 
+> **Status (2026-12-21):** this is an early read-through and is partly out of date. Done since: item 1 (CI has
+> a sanitizer job and clang-tidy), and from item 7 gamepads, input actions, time scale and a catch-up cap
+> (see the [changelog](../CHANGELOG.md)). For item 9, the roadmap has Phases 10 to 12 and ADR 0004 exists. Items 2 to 6
+> and 8 were not re-checked and may still apply.
+
 ## 1. Add sanitizers and static analysis to CI
 
 - CI already uses `/Wall /WX /analyze` and `-Wshadow -Wconversion`.
