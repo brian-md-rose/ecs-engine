@@ -192,3 +192,20 @@ TEST_CASE("BurstAt respects the particle cap, and ClearParticles removes everyth
 	CHECK(ClearParticles(world.registry) == 4);
 	CHECK(CountParticles(world.registry) == 0);
 }
+
+TEST_CASE("Particles take the emitter's blend mode", "[ecs][particles]")
+{
+	World world;
+	MakeEmitter(world, ParticleEmitter{.rate = 60.0f,
+	                                   .lifeMin = 10.0f,
+	                                   .lifeMax = 10.0f,
+	                                   .blend = engine::graphics::BlendMode::Additive});
+	Step(world, 0.5);
+	int additive = 0;
+	world.registry.Each<Particle, engine::graphics::Shape>([&](Entity, Particle&, engine::graphics::Shape& shape)
+	{
+		if (shape.blend == engine::graphics::BlendMode::Additive) ++additive;
+	});
+	CHECK(additive == CountParticles(world.registry));
+	CHECK(additive > 0);
+}

@@ -4,6 +4,7 @@
 
 #include "core/random.hpp"
 #include "ecs/entity.hpp"
+#include "graphics/blend.hpp"
 #include "graphics/color.hpp"
 #include "graphics/transform.hpp"
 
@@ -52,6 +53,7 @@ namespace engine::ecs
 		float gravityX = 0.0f; // world units per second per second
 		float gravityY = 0.0f;
 		std::uint8_t layer = 0;   // Shape layer the particles draw on
+		graphics::BlendMode blend = graphics::BlendMode::Alpha; // Additive makes the particles glow
 		int burst = 0;            // particles to spawn on the next update, then back to 0; see Burst
 		bool ownParticles = true; // particles die with the emitter (a room unloading takes its sparks along); false
 		                          // lets them finish their life after the emitter is gone

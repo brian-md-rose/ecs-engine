@@ -105,6 +105,10 @@ namespace engine::graphics
 				runTexture = renderer.GetTextureHandle(outlineTexture);
 			}
 			if (runTexture == nullptr) continue;
+			if (!SDL_SetTextureBlendMode(runTexture, run.blend == BlendMode::Additive ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND))
+			{
+				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetTextureBlendMode failed: %s", SDL_GetError());
+			}
 			if (!SDL_RenderGeometry(sdlRenderer, runTexture, sdlVertices.data(), static_cast<int>(sdlVertices.size()),
 			                        batch.Indices().data() + run.firstIndex, run.indexCount))
 			{
@@ -112,5 +116,10 @@ namespace engine::graphics
 			}
 		}
 		SDL_SetRenderClipRect(sdlRenderer, nullptr);
+		// The textures are shared, so leave them as the rest of the engine expects them.
+		for (SDL_Texture* used : {handle, renderer.GetTextureHandle(silhouetteTexture), renderer.GetTextureHandle(outlineTexture)})
+		{
+			if (used != nullptr) SDL_SetTextureBlendMode(used, SDL_BLENDMODE_BLEND);
+		}
 	}
 } // namespace engine::graphics

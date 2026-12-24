@@ -261,7 +261,8 @@ namespace engine::graphics
 			                   .clip = placement.clip,
 			                   .shape = drawn,
 			                   .rotation = transform.rotation,
-			                   .scale = transform.scale});
+			                   .scale = transform.scale,
+			                   .blend = shape.blend});
 		};
 		registry.Each<Transform, Shape>(collectShape);
 
@@ -295,7 +296,8 @@ namespace engine::graphics
 				                   .size = {width, height},
 				                   .flipX = sprite.flipX,
 				                   .rotation = transform.rotation,
-				                   .scale = transform.scale});
+				                   .scale = transform.scale,
+				                   .blend = sprite.blend});
 			};
 			registry.Each<Transform, Sprite>(collectSprite);
 
@@ -525,8 +527,9 @@ namespace engine::graphics
 			// Entries drawn one after another inside the same clip share a run, so the renderer sets
 			// the clip once for all of them.
 			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look &&
+			                     runs.back().blend == entry.blend &&
 			                     (!entry.clipped || runs.back().clip == entry.clip);
-			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look});
+			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look, .blend = entry.blend});
 			runs.back().indexCount += static_cast<int>(indices.size()) - firstIndex;
 		}
 	}

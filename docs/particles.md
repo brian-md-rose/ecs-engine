@@ -28,3 +28,5 @@ Each particle is an entity with a `Transform`, a circle `Shape` and a `Particle`
 - **Clear everything.** `ecs::ClearParticles(registry)` destroys every particle at once, for a restart or scene change.
 
 Not here yet: sprite particles, emitter shapes (a line or a ring), and sub-emitters.
+
+Set `blend` to `Additive` for glowing particles (see [blending](blending.md)).

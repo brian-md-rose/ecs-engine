@@ -202,7 +202,8 @@ namespace engine::ecs
 		    .Field("height", &Shape::height)
 		    .Field("radius", &Shape::radius)
 		    .Field("color", &Shape::color)
-		    .Field("layer", &Shape::layer);
+		    .Field("layer", &Shape::layer)
+		    .EnumField("blend", &Shape::blend, {{"Alpha", BlendMode::Alpha}, {"Additive", BlendMode::Additive}});
 		types.Register<Sprite>("Sprite")
 		    .Field("source", &Sprite::source,
 		           {.tooltip = "the part of the atlas to draw; an editor can pick it by sprite name",
@@ -211,7 +212,8 @@ namespace engine::ecs
 		    .Field("layer", &Sprite::layer)
 		    .Field("flipX", &Sprite::flipX)
 		    .Field("width", &Sprite::width)
-		    .Field("height", &Sprite::height);
+		    .Field("height", &Sprite::height)
+		    .EnumField("blend", &Sprite::blend, {{"Alpha", BlendMode::Alpha}, {"Additive", BlendMode::Additive}});
 		types.Register<tilemap::Tileset>("Tileset")
 		    .Field("source", &tilemap::Tileset::source, {.tooltip = "the part of the atlas holding the tiles in equal cells"})
 		    .Field("sprite", &tilemap::Tileset::sprite,
@@ -340,6 +342,7 @@ namespace engine::ecs
 		    .Field("gravityX", &ParticleEmitter::gravityX)
 		    .Field("gravityY", &ParticleEmitter::gravityY)
 		    .Field("layer", &ParticleEmitter::layer)
+		    .EnumField("blend", &ParticleEmitter::blend, {{"Alpha", BlendMode::Alpha}, {"Additive", BlendMode::Additive}})
 		    .Field("burst", &ParticleEmitter::burst, {.tooltip = "particles to spawn on the next update"})
 		    .Field("ownParticles", &ParticleEmitter::ownParticles,
 		           {.tooltip = "particles are destroyed with this emitter, e.g. when its room unloads"});

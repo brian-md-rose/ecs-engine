@@ -74,7 +74,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   has colliders, a broad phase, tile shapes, a mover and physics bodies (`Velocity`, `RigidBody`)
   ([maps](docs/maps.md), [collision](docs/collision.md), [physics](docs/physics.md)).
 - **Effects and animation**: particle emitters ([particles](docs/particles.md)), camera shake, dead zone, fades and
-  room-based camera zones ([camera effects](docs/camera-effects.md)), an animator state graph
+  room-based camera zones ([camera effects](docs/camera-effects.md)), additive blending for glows ([blending](docs/blending.md)), an animator state graph
   ([animator](docs/animator.md)), and a sequencer with tweens and easing ([sequencer](docs/sequencer.md)).
 - **Data and text**: data tables ([data tables](docs/data-tables.md)), localization with run-time language switching
   ([localization](docs/localization.md)), and dialogue ([dialogue](docs/dialogue.md)).

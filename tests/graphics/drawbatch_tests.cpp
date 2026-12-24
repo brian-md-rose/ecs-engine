@@ -851,3 +851,51 @@ TEST_CASE("Zoom makes a circle's on-screen radius bigger, so it gets more rim po
 	batch.Build(registry, camera);
 	CHECK(batch.Vertices().size() > small);
 }
+
+TEST_CASE("Additive shapes and sprites get runs of their own, and the layer order is kept", "[graphics][batch]")
+{
+	using engine::graphics::BlendMode;
+	Registry registry;
+	AddRectangle(registry, {0.0f, 0.0f}, 0);
+	const Entity glow = AddRectangle(registry, {20.0f, 0.0f}, 1);
+	registry.GetComponent<Shape>(glow).blend = BlendMode::Additive;
+	AddRectangle(registry, {40.0f, 0.0f}, 2);
+
+	DrawBatch batch;
+	batch.Build(registry, kCamera);
+
+	REQUIRE(batch.Runs().size() == 3);
+	CHECK(batch.Runs()[0].blend == BlendMode::Alpha);
+	CHECK(batch.Runs()[1].blend == BlendMode::Additive);
+	CHECK(batch.Runs()[2].blend == BlendMode::Alpha);
+}
+
+TEST_CASE("Neighbouring additive entries share one run", "[graphics][batch]")
+{
+	using engine::graphics::BlendMode;
+	Registry registry;
+	for (int i = 0; i < 3; ++i)
+	{
+		const Entity entity = AddRectangle(registry, {static_cast<float>(i) * 10.0f, 0.0f}, 0);
+		registry.GetComponent<Shape>(entity).blend = BlendMode::Additive;
+	}
+	DrawBatch batch;
+	batch.Build(registry, kCamera);
+	REQUIRE(batch.Runs().size() == 1);
+	CHECK(batch.Runs()[0].blend == BlendMode::Additive);
+	CHECK(batch.Runs()[0].indexCount == 18);
+}
+
+TEST_CASE("An additive sprite gets an additive run", "[graphics][batch]")
+{
+	using engine::graphics::BlendMode;
+	Registry registry;
+	AddSprite(registry, {0.0f, 0.0f}, 0);
+	const Entity glow = AddSprite(registry, {20.0f, 0.0f}, 1);
+	registry.GetComponent<Sprite>(glow).blend = BlendMode::Additive;
+	DrawBatch batch;
+	batch.Build(registry, AtlasSettings());
+	REQUIRE(batch.Runs().size() == 2);
+	CHECK(batch.Runs()[0].blend == BlendMode::Alpha);
+	CHECK(batch.Runs()[1].blend == BlendMode::Additive);
+}

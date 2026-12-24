@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Additive blending** (`graphics/blend.hpp`, Provisional): `Shape`, `Sprite` and `ParticleEmitter` have a `blend` field, `BlendMode::Alpha` (default) or `BlendMode::Additive`, which adds the colour to what is behind it, for glows, fire and light beams. Scene JSON takes `"blend": "Additive"`; scenes without it are unchanged. `DrawBatch` runs never mix blends, so layer order is kept. First step of 2D lighting.
+
 ### Fixed
 - **Sounds with `maxInstances` stopped playing after a few plays** (`engine::audio::AudioDevice`): a sound that SDL resamples (one with `pitchVariance`, or whose sample rate is not the device's) never counted as finished, because its last few frames stayed queued. Once `maxInstances` of them had played, the sound was refused from then on. The same fault kept `IsVoicePlaying` true after such a sound had ended, kept the music ducked after such a jingle, and made finished voices look busy when a new sound needed one. `Play` now flushes the stream of a sound that does not loop.
 

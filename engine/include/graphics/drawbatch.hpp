@@ -70,6 +70,7 @@ namespace engine::graphics
 			bool clipped = false; // otherwise nothing is clipped
 			PixelRect clip{};     // logical screen pixels
 			SpriteLook look = SpriteLook::Normal; // the copy of the atlas it samples; a run never mixes
+			BlendMode blend = BlendMode::Alpha;   // a run never mixes blends either
 		};
 
 	private:
@@ -95,6 +96,7 @@ namespace engine::graphics
 			std::size_t pointFirst = 0;
 			std::size_t pointCount = 0;
 			SpriteLook look = SpriteLook::Normal; // textured quads: which copy of the atlas they sample
+			BlendMode blend = BlendMode::Alpha;
 		};
 
 		std::vector<Entry> entries;
