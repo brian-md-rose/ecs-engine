@@ -185,6 +185,12 @@ namespace engine::audio
 		{
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_PutAudioStreamData failed: %s", SDL_GetError());
 		}
+		else if (!voice.loop && !SDL_FlushAudioStream(voice.stream))
+		{
+			// Without the flush a resampled sound's last few frames stay queued, and the voice looks busy for good (see
+			// IsBusy). A loop is not flushed: more of it follows, and a flush would break the join.
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_FlushAudioStream failed: %s", SDL_GetError());
+		}
 		if (voice.loop) TopUpLoop(voice);
 		return {.index = static_cast<std::uint32_t>(index), .serial = voice.serial};
 	}

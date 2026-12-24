@@ -377,3 +377,73 @@ TEST_CASE("A very short loop is still topped up", "[audio][device][loop]")
 	audio.StopVoice(handle);
 	CHECK_FALSE(audio.IsVoicePlaying(handle));
 }
+
+// SDL resamples a sound that is pitched or not at the device's rate, and holds back its last few frames until it is
+// told that no more follow. A voice that kept them would look busy for good.
+TEST_CASE("A resampled sound that has ended is no longer playing", "[audio][device][resample]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.05f}}};
+	const auto tone = engine::audio::Synthesize(tones);
+	engine::audio::Sound otherRate = tone;
+	otherRate.sampleRate = 22050;
+
+	const auto pitched = audio.Play(tone, {.pitchVariance = 0.04f});
+	const auto converted = audio.Play(otherRate);
+	REQUIRE(pitched);
+	REQUIRE(converted);
+	CHECK(audio.IsVoicePlaying(pitched));
+	CHECK(audio.IsVoicePlaying(converted));
+	for (int i = 0; i < 150 && (audio.IsVoicePlaying(pitched) || audio.IsVoicePlaying(converted)); ++i)
+		Wait(20);
+	CHECK_FALSE(audio.IsVoicePlaying(pitched));
+	CHECK_FALSE(audio.IsVoicePlaying(converted));
+}
+
+TEST_CASE("A pitched sound at its instance limit plays again once the earlier ones have ended",
+          "[audio][device][limit][resample]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.2f}}};
+	const auto swing = engine::audio::Synthesize(tones);
+	const engine::audio::PlayOptions options{.pitchVariance = 0.04f, .maxInstances = 2};
+	REQUIRE(audio.Play(swing, options));
+	REQUIRE(audio.Play(swing, options));
+	CHECK_FALSE(audio.Play(swing, options)); // the limit itself still holds
+
+	// Enough plays that every one of the first voices must have been given back.
+	for (int play = 0; play < 4; ++play)
+	{
+		engine::audio::VoiceHandle handle;
+		for (int i = 0; i < 150 && !handle; ++i)
+		{
+			Wait(20);
+			handle = audio.Play(swing, options);
+		}
+		REQUIRE(handle);
+	}
+}
+
+TEST_CASE("The duck is released once a pitched jingle has finished", "[audio][device][duck][resample]")
+{
+	AudioDevice audio;
+	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
+
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.1f}}};
+	const auto jingle = engine::audio::Synthesize(tones);
+	audio.SetDuck({.level = 0.25f, .attackSeconds = 0.0f, .releaseSeconds = 0.0f});
+	audio.Update(); // the first call has no earlier one to measure from
+	audio.Play(jingle, {.bus = Bus::Jingle, .pitchVariance = 0.04f});
+	audio.Update();
+	CHECK(audio.DuckGain() == 0.25f);
+	for (int i = 0; i < 150 && audio.DuckGain() < 1.0f; ++i)
+	{
+		Wait(20);
+		audio.Update();
+	}
+	CHECK(audio.DuckGain() == 1.0f);
+}
