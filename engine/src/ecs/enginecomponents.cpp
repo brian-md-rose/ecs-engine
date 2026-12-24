@@ -18,6 +18,7 @@
 #include "graphics/font.hpp"
 #include "graphics/hidden.hpp"
 #include "graphics/interpolation.hpp"
+#include "graphics/light.hpp"
 #include "graphics/roomzone.hpp"
 #include "graphics/screenspace.hpp"
 #include "graphics/shape.hpp"
@@ -204,6 +205,15 @@ namespace engine::ecs
 		    .Field("color", &Shape::color)
 		    .Field("layer", &Shape::layer)
 		    .EnumField("blend", &Shape::blend, {{"Alpha", BlendMode::Alpha}, {"Additive", BlendMode::Additive}});
+		types.Register<Light>("Light")
+		    .Field("radius", &Light::radius, {.tooltip = "world units; how far the light reaches"})
+		    .Field("color", &Light::color)
+		    .Field("intensity", &Light::intensity, {.tooltip = "0-1"})
+		    .EnumField("falloff", &Light::falloff,
+		               {{"Smooth", LightFalloff::Smooth}, {"Linear", LightFalloff::Linear}, {"Hard", LightFalloff::Hard}})
+		    .Field("flicker", &Light::flicker, {.tooltip = "0-1: how far the brightness wavers"})
+		    .Field("flickerSpeed", &Light::flickerSpeed)
+		    .Field("flickerPhase", &Light::flickerPhase);
 		types.Register<Sprite>("Sprite")
 		    .Field("source", &Sprite::source,
 		           {.tooltip = "the part of the atlas to draw; an editor can pick it by sprite name",

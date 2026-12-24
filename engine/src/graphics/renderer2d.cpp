@@ -1,8 +1,10 @@
 #include "graphics/renderer2d.hpp"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <chrono>
 #include <utility>
+#include <vector>
 
 #include "graphics/renderer.hpp"
 
@@ -43,6 +45,89 @@ namespace engine::graphics
 		lastDrawTime = std::chrono::steady_clock::now() - start;
 	}
 
+	void Renderer2D::DrawLightPass(Renderer& renderer)
+	{
+		SDL_Renderer* sdlRenderer = renderer.GetRendererHandle();
+		const int divisor = std::max(lighting.lightMapDivisor, 1);
+		const int width = std::max(camera.logicalWidth / divisor, 1);
+		const int height = std::max(camera.logicalHeight / divisor, 1);
+		if (lightMap == kNoTexture || width != lightMapWidth || height != lightMapHeight)
+		{
+			renderer.DestroyTexture(lightMap);
+			lightMap = renderer.CreateRenderTarget(width, height);
+			lightMapWidth = width;
+			lightMapHeight = height;
+			SDL_Texture* map = renderer.GetTextureHandle(lightMap);
+			if (map != nullptr)
+			{
+				SDL_SetTextureBlendMode(map, SDL_BLENDMODE_MOD); // multiplies what is under it
+				// A half-size map is stretched smoothly; at full size it maps one to one.
+				SDL_SetTextureScaleMode(map, divisor > 1 ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST);
+			}
+		}
+		SDL_Texture* map = renderer.GetTextureHandle(lightMap);
+		if (map == nullptr) return;
+
+		SDL_Texture* previous = SDL_GetRenderTarget(sdlRenderer);
+		if (!SDL_SetRenderTarget(sdlRenderer, map))
+		{
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetRenderTarget (light map) failed: %s", SDL_GetError());
+			return;
+		}
+		SDL_SetRenderDrawColor(sdlRenderer, lighting.ambient.r, lighting.ambient.g, lighting.ambient.b, SDL_ALPHA_OPAQUE);
+		SDL_RenderClear(sdlRenderer);
+
+		std::vector<SDL_Vertex> lightVertices;
+		std::vector<int> lightIndices;
+		const float shrink = 1.0f / static_cast<float>(divisor);
+		for (std::size_t falloff = 0; falloff < lightGradients.size(); ++falloff)
+		{
+			lightVertices.clear();
+			lightIndices.clear();
+			for (const LightQuad& light : batch.Lights())
+			{
+				if (static_cast<std::size_t>(light.falloff) != falloff) continue;
+				const auto first = static_cast<int>(lightVertices.size());
+				const SDL_FColor colour{Channel(light.color.r), Channel(light.color.g), Channel(light.color.b), 1.0f};
+				const float left = (light.center.x - light.radius) * shrink;
+				const float right = (light.center.x + light.radius) * shrink;
+				const float top = (light.center.y - light.radius) * shrink;
+				const float bottom = (light.center.y + light.radius) * shrink;
+				lightVertices.push_back({{left, top}, colour, {0.0f, 0.0f}});
+				lightVertices.push_back({{right, top}, colour, {1.0f, 0.0f}});
+				lightVertices.push_back({{right, bottom}, colour, {1.0f, 1.0f}});
+				lightVertices.push_back({{left, bottom}, colour, {0.0f, 1.0f}});
+				for (const int corner : {0, 1, 2, 0, 2, 3})
+					lightIndices.push_back(first + corner);
+			}
+			if (lightIndices.empty()) continue;
+			if (lightGradients[falloff] == kNoTexture)
+			{
+				lightGradients[falloff] = renderer.CreateTexture(MakeLightGradient(static_cast<LightFalloff>(falloff), 64));
+				SDL_Texture* gradient = renderer.GetTextureHandle(lightGradients[falloff]);
+				if (gradient != nullptr)
+				{
+					SDL_SetTextureBlendMode(gradient, SDL_BLENDMODE_ADD);
+					SDL_SetTextureScaleMode(gradient, SDL_SCALEMODE_LINEAR);
+				}
+			}
+			SDL_Texture* gradient = renderer.GetTextureHandle(lightGradients[falloff]);
+			if (gradient == nullptr) continue;
+			if (!SDL_RenderGeometry(sdlRenderer, gradient, lightVertices.data(), static_cast<int>(lightVertices.size()),
+			                        lightIndices.data(), static_cast<int>(lightIndices.size())))
+			{
+				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_RenderGeometry (lights) failed: %s", SDL_GetError());
+			}
+		}
+
+		SDL_SetRenderTarget(sdlRenderer, previous);
+		// Over the picture so far, multiplying: lit areas keep their colours, dark ones go dark.
+		if (!SDL_RenderTexture(sdlRenderer, map, nullptr, nullptr))
+		{
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_RenderTexture (light map) failed: %s", SDL_GetError());
+		}
+	}
+
 	void Renderer2D::Submit(Renderer& renderer, ecs::Registry& registry, float alpha)
 	{
 		if (uploadPending)
@@ -60,6 +145,10 @@ namespace engine::graphics
 
 		// Without a texture, sprites and text can't be drawn: build the batch with no atlas.
 		BatchSettings settings{.camera = camera, .tint = tint, .untintedFromLayer = untintedFromLayer, .alpha = alpha, .screen = &screen};
+		settings.collectLights = lighting.enabled;
+		settings.overlayFromLayer = lighting.litBelowLayer;
+		settings.maxLights = lighting.maxLights;
+		settings.lightTime = lighting.time;
 		if (handle != nullptr)
 		{
 			settings.atlasWidth = atlas.image.Width();
@@ -68,7 +157,7 @@ namespace engine::graphics
 			settings.font = hasFont ? &font : nullptr;
 		}
 		batch.Build(registry, settings);
-		if (batch.Indices().empty())
+		if (batch.Indices().empty() && !lighting.enabled)
 		{
 			return;
 		}
@@ -85,8 +174,15 @@ namespace engine::graphics
 		// pixels, like everything else drawn here, and is switched off again afterwards.
 		SDL_Renderer* sdlRenderer = renderer.GetRendererHandle();
 		const int indexCount = static_cast<int>(batch.Indices().size());
+		bool lightsDrawn = !lighting.enabled;
 		for (const DrawBatch::Run& run : batch.Runs())
 		{
+			if (run.overlay && !lightsDrawn)
+			{
+				SDL_SetRenderClipRect(sdlRenderer, nullptr);
+				DrawLightPass(renderer);
+				lightsDrawn = true;
+			}
 			const SDL_Rect rect{run.clip.x, run.clip.y, run.clip.width, run.clip.height};
 			if (!SDL_SetRenderClipRect(sdlRenderer, run.clipped ? &rect : nullptr))
 			{
@@ -116,6 +212,7 @@ namespace engine::graphics
 			}
 		}
 		SDL_SetRenderClipRect(sdlRenderer, nullptr);
+		if (!lightsDrawn) DrawLightPass(renderer);
 		// The textures are shared, so leave them as the rest of the engine expects them.
 		for (SDL_Texture* used : {handle, renderer.GetTextureHandle(silhouetteTexture), renderer.GetTextureHandle(outlineTexture)})
 		{

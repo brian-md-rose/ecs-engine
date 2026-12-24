@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include "graphics/display.hpp"
@@ -75,6 +76,8 @@ namespace engine::graphics
 
 		// For engine code that draws with SDL directly, such as Renderer2D.
 		[[nodiscard]] SDL_Renderer* GetRendererHandle() const noexcept { return renderer; }
+		// The name SDL gave the backend it picked ("direct3d11", "opengl", "software", ...); empty without a renderer.
+		[[nodiscard]] std::string BackendName() const;
 		// nullptr for kNoTexture or a texture that no longer exists.
 		[[nodiscard]] SDL_Texture* GetTextureHandle(TextureId texture) const noexcept;
 
