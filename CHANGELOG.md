@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-24
+
 ### Added
 - **Lights in scripts and the editor** (Provisional, [docs/lighting.md](docs/lighting.md)): `Renderer2D::UseLighting(Lighting&)` reads the lighting settings from a world resource, `ecs::LightingSystem` advances `Lighting::time` for flicker, and Lua has `Lighting.SetEnabled/IsEnabled/SetAmbient/Ambient/SetLitBelowLayer`. The editor draws a ring at the radius of each selected `Light`. `kScriptApiVersion` stays 1 (additive).
 - **2D lights and dark rooms** (`graphics/light.hpp`, Provisional, see [docs/lighting.md](docs/lighting.md)): a `Light` component (radius, colour, intensity, falloff, flicker) and `Renderer2D::Lighting()` (`enabled`, `ambient`, `litBelowLayer`, `lightMapDivisor`, `maxLights`, `time`). When enabled, the layers below `litBelowLayer` are darkened to `ambient` and lit by the lights; layers above stay bright. Works on every backend with no shaders; off by default, and nothing extra is drawn then. `Renderer::BackendName()` names the SDL backend in use. `DrawBatch::Run` gains `overlay`, and `DrawBatch::Lights()` returns the lights to draw.
@@ -482,7 +484,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...v0.22.1
 [0.22.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.21.0...v0.22.0
