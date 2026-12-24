@@ -131,7 +131,7 @@ namespace engine::graphics
 		struct LightCandidate
 		{
 			LightQuad quad;
-			float distance;
+			float distance = 0.0f;
 		};
 		std::vector<LightCandidate> candidates; // reused by Build
 
