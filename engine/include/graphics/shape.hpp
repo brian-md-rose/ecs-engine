@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 
+#include "graphics/blend.hpp"
 #include "graphics/color.hpp"
 
 namespace engine::graphics
@@ -22,6 +23,7 @@ namespace engine::graphics
 		float radius = 0; // Circle only
 		Color color{};
 		std::uint8_t layer = 0; // higher layers draw on top
+		BlendMode blend = BlendMode::Alpha; // Additive adds the colour to what is behind it, for glows
 
 		// Size of the bounding box, whichever the kind.
 		[[nodiscard]] constexpr float BoundsWidth() const noexcept

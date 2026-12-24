@@ -1,6 +1,7 @@
 #pragma once
 #include <cstdint>
 
+#include "graphics/blend.hpp"
 #include "graphics/color.hpp"
 #include "graphics/image.hpp"
 
@@ -19,6 +20,7 @@ namespace engine::graphics
 		// size; set one or both to stretch it, for the pieces of a panel or a bar that fills.
 		int width = 0;
 		int height = 0;
+		BlendMode blend = BlendMode::Alpha; // Additive adds the picture to what is behind it, for glows
 	};
 
 	// Component: draws this entity's sprite in order of its bottom edge within its layer, so what stands lower on the

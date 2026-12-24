@@ -59,11 +59,11 @@ namespace engine::ecs
 			return particle;
 		}
 
-		void CreateParticle(Registry& registry, const Particle& particle, std::uint8_t layer)
+		void CreateParticle(Registry& registry, const Particle& particle, std::uint8_t layer, graphics::BlendMode blend)
 		{
 			const Entity entity = registry.Create();
 			graphics::Transform transform;
-			graphics::Shape shape{.kind = graphics::ShapeKind::Circle, .layer = layer};
+			graphics::Shape shape{.kind = graphics::ShapeKind::Circle, .layer = layer, .blend = blend};
 			Apply(particle, transform, shape);
 			registry.Add<Particle>(entity, particle);
 			registry.Add<graphics::Transform>(entity, transform);
@@ -111,6 +111,7 @@ namespace engine::ecs
 		{
 			Particle particle;
 			std::uint8_t layer;
+			graphics::BlendMode blend;
 		};
 		std::vector<Spawned> spawns;
 		const float step = static_cast<float>(dt);
@@ -135,11 +136,11 @@ namespace engine::ecs
 			{
 				spawns.push_back(
 				    {Spawn(emitter, transform.position, settings.random, emitter.ownParticles ? self : Entity::Null),
-				     emitter.layer});
+				     emitter.layer, emitter.blend});
 			}
 		});
 		for (const Spawned& s : spawns)
-			CreateParticle(registry, s.particle, s.layer);
+			CreateParticle(registry, s.particle, s.layer, s.blend);
 	}
 
 	int BurstAt(World& world, const ParticleEmitter& look, graphics::Position at, int count, Entity owner)
@@ -154,7 +155,7 @@ namespace engine::ecs
 		});
 		const int made = std::clamp(settings.maxParticles - alive, 0, count);
 		for (int i = 0; i < made; ++i)
-			CreateParticle(world.registry, Spawn(look, at, settings.random, owner), look.layer);
+			CreateParticle(world.registry, Spawn(look, at, settings.random, owner), look.layer, look.blend);
 		return made;
 	}
 
