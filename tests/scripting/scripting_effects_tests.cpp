@@ -140,6 +140,18 @@ TEST_CASE("Lighting changes the lighting resource", "[scripting][effects]")
 	CHECK(lighting.ambient.b == 255); // clamped
 	CHECK(lighting.litBelowLayer == 7);
 	CHECK(rig.Lua()["g"].get<int>() == 20);
+	CHECK(rig.Run("Lighting.SetLitBelowLayer(-5)"));
+	CHECK(lighting.litBelowLayer == 0);
+	CHECK(rig.Run("Lighting.SetLitBelowLayer(999)"));
+	CHECK(lighting.litBelowLayer == 256);
+}
+
+TEST_CASE("Lighting.Ambient is white without a resource", "[scripting][effects]")
+{
+	Rig rig;
+	CHECK(rig.Run("r, g, b = Lighting.Ambient()"));
+	CHECK(rig.Lua()["r"].get<int>() == 255);
+	CHECK(rig.Lua()["b"].get<int>() == 255);
 }
 
 TEST_CASE("Particles.Burst and BurstAt make particles; Clear removes them", "[scripting][effects]")
