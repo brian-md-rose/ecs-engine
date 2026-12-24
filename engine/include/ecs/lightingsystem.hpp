@@ -1,7 +1,7 @@
 #pragma once
 namespace engine::ecs
 {
-	class World;
+	struct World;
 	struct FrameContext;
 
 	// Adds the step to Lighting::time of the world's graphics::Lighting resource (if there is one), so light flicker
