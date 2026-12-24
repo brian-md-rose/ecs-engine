@@ -221,3 +221,26 @@ TEST_CASE("Additive sprites add to the picture; lights brighten the dark and the
 	picture = renderer.ReadLogicalPixels();
 	CHECK(picture.At(5, 40) == Rgba{100, 100, 100, 255});
 }
+
+TEST_CASE("A Renderer2D can read its lighting from another object", "[window][light]")
+{
+	using engine::graphics::Image;
+	using engine::graphics::Rgba;
+	Window window("test", 320, 180);
+	if (!window.IsValid()) SKIP("no offscreen video driver");
+	Renderer renderer(window, 81, 45, Scaling::Integer); // an odd width: the light map is rounded up
+	if (!renderer.IsValid()) SKIP("no renderer");
+	engine::graphics::Renderer2D renderer2d(engine::graphics::Camera{.logicalWidth = 81, .logicalHeight = 45});
+	engine::ecs::Registry registry;
+	engine::graphics::Lighting shared{.enabled = true, .ambient = {0, 0, 0}};
+	renderer2d.UseLighting(shared);
+	CHECK(&renderer2d.Lighting() == &shared);
+	renderer.Clear(200, 200, 200);
+	renderer2d.Draw(renderer, registry, 1.0f);
+	Image picture = renderer.ReadLogicalPixels();
+	REQUIRE_FALSE(picture.IsEmpty());
+	CHECK(picture.At(40, 20) == Rgba{0, 0, 0, 255}); // all dark, with no lights
+	renderer2d.UseOwnLighting();
+	CHECK(&renderer2d.Lighting() != &shared);
+	CHECK_FALSE(renderer2d.Lighting().enabled);
+}

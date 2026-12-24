@@ -128,6 +128,12 @@ namespace engine::graphics
 		std::vector<int> indices; // int because SDL_RenderGeometry takes int indices
 		std::vector<Run> runs;
 		std::vector<LightQuad> lights;
+		struct LightCandidate
+		{
+			LightQuad quad;
+			float distance = 0.0f;
+		};
+		std::vector<LightCandidate> candidates; // reused by Build
 
 		void AddRectangle(const Entry& entry, Position uv);
 		void AddCircle(const Entry& entry, Position uv);

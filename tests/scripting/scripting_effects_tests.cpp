@@ -14,6 +14,7 @@
 #include "graphics/animator.hpp"
 #include "graphics/camera.hpp"
 #include "graphics/camerashake.hpp"
+#include "graphics/light.hpp"
 #include "graphics/screenfade.hpp"
 #include "graphics/transform.hpp"
 #include "memorysource.hpp"
@@ -122,6 +123,35 @@ TEST_CASE("Screen fades and flashes the fade resource", "[scripting][effects]")
 	CHECK(fade.color.r == 255);
 	CHECK(fade.color.g == 0);
 	CHECK_FALSE(rig.Lua()["Screen"]["FadeOut"].get<sol::function>()(std::numeric_limits<double>::quiet_NaN()).get<bool>());
+}
+
+TEST_CASE("Lighting changes the lighting resource", "[scripting][effects]")
+{
+	Rig rig;
+	CHECK(rig.Run("a = Lighting.SetEnabled(true) on = Lighting.IsEnabled()"));
+	CHECK_FALSE(rig.Lua()["a"].get<bool>()); // no resource yet
+	CHECK_FALSE(rig.Lua()["on"].get<bool>());
+	auto& lighting = rig.world.resources.Emplace<graphics::Lighting>();
+	CHECK(rig.Run("Lighting.SetEnabled(true) Lighting.SetAmbient(10, 20, 300) Lighting.SetLitBelowLayer(7) "
+	              "r, g, b = Lighting.Ambient() on = Lighting.IsEnabled()"));
+	CHECK(lighting.enabled);
+	CHECK(rig.Lua()["on"].get<bool>());
+	CHECK(lighting.ambient.r == 10);
+	CHECK(lighting.ambient.b == 255); // clamped
+	CHECK(lighting.litBelowLayer == 7);
+	CHECK(rig.Lua()["g"].get<int>() == 20);
+	CHECK(rig.Run("Lighting.SetLitBelowLayer(-5)"));
+	CHECK(lighting.litBelowLayer == 0);
+	CHECK(rig.Run("Lighting.SetLitBelowLayer(999)"));
+	CHECK(lighting.litBelowLayer == 256);
+}
+
+TEST_CASE("Lighting.Ambient is white without a resource", "[scripting][effects]")
+{
+	Rig rig;
+	CHECK(rig.Run("r, g, b = Lighting.Ambient()"));
+	CHECK(rig.Lua()["r"].get<int>() == 255);
+	CHECK(rig.Lua()["b"].get<int>() == 255);
 }
 
 TEST_CASE("Particles.Burst and BurstAt make particles; Clear removes them", "[scripting][effects]")

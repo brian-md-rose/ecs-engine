@@ -48,9 +48,9 @@ namespace engine::graphics
 	void Renderer2D::DrawLightPass(Renderer& renderer)
 	{
 		SDL_Renderer* sdlRenderer = renderer.GetRendererHandle();
-		const int divisor = std::max(lighting.lightMapDivisor, 1);
-		const int width = std::max(camera.logicalWidth / divisor, 1);
-		const int height = std::max(camera.logicalHeight / divisor, 1);
+		const int divisor = std::max(lighting->lightMapDivisor, 1);
+		const int width = std::max((camera.logicalWidth + divisor - 1) / divisor, 1);
+		const int height = std::max((camera.logicalHeight + divisor - 1) / divisor, 1);
 		if (lightMap == kNoTexture || width != lightMapWidth || height != lightMapHeight)
 		{
 			renderer.DestroyTexture(lightMap);
@@ -74,12 +74,12 @@ namespace engine::graphics
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetRenderTarget (light map) failed: %s", SDL_GetError());
 			return;
 		}
-		SDL_SetRenderDrawColor(sdlRenderer, lighting.ambient.r, lighting.ambient.g, lighting.ambient.b, SDL_ALPHA_OPAQUE);
+		SDL_SetRenderDrawColor(sdlRenderer, lighting->ambient.r, lighting->ambient.g, lighting->ambient.b, SDL_ALPHA_OPAQUE);
 		SDL_RenderClear(sdlRenderer);
 
-		std::vector<SDL_Vertex> lightVertices;
-		std::vector<int> lightIndices;
-		const float shrink = 1.0f / static_cast<float>(divisor);
+		// The map is stretched over the whole screen, so scale by its own size (not exactly 1 / divisor for odd sizes).
+		const float shrinkX = static_cast<float>(width) / static_cast<float>(std::max(camera.logicalWidth, 1));
+		const float shrinkY = static_cast<float>(height) / static_cast<float>(std::max(camera.logicalHeight, 1));
 		for (std::size_t falloff = 0; falloff < lightGradients.size(); ++falloff)
 		{
 			lightVertices.clear();
@@ -89,10 +89,10 @@ namespace engine::graphics
 				if (static_cast<std::size_t>(light.falloff) != falloff) continue;
 				const auto first = static_cast<int>(lightVertices.size());
 				const SDL_FColor colour{Channel(light.color.r), Channel(light.color.g), Channel(light.color.b), 1.0f};
-				const float left = (light.center.x - light.radius) * shrink;
-				const float right = (light.center.x + light.radius) * shrink;
-				const float top = (light.center.y - light.radius) * shrink;
-				const float bottom = (light.center.y + light.radius) * shrink;
+				const float left = (light.center.x - light.radius) * shrinkX;
+				const float right = (light.center.x + light.radius) * shrinkX;
+				const float top = (light.center.y - light.radius) * shrinkY;
+				const float bottom = (light.center.y + light.radius) * shrinkY;
 				lightVertices.push_back({{left, top}, colour, {0.0f, 0.0f}});
 				lightVertices.push_back({{right, top}, colour, {1.0f, 0.0f}});
 				lightVertices.push_back({{right, bottom}, colour, {1.0f, 1.0f}});
@@ -145,10 +145,10 @@ namespace engine::graphics
 
 		// Without a texture, sprites and text can't be drawn: build the batch with no atlas.
 		BatchSettings settings{.camera = camera, .tint = tint, .untintedFromLayer = untintedFromLayer, .alpha = alpha, .screen = &screen};
-		settings.collectLights = lighting.enabled;
-		settings.overlayFromLayer = lighting.litBelowLayer;
-		settings.maxLights = lighting.maxLights;
-		settings.lightTime = lighting.time;
+		settings.collectLights = lighting->enabled;
+		settings.overlayFromLayer = lighting->litBelowLayer;
+		settings.maxLights = lighting->maxLights;
+		settings.lightTime = lighting->time;
 		if (handle != nullptr)
 		{
 			settings.atlasWidth = atlas.image.Width();
@@ -157,7 +157,7 @@ namespace engine::graphics
 			settings.font = hasFont ? &font : nullptr;
 		}
 		batch.Build(registry, settings);
-		if (batch.Indices().empty() && !lighting.enabled)
+		if (batch.Indices().empty() && !lighting->enabled)
 		{
 			return;
 		}
@@ -174,7 +174,7 @@ namespace engine::graphics
 		// pixels, like everything else drawn here, and is switched off again afterwards.
 		SDL_Renderer* sdlRenderer = renderer.GetRendererHandle();
 		const int indexCount = static_cast<int>(batch.Indices().size());
-		bool lightsDrawn = !lighting.enabled;
+		bool lightsDrawn = !lighting->enabled;
 		for (const DrawBatch::Run& run : batch.Runs())
 		{
 			if (run.overlay && !lightsDrawn)

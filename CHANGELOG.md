@@ -10,10 +10,12 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 ## [Unreleased]
 
 ### Added
+- **Lights in scripts and the editor** (Provisional, [docs/lighting.md](docs/lighting.md)): `Renderer2D::UseLighting(Lighting&)` reads the lighting settings from a world resource, `ecs::LightingSystem` advances `Lighting::time` for flicker, and Lua has `Lighting.SetEnabled/IsEnabled/SetAmbient/Ambient/SetLitBelowLayer`. The editor draws a ring at the radius of each selected `Light`. `kScriptApiVersion` stays 1 (additive).
 - **2D lights and dark rooms** (`graphics/light.hpp`, Provisional, see [docs/lighting.md](docs/lighting.md)): a `Light` component (radius, colour, intensity, falloff, flicker) and `Renderer2D::Lighting()` (`enabled`, `ambient`, `litBelowLayer`, `lightMapDivisor`, `maxLights`, `time`). When enabled, the layers below `litBelowLayer` are darkened to `ambient` and lit by the lights; layers above stay bright. Works on every backend with no shaders; off by default, and nothing extra is drawn then. `Renderer::BackendName()` names the SDL backend in use. `DrawBatch::Run` gains `overlay`, and `DrawBatch::Lights()` returns the lights to draw.
 - **Additive blending** (`graphics/blend.hpp`, Provisional): `Shape`, `Sprite` and `ParticleEmitter` have a `blend` field, `BlendMode::Alpha` (default) or `BlendMode::Additive`, which adds the colour to what is behind it, for glows, fire and light beams. Scene JSON takes `"blend": "Additive"`; scenes without it are unchanged. `DrawBatch` runs never mix blends, so layer order is kept. First step of 2D lighting.
 
 ### Fixed
+- With an odd logical size, the light map was a pixel short and lights sat half a pixel off; it is now rounded up and scaled by its own size. The per-frame light buffers are reused.
 - **Sounds with `maxInstances` stopped playing after a few plays** (`engine::audio::AudioDevice`): a sound that SDL resamples (one with `pitchVariance`, or whose sample rate is not the device's) never counted as finished, because its last few frames stayed queued. Once `maxInstances` of them had played, the sound was refused from then on. The same fault kept `IsVoicePlaying` true after such a sound had ended, kept the music ducked after such a jingle, and made finished voices look busy when a new sound needed one. `Play` now flushes the stream of a sound that does not loop.
 
 ## [0.23.0] - 2026-12-22

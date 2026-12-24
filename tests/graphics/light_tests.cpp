@@ -2,7 +2,10 @@
 
 #include <cstdint>
 
+#include "ecs/lightingsystem.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scheduler.hpp"
+#include "ecs/world.hpp"
 #include "graphics/camera.hpp"
 #include "graphics/drawbatch.hpp"
 #include "graphics/hidden.hpp"
@@ -149,4 +152,16 @@ TEST_CASE("Equally near lights are kept by position, not by registry order", "[g
 		REQUIRE(batch.Lights().size() == 1);
 		CHECK(batch.Lights()[0].radius == 5.0f);
 	}
+}
+
+TEST_CASE("LightingSystem advances the lighting resource's time, and does nothing without one", "[graphics][light]")
+{
+	engine::ecs::World world;
+	engine::ecs::FrameContext context;
+	context.dt = 0.25;
+	engine::ecs::LightingSystem(world, context); // no resource: fine
+	auto& lighting = world.resources.Emplace<Lighting>();
+	engine::ecs::LightingSystem(world, context);
+	engine::ecs::LightingSystem(world, context);
+	CHECK(lighting.time == 0.5f);
 }
