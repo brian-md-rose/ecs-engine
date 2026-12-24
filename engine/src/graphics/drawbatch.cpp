@@ -269,12 +269,7 @@ namespace engine::graphics
 
 		if (settings.collectLights)
 		{
-			struct Candidate
-			{
-				LightQuad quad;
-				float distance;
-			};
-			std::vector<Candidate> candidates;
+			candidates.clear();
 			const float middleX = static_cast<float>(camera.logicalWidth) * 0.5f;
 			const float middleY = static_cast<float>(camera.logicalHeight) * 0.5f;
 			registry.Each<Transform, Light>(
@@ -301,7 +296,7 @@ namespace engine::graphics
 			});
 			// Ties on distance go by position, so which lights make the cut never depends on the registry's order.
 			std::ranges::sort(candidates,
-			                  [](const Candidate& a, const Candidate& b)
+			                  [](const LightCandidate& a, const LightCandidate& b)
 			{
 				if (a.distance != b.distance) return a.distance < b.distance;
 				if (a.quad.center.y != b.quad.center.y) return a.quad.center.y < b.quad.center.y;

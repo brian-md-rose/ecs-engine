@@ -13,6 +13,7 @@
 #include "graphics/camera.hpp"
 #include "graphics/camerashake.hpp"
 #include "graphics/color.hpp"
+#include "graphics/light.hpp"
 #include "graphics/screenfade.hpp"
 #include "scripting/scriptmanager.hpp"
 
@@ -139,6 +140,44 @@ namespace engine::scripting
 			return f != nullptr ? f->Opacity() : 0.0f;
 		});
 		lua["Screen"] = std::move(screen);
+
+		// Lighting: the graphics::Lighting resource, which the game also hands to its Renderer2D with UseLighting. Lights
+		// themselves are the "Light" component (entity:Add("Light"), entity:Set("Light", {radius = 64})).
+		sol::table lighting = lua.create_table();
+		const auto settings = [this]() { return world->resources.TryGet<graphics::Lighting>(); };
+		lighting.set_function("SetEnabled", [settings](bool on)
+		{
+			auto* l = settings();
+			if (l == nullptr) return false;
+			l->enabled = on;
+			return true;
+		});
+		lighting.set_function("IsEnabled", [settings]
+		{
+			const auto* l = settings();
+			return l != nullptr && l->enabled;
+		});
+		lighting.set_function("SetAmbient", [settings](double r, double g, double b)
+		{
+			auto* l = settings();
+			if (l == nullptr) return false;
+			l->ambient = graphics::Color{Channel(r), Channel(g), Channel(b), 255};
+			return true;
+		});
+		lighting.set_function("Ambient", [settings]() -> std::tuple<int, int, int>
+		{
+			const auto* l = settings();
+			if (l == nullptr) return {255, 255, 255};
+			return {l->ambient.r, l->ambient.g, l->ambient.b};
+		});
+		lighting.set_function("SetLitBelowLayer", [settings](int layer)
+		{
+			auto* l = settings();
+			if (l == nullptr) return false;
+			l->litBelowLayer = std::clamp(layer, 0, 256);
+			return true;
+		});
+		lua["Lighting"] = std::move(lighting);
 
 		// Particles. BurstAt and Clear are queued, because they create or destroy entities (see PendingOp); Burst only
 		// writes a value on an existing emitter, so it applies at once.

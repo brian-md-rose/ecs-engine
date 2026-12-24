@@ -38,6 +38,19 @@ Flicker follows `Lighting::time`. Add the fixed step to it each update (`rendere
 
 A sprite or shape with `BlendMode::Additive` (see [blending](blending.md)) on a lit layer is darkened with everything else. To have it shine in the dark, put it on a layer at or above `litBelowLayer`, or put a `Light` under it.
 
+## Sharing the settings with scripts and a system
+
+The Renderer2D keeps its own `Lighting` by default. To let scripts and a system reach it, make it a world resource and point the renderer at it:
+
+```cpp
+renderer2d.UseLighting(world.resources.Emplace<graphics::Lighting>());
+scheduler.Add(ecs::Phase::Update, ecs::LightingSystem); // adds the step to Lighting::time for flicker
+```
+
+Lua then has `Lighting.SetEnabled(bool)`, `Lighting.IsEnabled()`, `Lighting.SetAmbient(r, g, b)` (0 to 255), `Lighting.Ambient()` and `Lighting.SetLitBelowLayer(n)`. Each returns false (or does nothing) when the world has no `Lighting` resource. Lights are the `Light` component, so `entity:Add("Light")` and `entity:Set("Light", {radius = 64, flicker = 0.2})` work, and a scene file can hold them.
+
+The editor draws a ring at the radius of each selected light.
+
 ## Not included
 
 Shadows (walls blocking light), cone lights and normal maps. Lights are plain circles.

@@ -35,6 +35,7 @@ namespace engine::graphics
 	{
 		DrawBatch batch;
 		std::vector<SDL_Vertex> sdlVertices; // reused each frame
+		std::vector<SDL_Vertex> lightVertices;
 		Atlas atlas;
 		DrawList screen;
 		BitmapFont font;
@@ -45,7 +46,9 @@ namespace engine::graphics
 		TextureId outlineTexture = kNoTexture;    // likewise for Outline
 		Color tint{255, 255, 255};
 		int untintedFromLayer = 256;
-		graphics::Lighting lighting;
+		graphics::Lighting ownLighting;
+		graphics::Lighting* lighting = &ownLighting; // see UseLighting
+		std::vector<int> lightIndices;               // reused each frame by the light pass
 		TextureId lightMap = kNoTexture; // the render target the lights are drawn into, made on first use
 		int lightMapWidth = 0;
 		int lightMapHeight = 0;
@@ -89,8 +92,12 @@ namespace engine::graphics
 
 		// Lights and dark rooms (graphics/light.hpp): while enabled, Light entities brighten the ambient dark laid over
 		// the layers below litBelowLayer. Off by default; nothing extra is drawn then.
-		[[nodiscard]] graphics::Lighting& Lighting() noexcept { return lighting; }
-		[[nodiscard]] const graphics::Lighting& Lighting() const noexcept { return lighting; }
+		[[nodiscard]] graphics::Lighting& Lighting() noexcept { return *lighting; }
+		[[nodiscard]] const graphics::Lighting& Lighting() const noexcept { return *lighting; }
+		// Reads the lighting settings from settings (e.g. a world resource, so scripts and LightingSystem can reach
+		// them) instead of the Renderer2D's own; it must outlive the Renderer2D's drawing. UseOwnLighting goes back.
+		void UseLighting(graphics::Lighting& settings) noexcept { lighting = &settings; }
+		void UseOwnLighting() noexcept { lighting = &ownLighting; }
 		// Lights drawn by the last Draw, after culling and the maxLights limit.
 		[[nodiscard]] std::size_t LightCount() const noexcept { return batch.Lights().size(); }
 

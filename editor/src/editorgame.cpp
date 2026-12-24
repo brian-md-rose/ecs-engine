@@ -28,6 +28,7 @@
 #include "editor/entityops.hpp"
 #include "editor/prefabs.hpp"
 #include "editor/profilerpanel.hpp"
+#include "graphics/light.hpp"
 #include "graphics/renderer2d.hpp"
 
 namespace engine::editor
@@ -1871,6 +1872,22 @@ namespace engine::editor
 				for (std::size_t i = 0; i < points.size(); ++i)
 					draw->AddLine(points[i], points[(i + 1) % points.size()], color, 2.0F);
 			}
+		}
+		// A selected light shows how far it reaches: a ring round its centre (the light's colour, at the radius).
+		for (const ecs::Entity entity : panels->All())
+		{
+			const auto* light = world.registry.TryGetComponent<graphics::Light>(entity);
+			const auto* where = world.registry.TryGetComponent<graphics::Transform>(entity);
+			if (light == nullptr || where == nullptr) continue;
+			const graphics::Position centre = camera.WorldToScreen(where->position);
+			const graphics::Position edge{centre.x + light->radius * static_cast<float>(camera.EffectiveZoom()), centre.y};
+			const graphics::Position windowCentre = view.ToWindow(centre, origin);
+			const graphics::Position windowEdge = view.ToWindow(edge, origin);
+			const float ringRadius = windowEdge.x - windowCentre.x;
+			if (ringRadius < 1.0F) continue;
+			const ImU32 tint = IM_COL32(light->color.r, light->color.g, light->color.b, entity == panels->selected ? 230 : 140);
+			draw->AddCircle(ImVec2(windowCentre.x, windowCentre.y), ringRadius, tint, 64, 1.5F);
+			draw->AddCircleFilled(ImVec2(windowCentre.x, windowCentre.y), 3.0F, tint);
 		}
 		if (const auto pivot = gizmoPivot())
 		{
