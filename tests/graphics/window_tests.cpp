@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdlib>
+#include <string>
 
 #include "ecs/registry.hpp"
 #include "graphics/atlas.hpp"
@@ -9,6 +10,9 @@
 #include "graphics/image.hpp"
 #include "graphics/renderer.hpp"
 #include "graphics/renderer2d.hpp"
+#include "graphics/light.hpp"
+#include "graphics/shape.hpp"
+#include "graphics/transform.hpp"
 #include "graphics/window.hpp"
 
 // Live tests of the window and renderer settings, on SDL's offscreen video driver so they need no
@@ -149,4 +153,71 @@ TEST_CASE("Flat and outline sprites draw from their own copies of the atlas", "[
 	CHECK(picture.At(51, 11) == Rgba{0, 0, 0, 255});   // the outline leaves the middle empty...
 	CHECK(picture.At(49, 11) == Rgba{0, 255, 0, 255}); // ...and lies just outside the shape
 	CHECK(picture.At(54, 11) == Rgba{0, 255, 0, 255});
+}
+
+TEST_CASE("Additive sprites add to the picture; lights brighten the dark and the HUD stays unlit", "[window][light]")
+{
+	using engine::graphics::BlendMode;
+	using engine::graphics::Image;
+	using engine::graphics::Rgba;
+
+	Window window("test", 320, 180);
+	if (!window.IsValid()) SKIP("no offscreen video driver");
+	Renderer renderer(window, 80, 45, Scaling::Integer);
+	if (!renderer.IsValid()) SKIP("no renderer");
+
+	engine::graphics::Renderer2D renderer2d(engine::graphics::Camera{.logicalWidth = 80, .logicalHeight = 45});
+	const Image dot(2, 2);
+	const std::array<const Image*, 1> images{&dot};
+	renderer2d.SetAtlas(engine::graphics::PackAtlas(images)); // shapes sample the atlas's white pixel
+	engine::ecs::Registry registry;
+	const auto addBox = [&registry](float x, float y, float size, engine::graphics::Color color, std::uint8_t layer,
+	                                BlendMode blend = BlendMode::Alpha)
+	{
+		const auto entity = registry.Create();
+		registry.Add<engine::graphics::Transform>(entity, engine::graphics::Transform{.position = {x, y}});
+		registry.Add<engine::graphics::Shape>(entity, engine::graphics::Shape{.width = size,
+		                                                                     .height = size,
+		                                                                     .color = color,
+		                                                                     .layer = layer,
+		                                                                     .blend = blend});
+	};
+	addBox(0.0f, 0.0f, 80.0f, {100, 100, 100}, 0); // the floor
+	addBox(10.0f, 10.0f, 6.0f, {50, 60, 70}, 1, BlendMode::Additive);
+	addBox(60.0f, 30.0f, 8.0f, {255, 0, 0}, 9); // HUD, above the lit layers
+
+	renderer.Clear(0, 0, 0);
+	renderer2d.Draw(renderer, registry, 1.0f);
+	Image picture = renderer.ReadLogicalPixels();
+	REQUIRE_FALSE(picture.IsEmpty());
+	CHECK(picture.At(5, 5) == Rgba{100, 100, 100, 255});
+	// SDL's software renderer (the fallback with no GPU, as on a test machine) draws additive triangles as plain
+	// copies, so the sum is only checked on a real backend.
+	if (renderer.BackendName() != "software") CHECK(picture.At(12, 12) == Rgba{150, 160, 170, 255}); // added to the floor
+
+	// Dark everywhere except round a white light; layers 9 and up are not darkened.
+	renderer2d.Lighting().enabled = true;
+	renderer2d.Lighting().ambient = {0, 0, 0};
+	renderer2d.Lighting().litBelowLayer = 9;
+	renderer2d.Lighting().lightMapDivisor = 1;
+	const auto lamp = registry.Create();
+	registry.Add<engine::graphics::Transform>(lamp, engine::graphics::Transform{.position = {30.0f, 22.0f}});
+	registry.Add<engine::graphics::Light>(lamp, engine::graphics::Light{.radius = 16.0f, .falloff = engine::graphics::LightFalloff::Linear});
+
+	renderer.Clear(0, 0, 0);
+	renderer2d.Draw(renderer, registry, 1.0f);
+	CHECK(renderer2d.LightCount() == 1);
+	picture = renderer.ReadLogicalPixels();
+	REQUIRE_FALSE(picture.IsEmpty());
+	CHECK(picture.At(30, 22).r >= 90);         // lit: close to the floor's 100
+	CHECK(picture.At(5, 40) == Rgba{0, 0, 0, 255}); // far from the light: dark
+	CHECK(picture.At(12, 12).r <= 70); // the additive box is in the dark too
+	CHECK(picture.At(63, 33) == Rgba{255, 0, 0, 255}); // HUD unlit
+
+	// Switched off again: as before.
+	renderer2d.Lighting().enabled = false;
+	renderer.Clear(0, 0, 0);
+	renderer2d.Draw(renderer, registry, 1.0f);
+	picture = renderer.ReadLogicalPixels();
+	CHECK(picture.At(5, 40) == Rgba{100, 100, 100, 255});
 }

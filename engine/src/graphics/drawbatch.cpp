@@ -133,6 +133,7 @@ namespace engine::graphics
 		entries.clear();
 		polygonPoints.clear();
 		runs.clear();
+		lights.clear();
 		vertices.clear();
 		indices.clear();
 		const Camera& camera = settings.camera;
@@ -265,6 +266,52 @@ namespace engine::graphics
 			                   .blend = shape.blend});
 		};
 		registry.Each<Transform, Shape>(collectShape);
+
+		if (settings.collectLights)
+		{
+			struct Candidate
+			{
+				LightQuad quad;
+				float distance;
+			};
+			std::vector<Candidate> candidates;
+			const float middleX = static_cast<float>(camera.logicalWidth) * 0.5f;
+			const float middleY = static_cast<float>(camera.logicalHeight) * 0.5f;
+			registry.Each<Transform, Light>(
+			    [&](ecs::Entity entity, const Transform& transform, const Light& light)
+			{
+				const Placement placement = place(entity, transform);
+				if (placement.hidden || light.radius <= 0.0f) return;
+				const float radius = light.radius * static_cast<float>(placement.zoom);
+				if (!visible(placement, {placement.screen.x - radius, placement.screen.y - radius}, radius * 2.0f,
+				             radius * 2.0f))
+					return;
+				const float strength = std::clamp(light.intensity, 0.0f, 1.0f) * FlickerFactor(light, settings.lightTime);
+				const auto scaled = [strength](std::uint8_t channel)
+				{
+					return static_cast<std::uint8_t>(std::lround(static_cast<float>(channel) * strength));
+				};
+				const float dx = placement.screen.x - middleX;
+				const float dy = placement.screen.y - middleY;
+				candidates.push_back({{.center = placement.screen,
+				                       .radius = radius,
+				                       .color = {scaled(light.color.r), scaled(light.color.g), scaled(light.color.b), 255},
+				                       .falloff = light.falloff},
+				                      dx * dx + dy * dy});
+			});
+			// Ties on distance go by position, so which lights make the cut never depends on the registry's order.
+			std::ranges::sort(candidates,
+			                  [](const Candidate& a, const Candidate& b)
+			{
+				if (a.distance != b.distance) return a.distance < b.distance;
+				if (a.quad.center.y != b.quad.center.y) return a.quad.center.y < b.quad.center.y;
+				if (a.quad.center.x != b.quad.center.x) return a.quad.center.x < b.quad.center.x;
+				return a.quad.radius < b.quad.radius;
+			});
+			const auto keep = static_cast<std::size_t>(std::max(settings.maxLights, 0));
+			for (std::size_t i = 0; i < candidates.size() && i < keep; ++i)
+				lights.push_back(candidates[i].quad);
+		}
 
 		if (hasAtlas)
 		{
@@ -526,10 +573,13 @@ namespace engine::graphics
 
 			// Entries drawn one after another inside the same clip share a run, so the renderer sets
 			// the clip once for all of them.
+			const bool overlay = settings.collectLights && entry.layer >= settings.overlayFromLayer;
 			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look &&
+			                     runs.back().overlay == overlay &&
 			                     runs.back().blend == entry.blend &&
 			                     (!entry.clipped || runs.back().clip == entry.clip);
-			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look, .blend = entry.blend});
+			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look, .blend = entry.blend,
+			                          .overlay = overlay});
 			runs.back().indexCount += static_cast<int>(indices.size()) - firstIndex;
 		}
 	}

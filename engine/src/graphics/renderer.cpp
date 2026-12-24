@@ -73,6 +73,12 @@ namespace engine::graphics
 		}
 	}
 
+	std::string Renderer::BackendName() const
+	{
+		const char* name = renderer != nullptr ? SDL_GetRendererName(renderer) : nullptr;
+		return name != nullptr ? name : "";
+	}
+
 	void Renderer::Clear(std::uint8_t r, std::uint8_t g, std::uint8_t b)
 	{
 		SDL_SetRenderDrawColor(renderer, r, g, b, SDL_ALPHA_OPAQUE);

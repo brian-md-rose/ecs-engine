@@ -8,6 +8,7 @@
 #include "graphics/color.hpp"
 #include "graphics/drawlist.hpp"
 #include "graphics/font.hpp"
+#include "graphics/light.hpp"
 #include "graphics/image.hpp"
 #include "graphics/shape.hpp"
 #include "graphics/textmarkup.hpp"
@@ -48,6 +49,23 @@ namespace engine::graphics
 		float alpha = 1.0f;
 		// The game's screen draw list, drawn with the entities (graphics/drawlist.hpp); nullptr for none.
 		const DrawList* screen = nullptr;
+		// Lighting (graphics/light.hpp). With collectLights the batch also gathers the visible Light components (at
+		// most maxLights, the ones nearest the middle of the view first) for the renderer's light pass, and marks
+		// runs from layer overlayFromLayer up as overlay: drawn after the light, so unlit.
+		bool collectLights = false;
+		int overlayFromLayer = 256;
+		int maxLights = 64;
+		float lightTime = 0.0f; // Lighting::time, for flicker
+	};
+
+	// A light ready to draw, on the screen: the circle it reaches, in logical pixels, and the colour it adds at its
+	// centre (the light's colour times its intensity and flicker).
+	struct LightQuad
+	{
+		Position center{};
+		float radius = 0.0f;
+		Color color{};
+		LightFalloff falloff = LightFalloff::Smooth;
 	};
 
 	// Turns every Transform + Shape, Transform + Sprite and Transform + Text entity into one
@@ -71,6 +89,7 @@ namespace engine::graphics
 			PixelRect clip{};     // logical screen pixels
 			SpriteLook look = SpriteLook::Normal; // the copy of the atlas it samples; a run never mixes
 			BlendMode blend = BlendMode::Alpha;   // a run never mixes blends either
+			bool overlay = false;                 // drawn after the light pass (see BatchSettings::overlayFromLayer)
 		};
 
 	private:
@@ -97,6 +116,7 @@ namespace engine::graphics
 			std::size_t pointCount = 0;
 			SpriteLook look = SpriteLook::Normal; // textured quads: which copy of the atlas they sample
 			BlendMode blend = BlendMode::Alpha;
+			bool overlay = false;
 		};
 
 		std::vector<Entry> entries;
@@ -107,6 +127,7 @@ namespace engine::graphics
 		std::vector<Vertex> vertices;
 		std::vector<int> indices; // int because SDL_RenderGeometry takes int indices
 		std::vector<Run> runs;
+		std::vector<LightQuad> lights;
 
 		void AddRectangle(const Entry& entry, Position uv);
 		void AddCircle(const Entry& entry, Position uv);
@@ -135,6 +156,8 @@ namespace engine::graphics
 		// The indices in drawing order, split wherever the clip changes. Without any ClipRect component
 		// this is one run over every index. Empty if nothing is drawn.
 		[[nodiscard]] std::span<const Run> Runs() const noexcept { return runs; }
+		// The lights gathered by the last Build (BatchSettings::collectLights), nearest the middle first.
+		[[nodiscard]] std::span<const LightQuad> Lights() const noexcept { return lights; }
 
 		// Shapes, sprites and characters that made it into the batch (after culling).
 		[[nodiscard]] std::size_t ItemCount() const noexcept { return entries.size(); }

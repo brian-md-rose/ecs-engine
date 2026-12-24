@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <chrono>
 #include <cstddef>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "graphics/color.hpp"
 #include "graphics/drawbatch.hpp"
 #include "graphics/font.hpp"
+#include "graphics/light.hpp"
 #include "graphics/renderer.hpp"
 
 // Only forward-declared: see renderer.hpp. The vector below is defined in renderer2d.cpp,
@@ -43,10 +45,17 @@ namespace engine::graphics
 		TextureId outlineTexture = kNoTexture;    // likewise for Outline
 		Color tint{255, 255, 255};
 		int untintedFromLayer = 256;
+		graphics::Lighting lighting;
+		TextureId lightMap = kNoTexture; // the render target the lights are drawn into, made on first use
+		int lightMapWidth = 0;
+		int lightMapHeight = 0;
+		std::array<TextureId, 3> lightGradients{{kNoTexture, kNoTexture, kNoTexture}}; // one per LightFalloff
 		std::chrono::steady_clock::duration lastDrawTime{};
 
 		// Draw without the timing.
 		void Submit(Renderer& renderer, ecs::Registry& registry, float alpha);
+		// Draws the dark and the lights over what is on the screen so far (see Lighting).
+		void DrawLightPass(Renderer& renderer);
 
 	public:
 		Camera camera;
@@ -77,6 +86,13 @@ namespace engine::graphics
 			untintedFromLayer = untintedFrom;
 		}
 		[[nodiscard]] Color Tint() const noexcept { return tint; }
+
+		// Lights and dark rooms (graphics/light.hpp): while enabled, Light entities brighten the ambient dark laid over
+		// the layers below litBelowLayer. Off by default; nothing extra is drawn then.
+		[[nodiscard]] graphics::Lighting& Lighting() noexcept { return lighting; }
+		[[nodiscard]] const graphics::Lighting& Lighting() const noexcept { return lighting; }
+		// Lights drawn by the last Draw, after culling and the maxLights limit.
+		[[nodiscard]] std::size_t LightCount() const noexcept { return batch.Lights().size(); }
 
 		// The boxes, pictures and text for the screen that the next Draw draws with the entities and then forgets: add to
 		// it each frame before Draw (graphics/drawlist.hpp).
