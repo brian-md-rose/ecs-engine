@@ -27,7 +27,7 @@ full MSBuild logs.
    same for `release` when testing for a release. Warnings are errors in CI, so any warning
    is a failure to report (C5246 especially: missing double braces on `std::array`).
 2. **Tests.** Run each existing executable under `build/msvc/tests/<Config>/` and show only
-   the summary: `engine_core_tests.exe`, `engine_tests.exe`, `game_tests.exe` (plus
+   the summary: `engine_core_tests.exe`, `engine_tests.exe`, `game_tests.exe`, `scripting_tests.exe` (plus
    `devui_tests.exe` and `editor_tests.exe` if built). `... 2>&1 | tail -3`, and the failing
    test names if any.
 3. **Run the game.** Never rely on pressing keys: the game takes screenshot options (see
