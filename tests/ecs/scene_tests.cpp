@@ -11,11 +11,13 @@
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
+#include "ecs/particles.hpp"
 #include "ecs/registry.hpp"
 #include "ecs/scene.hpp"
 #include "ecs/typeregistry.hpp"
 #include "graphics/interpolation.hpp"
 #include "graphics/shape.hpp"
+#include "graphics/sprite.hpp"
 #include "graphics/transform.hpp"
 
 namespace
@@ -369,4 +371,32 @@ TEST_CASE("Rotation and scale round-trip through a scene", "[ecs][scene]")
 	CHECK(transform.rotation == 45.0f);
 	CHECK(transform.scale.x == 2.0f);
 	CHECK(transform.scale.y == -0.5f);
+}
+
+TEST_CASE("Blend modes survive a scene save and load", "[ecs][scene][blend]")
+{
+	using engine::graphics::BlendMode;
+	TypeRegistry types;
+	RegisterEngineComponents(types);
+	Registry registry;
+	const Entity shape = registry.Create();
+	registry.Add<engine::graphics::Shape>(shape, engine::graphics::Shape{.blend = BlendMode::Additive});
+	const Entity sprite = registry.Create();
+	registry.Add<engine::graphics::Sprite>(sprite, engine::graphics::Sprite{.blend = BlendMode::Additive});
+	const Entity emitter = registry.Create();
+	registry.Add<engine::ecs::ParticleEmitter>(emitter, engine::ecs::ParticleEmitter{.blend = BlendMode::Additive});
+	const Entity plain = registry.Create();
+	registry.Add<engine::graphics::Shape>(plain, engine::graphics::Shape{});
+
+	engine::ecs::Issues issues;
+	const engine::core::JsonValue saved = SaveScene(registry, types, issues);
+	REQUIRE(issues.errors.empty());
+	Registry loaded;
+	const engine::ecs::SceneLoadResult result = LoadScene(loaded, types, saved);
+	REQUIRE(result.Ok());
+	REQUIRE(result.entities.size() == 4);
+	CHECK(loaded.GetComponent<engine::graphics::Shape>(result.entities[0]).blend == BlendMode::Additive);
+	CHECK(loaded.GetComponent<engine::graphics::Sprite>(result.entities[1]).blend == BlendMode::Additive);
+	CHECK(loaded.GetComponent<engine::ecs::ParticleEmitter>(result.entities[2]).blend == BlendMode::Additive);
+	CHECK(loaded.GetComponent<engine::graphics::Shape>(result.entities[3]).blend == BlendMode::Alpha);
 }
