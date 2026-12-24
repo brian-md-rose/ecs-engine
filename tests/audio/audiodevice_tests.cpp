@@ -385,7 +385,7 @@ TEST_CASE("A resampled sound that has ended is no longer playing", "[audio][devi
 	AudioDevice audio;
 	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
 
-	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.05f}}};
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.4f}}};
 	const auto tone = engine::audio::Synthesize(tones);
 	engine::audio::Sound otherRate = tone;
 	otherRate.sampleRate = 22050;
@@ -408,7 +408,7 @@ TEST_CASE("A pitched sound at its instance limit plays again once the earlier on
 	AudioDevice audio;
 	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
 
-	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.2f}}};
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.4f}}};
 	const auto swing = engine::audio::Synthesize(tones);
 	const engine::audio::PlayOptions options{.pitchVariance = 0.04f, .maxInstances = 2};
 	REQUIRE(audio.Play(swing, options));
@@ -433,7 +433,7 @@ TEST_CASE("The duck is released once a pitched jingle has finished", "[audio][de
 	AudioDevice audio;
 	if (!audio.IsAvailable()) SKIP("no audio device, not even the dummy driver");
 
-	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.1f}}};
+	const std::array<engine::audio::Tone, 1> tones{{{.startHz = 440.0f, .endHz = 440.0f, .seconds = 0.4f}}};
 	const auto jingle = engine::audio::Synthesize(tones);
 	audio.SetDuck({.level = 0.25f, .attackSeconds = 0.0f, .releaseSeconds = 0.0f});
 	audio.Update(); // the first call has no earlier one to measure from
