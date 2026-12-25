@@ -1,8 +1,10 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
+#include "core/text.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
@@ -397,4 +399,37 @@ TEST_CASE("Renaming a prefab keeps its versions so copies can still be updated",
 	REQUIRE(engine::editor::ApplyToPrefab(f.registry, f.types, door, f.scratch.path, f.error, &report));
 	CHECK(report.updated == 1);
 	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, copy, "Handle")).position.x == 5.0F);
+}
+
+TEST_CASE("Updating scene files skips the open scene and never rewrites a scene it can't fully read",
+          "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const auto scenes = f.scratch.path / "scenes";
+	std::filesystem::create_directories(scenes);
+	for (const char* name : {"open.json", "lossy.json"})
+	{
+		Registry other;
+		REQUIRE_FALSE(engine::editor::InstantiatePrefab(other, f.types, f.scratch.path, "door", f.error).IsNull());
+		engine::ecs::Issues issues;
+		REQUIRE(engine::ecs::SaveSceneFile(other, f.types, scenes / name, issues));
+	}
+	// A component this editor does not know: loading it is a warning, and saving would drop it.
+	{
+		std::string text = *engine::core::ReadTextFile(scenes / "lossy.json");
+		const auto at = text.find("\"components\": {");
+		REQUIRE(at != std::string::npos);
+		text.insert(at + std::string("\"components\": {").size(), "\"Mystery\": {\"x\": 1},");
+		std::ofstream(scenes / "lossy.json", std::ios::binary | std::ios::trunc) << text;
+	}
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {3, 3};
+	REQUIRE(f.Apply(door));
+
+	const auto done = engine::editor::UpdateCopiesInSceneFiles(f.types, scenes, f.scratch.path, "open.json", true);
+	REQUIRE(done.size() == 1); // the open scene is left out
+	CHECK(done.front().file == "lossy.json");
+	CHECK(done.front().updated == 0);
+	CHECK_FALSE(done.front().problem.empty());
+	CHECK(engine::core::ReadTextFile(scenes / "lossy.json")->find("Mystery") != std::string::npos);
 }

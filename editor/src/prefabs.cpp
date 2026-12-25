@@ -348,10 +348,14 @@ namespace engine::editor
 	{
 		std::vector<std::string> files;
 		std::error_code fsError;
-		for (const auto& entry : std::filesystem::directory_iterator(scenesFolder, fsError))
-			if (entry.is_regular_file() && entry.path().extension() == ".json" &&
-			    entry.path().filename().string() != exceptScene)
-				files.push_back(entry.path().filename().string());
+		for (std::filesystem::directory_iterator it(scenesFolder, fsError), end; !fsError && it != end;
+		     it.increment(fsError))
+		{
+			std::error_code entryError;
+			if (it->is_regular_file(entryError) && it->path().extension() == ".json" &&
+			    it->path().filename().string() != exceptScene)
+				files.push_back(it->path().filename().string());
+		}
 		std::sort(files.begin(), files.end());
 
 		std::vector<SceneFileUpdate> result;

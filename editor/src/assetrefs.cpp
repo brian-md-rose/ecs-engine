@@ -276,13 +276,14 @@ namespace engine::editor
 		const std::filesystem::path history = prefabFolder / ".history";
 		const std::string prefix = oldName + ".";
 		std::vector<std::filesystem::path> versions;
-		for (const auto& entry : std::filesystem::directory_iterator(history, error))
+		for (std::filesystem::directory_iterator it(history, error), end; !error && it != end; it.increment(error))
 		{
-			const std::string file = entry.path().filename().string();
+			const std::filesystem::path& entryPath = it->path();
+			const std::string file = entryPath.filename().string();
 			// "<name>.<16 hex digits>.json", so a prefab called "door" does not take "door.2.x.json" of another name
 			if (file.size() == prefix.size() + 16 + 5 && file.compare(0, prefix.size(), prefix) == 0 &&
 			    file.ends_with(".json"))
-				versions.push_back(entry.path());
+				versions.push_back(entryPath);
 		}
 		for (const std::filesystem::path& version : versions)
 		{
