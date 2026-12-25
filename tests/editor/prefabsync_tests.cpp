@@ -286,3 +286,25 @@ TEST_CASE("A nested instance of the same prefab is skipped, not synced twice", "
 	CHECK(f.registry.IsAlive(inner));
 	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, inner, "Handle")).position.x == 1.0F);
 }
+
+TEST_CASE("Opposite reparents in the prefab and the copy do not make a loop", "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const Entity a = CreateEntity(f.registry, "A", door);
+	const Entity b = CreateEntity(f.registry, "B", door);
+	REQUIRE(f.Apply(door));
+	const Entity copy = f.Copy();
+
+	// The copy puts B under A; the prefab puts A under B.
+	REQUIRE(
+	    engine::editor::SetParent(f.registry, ChildNamed(f.registry, copy, "B"), ChildNamed(f.registry, copy, "A")));
+	REQUIRE(engine::editor::SetParent(f.registry, a, b));
+	REQUIRE(f.Apply(door));
+
+	const Entity copyA = ChildNamed(f.registry, copy, "A");
+	REQUIRE_FALSE(copyA.IsNull());
+	const Entity copyB = ChildNamed(f.registry, copyA, "B");
+	CHECK_FALSE(copyB.IsNull()); // the copy's own move stands; A stays where it was, no loop
+	CHECK_FALSE(engine::editor::WouldMakeLoop(f.registry, copyA, copy));
+}
