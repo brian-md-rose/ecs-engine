@@ -38,9 +38,22 @@ namespace engine::editor
 	// The prefab that root is an instance of: its PrefabInstance name, or empty if it has none.
 	[[nodiscard]] std::string PrefabNameOf(const ecs::Registry& registry, ecs::Entity root);
 
-	// Saves the tree under root over the prefab it is an instance of. False (with error) if root is not an instance.
+	// What ApplyToPrefab did to the other copies of the prefab in the registry.
+	struct ApplyReport
+	{
+		int updated = 0;          // copies brought up to date with the new prefab
+		int skipped = 0;          // copies that could not be (made before the prefab had part numbers, or unreadable)
+		int partial = 0;          // copies a component failed to load in, after other changes were made to them
+		int keptEdited = 0;       // entities the prefab dropped that a copy had edited, so they were kept
+		std::string firstProblem; // why the first skipped copy was skipped
+		std::string firstPartialProblem; // what failed in the first partly updated copy
+	};
+
+	// Saves the tree under root over the prefab it is an instance of, then updates every other copy of that prefab in
+	// the registry the way SyncCopyToPrefab does, so each keeps its own tweaks. False (with error) if root is not an
+	// instance or the prefab can't be saved; report, if given, says what happened to the other copies.
 	bool ApplyToPrefab(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity root,
-	                   const std::filesystem::path& folder, std::string& error);
+	                   const std::filesystem::path& folder, std::string& error, ApplyReport* report = nullptr);
 
 	// Replaces the tree under root with a fresh copy of its prefab, keeping where the root is (its parent and its
 	// position; its other fields come from the prefab). Returns the new root; Null

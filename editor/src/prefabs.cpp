@@ -8,14 +8,23 @@
 #include "core/text.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/prefabinstance.hpp"
+#include "ecs/prefabpart.hpp"
 #include "ecs/scene.hpp"
 #include "editor/entityops.hpp"
+#include "editor/prefabsync.hpp"
 #include "editor/viewport.hpp"
 
 namespace engine::editor
 {
 	namespace
 	{
+		std::optional<ecs::Entity> ParentOfEntity(const ecs::Registry& registry, ecs::Entity entity)
+		{
+			if (const auto* link = registry.TryGetComponent<ecs::Parent>(entity))
+				if (registry.IsAlive(link->entity)) return link->entity;
+			return std::nullopt;
+		}
+
 		std::string FirstProblem(const ecs::Issues& issues, const std::string& fallback)
 		{
 			if (issues.errors.empty()) return fallback;
@@ -78,8 +87,14 @@ namespace engine::editor
 			registry.TryGetComponent<ecs::PrefabInstance>(root)->name = name;
 		else
 			registry.Add<ecs::PrefabInstance>(root, ecs::PrefabInstance{name});
+		// Every entity of the tree gets a PrefabPart, so copies can be matched to it later.
+		const std::vector<ecs::Entity> numbered = AssignPrefabParts(registry, root);
 		const auto undo = [&]
 		{
+			// Also drops a number that was only changed because it repeated; a tree that repeats numbers is broken
+			// anyway.
+			for (const ecs::Entity entity : numbered)
+				registry.Remove<ecs::PrefabPart>(entity);
 			if (hadInstance)
 				registry.TryGetComponent<ecs::PrefabInstance>(root)->name = previous;
 			else
@@ -169,7 +184,7 @@ namespace engine::editor
 	}
 
 	bool ApplyToPrefab(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity root,
-	                   const std::filesystem::path& folder, std::string& error)
+	                   const std::filesystem::path& folder, std::string& error, ApplyReport* report)
 	{
 		const std::string name = PrefabNameOf(registry, root);
 		if (name.empty())
@@ -177,7 +192,45 @@ namespace engine::editor
 			error = "this entity is not an instance of a prefab";
 			return false;
 		}
-		return SavePrefab(registry, types, root, folder, name, error);
+		// The file as it is now, which the other copies were last made from or updated to.
+		const std::optional<std::string> before = core::ReadTextFile(FileOf(folder, name));
+		if (!SavePrefab(registry, types, root, folder, name, error)) return false;
+		const std::optional<std::string> after = core::ReadTextFile(FileOf(folder, name));
+		if (!before || !after || *before == *after) return true;
+
+		ApplyReport local;
+		ApplyReport& out = report != nullptr ? *report : local;
+		std::vector<ecs::Entity> others;
+		registry.Each<ecs::PrefabInstance>([&](ecs::Entity entity, const ecs::PrefabInstance& instance)
+		{
+			if (entity != root && instance.name == name) others.push_back(entity);
+		});
+		// A nested instance of the same prefab inside root or inside another copy is part of that tree, not a copy to
+		// update by itself (the update of its outer tree covers it).
+		const auto insideAnother = [&](ecs::Entity entity)
+		{
+			for (auto up = ParentOfEntity(registry, entity); up; up = ParentOfEntity(registry, *up))
+				if (*up == root || std::find(others.begin(), others.end(), *up) != others.end()) return true;
+			return false;
+		};
+		std::erase_if(others, insideAnother);
+		for (const ecs::Entity other : others)
+		{
+			const PrefabSyncResult synced = SyncCopyToPrefab(registry, types, other, *before, *after);
+			if (synced.ok)
+			{
+				++out.updated;
+			}
+			else
+			{
+				// A copy that was changed before a component failed to load is half updated: counted, and reported.
+				std::string& first = synced.changed ? out.firstPartialProblem : out.firstProblem;
+				++(synced.changed ? out.partial : out.skipped);
+				if (first.empty()) first = synced.error;
+			}
+			out.keptEdited += synced.keptEdited;
+		}
+		return true;
 	}
 
 	ecs::Entity RevertToPrefab(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity root,

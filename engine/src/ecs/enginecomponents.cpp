@@ -12,6 +12,7 @@
 #include "ecs/name.hpp"
 #include "ecs/particles.hpp"
 #include "ecs/prefabinstance.hpp"
+#include "ecs/prefabpart.hpp"
 #include "ecs/stableid.hpp"
 #include "graphics/animator.hpp"
 #include "graphics/clip.hpp"
@@ -188,6 +189,7 @@ namespace engine::ecs
 		using namespace graphics;
 		types.Register<Name>("Name").Field("value", &Name::value);
 		types.Register<PrefabInstance>("PrefabInstance").Field("name", &PrefabInstance::name);
+		types.Register<PrefabPart>("PrefabPart").Field("id", &PrefabPart::id);
 		types.Register<Parent>("Parent").Field("entity", &Parent::entity);
 		types.Register<Transform>("Transform")
 		    .Field("position", &Transform::position)
