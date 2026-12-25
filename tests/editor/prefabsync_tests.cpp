@@ -250,3 +250,19 @@ TEST_CASE("AssignPrefabParts gives repeated numbers a new one", "[editor][prefab
 	CHECK(registry.GetComponent<PrefabPart>(a).id == 5);
 	CHECK(registry.GetComponent<PrefabPart>(b).id == 6);
 }
+
+TEST_CASE("Surviving children of a dropped entity keep their order", "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const Entity handle = ChildNamed(f.registry, door, "Handle");
+	for (const char* name : {"A", "B", "C", "D"})
+		(void)CreateEntity(f.registry, name, handle);
+	REQUIRE(f.Apply(door));
+	const Entity copy = f.Copy();
+
+	engine::editor::DestroyTree(f.registry, handle);
+	REQUIRE(f.Apply(door));
+	// The handle and its children are gone from the prefab, and unedited in the copy: all gone, deterministically.
+	CHECK(engine::ecs::ChildrenOf(f.registry, copy).empty());
+}

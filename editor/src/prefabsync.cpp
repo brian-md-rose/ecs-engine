@@ -225,7 +225,8 @@ namespace engine::editor
 				}
 			}
 			for (const auto& [key, nv] : *n->AsObject())
-				if (y->Find(key) == nullptr) merged.Set(key, nv);
+				if (y->Find(key) == nullptr && o->Find(key) == nullptr)
+					merged.Set(key, nv); // the copy dropped one the old prefab had: keep it dropped
 			if (merged != *y) step = {Step::Kind::Load, std::move(merged)};
 			return step;
 		}
@@ -431,18 +432,22 @@ namespace engine::editor
 		(void)ecs::RenumberStableIds(registry, madeEntities);
 
 		// 4. Entities the prefab dropped: removed, unless the copy edited them.
-		std::unordered_set<ecs::Entity> removing;
+		std::unordered_set<ecs::Entity> removing; // for lookups only; the loops below go in prefab order
+		std::vector<ecs::Entity> removingInOrder;
 		for (const Node& node : oldDoc.nodes)
 		{
 			if (newDoc.Find(node.part) != nullptr || node.part == rootPart) continue;
 			const Node* y = ours.Find(node.part);
 			if (y == nullptr) continue;
 			if (y->components == node.components && y->name == node.name)
+			{
 				removing.insert(*ids.EntityOf(node.part));
+				removingInOrder.push_back(*ids.EntityOf(node.part));
+			}
 			else
 				++result.keptEdited;
 		}
-		for (const ecs::Entity entity : removing)
+		for (const ecs::Entity entity : removingInOrder)
 		{
 			ecs::Entity parent = root;
 			if (const auto up = ParentOf(registry, entity)) parent = *up;
@@ -451,7 +456,7 @@ namespace engine::editor
 			for (const ecs::Entity child : ecs::ChildrenOf(registry, entity))
 				if (!removing.contains(child)) (void)SetParent(registry, child, parent);
 		}
-		for (const ecs::Entity entity : removing)
+		for (const ecs::Entity entity : removingInOrder)
 			if (registry.IsAlive(entity))
 			{
 				DestroyTree(registry, entity);
