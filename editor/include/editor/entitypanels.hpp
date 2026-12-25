@@ -13,6 +13,7 @@
 #include "ecs/world.hpp"
 #include "editor/assetcatalog.hpp"
 #include "editor/editor.hpp"
+#include "editor/prefabsync.hpp"
 #include "graphics/image.hpp"
 
 namespace engine::editor
@@ -63,6 +64,14 @@ namespace engine::editor
 		};
 		std::vector<Command> componentCommands; // in the right-click menu of that component's header in the Inspector
 		std::vector<Command> entityCommands;    // in the right-click menu of an entity in the Hierarchy
+
+		// Prefab copies, set by the host: how the entity differs from the prefab version its copy remembers (the
+		// Inspector shows an overridden field in blue with a revert button), and the revert itself (a field, or a whole
+		// component when `field` is empty; false with a reason in the last argument). Null: nothing is shown. Both run
+		// on the live registry, `prefabOverrides` every frame for the primary selection, so a host should cache.
+		std::function<PrefabOverrides(ecs::Registry&, ecs::Entity)> prefabOverrides;
+		std::function<bool(ecs::Registry&, ecs::Entity, const std::string&, const std::string&, std::string&)>
+		    revertOverride;
 
 		// "Save as prefab..." in the Hierarchy right-click menu: shown while canSavePrefab is true (the host sets it
 		// each frame); choosing it selects the entity and sets savePrefabRequested, which the host clears when it acts.

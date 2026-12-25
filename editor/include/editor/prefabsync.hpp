@@ -1,7 +1,9 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "ecs/entity.hpp"
@@ -38,4 +40,29 @@ namespace engine::editor
 	[[nodiscard]] PrefabSyncResult SyncCopyToPrefab(ecs::Registry& registry, const ecs::TypeRegistry& types,
 	                                                ecs::Entity root, std::string_view oldText,
 	                                                std::string_view newText);
+
+	// How one entity of a prefab copy differs from the prefab version the copy was last updated to.
+	struct PrefabOverrides
+	{
+		bool known = false;  // the entity is in a copy whose version is kept and has a part number
+		std::string prefab;  // the prefab's name
+		bool isRoot = false; // the entity is the copy's root (its placement and name are always its own)
+		std::string note;    // when not known, why
+		// Components whose fields differ from the prefab: the component's name and its changed fields. No fields:
+		// the copy added the component (the prefab does not have it).
+		std::vector<std::pair<std::string, std::vector<std::string>>> changed;
+		std::vector<std::string> removed; // components the prefab has and the copy deleted
+	};
+
+	// Compares entity (in a copy of a prefab, found by walking up to its PrefabInstance) with the prefab version the
+	// copy remembers. On a copy's root the placement (Transform, LocalTransform, PrefabInstance) is not compared.
+	[[nodiscard]] PrefabOverrides FindOverrides(ecs::Registry& registry, const ecs::TypeRegistry& types,
+	                                            ecs::Entity entity, const std::filesystem::path& prefabsFolder);
+
+	// Puts the prefab's value back: one field (field not empty), a whole component (field empty), a component the
+	// copy added is removed and one it deleted is added back. False with a reason in error if the prefab version
+	// can't be read or the entity is not in a copy.
+	bool RevertOverride(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity entity,
+	                    const std::filesystem::path& prefabsFolder, const std::string& component,
+	                    const std::string& field, std::string& error);
 } // namespace engine::editor
