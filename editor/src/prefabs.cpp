@@ -224,8 +224,9 @@ namespace engine::editor
 			else
 			{
 				// A copy that was changed before a component failed to load is half updated: counted, and reported.
+				std::string& first = synced.changed ? out.firstPartialProblem : out.firstProblem;
 				++(synced.changed ? out.partial : out.skipped);
-				if (out.firstProblem.empty()) out.firstProblem = synced.error;
+				if (first.empty()) first = synced.error;
 			}
 			out.keptEdited += synced.keptEdited;
 		}

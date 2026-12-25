@@ -2206,7 +2206,7 @@ namespace engine::editor
 			Note(text);
 			if (report.partial > 0)
 				core::LogWarning(std::to_string(report.partial) + " copies were only partly updated (" +
-				                 report.firstProblem + "); Ctrl+Z undoes it");
+				                 report.firstPartialProblem + "); Ctrl+Z undoes it");
 			if (report.skipped > 0)
 				core::LogWarning(std::to_string(report.skipped) + " other copies were not updated (" +
 				              report.firstProblem + ")");

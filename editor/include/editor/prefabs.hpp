@@ -41,11 +41,12 @@ namespace engine::editor
 	// What ApplyToPrefab did to the other copies of the prefab in the registry.
 	struct ApplyReport
 	{
-		int updated = 0;    // copies brought up to date with the new prefab
-		int skipped = 0;    // copies that could not be (made before the prefab had part numbers, or unreadable)
-		int partial = 0;    // copies a component failed to load in, after other changes were made to them
-		int keptEdited = 0; // entities the prefab dropped that a copy had edited, so they were kept
-		std::string firstProblem;
+		int updated = 0;          // copies brought up to date with the new prefab
+		int skipped = 0;          // copies that could not be (made before the prefab had part numbers, or unreadable)
+		int partial = 0;          // copies a component failed to load in, after other changes were made to them
+		int keptEdited = 0;       // entities the prefab dropped that a copy had edited, so they were kept
+		std::string firstProblem; // why the first skipped copy was skipped
+		std::string firstPartialProblem; // what failed in the first partly updated copy
 	};
 
 	// Saves the tree under root over the prefab it is an instance of, then updates every other copy of that prefab in
