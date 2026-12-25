@@ -38,6 +38,10 @@ namespace engine::editor
 	// The prefab that root is an instance of: its PrefabInstance name, or empty if it has none.
 	[[nodiscard]] std::string PrefabNameOf(const ecs::Registry& registry, ecs::Entity root);
 
+	// Where the kept version of prefab `name` with this hash is (see PrefabInstance::base).
+	[[nodiscard]] std::filesystem::path PrefabVersionFile(const std::filesystem::path& folder, const std::string& name,
+	                                                      const std::string& hash);
+
 	// What ApplyToPrefab did to the other copies of the prefab in the registry.
 	struct ApplyReport
 	{
@@ -64,11 +68,12 @@ namespace engine::editor
 	// What updating the copies in one scene file did, or would do.
 	struct SceneFileUpdate
 	{
-		std::string file;    // the scene's file name
-		int updated = 0;     // copies brought up to date
-		int skipped = 0;     // copies that could not be
-		int partial = 0;     // copies a component failed to load in
-		std::string problem; // the scene could not be read or written, or the first reason a copy was skipped
+		std::string file;        // the scene's file name
+		int updated = 0;         // copies brought up to date
+		int skipped = 0;         // copies that could not be
+		int partial = 0;         // copies a component failed to load in
+		std::string problem;     // the scene could not be read or written, or the first reason a copy was skipped
+		bool saveFailed = false; // the updated scene could not be written
 	};
 
 	// The scene files in scenesFolder (except exceptScene) that have copies behind their prefab, with what updating

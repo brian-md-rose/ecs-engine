@@ -433,3 +433,55 @@ TEST_CASE("Updating scene files skips the open scene and never rewrites a scene 
 	CHECK_FALSE(done.front().problem.empty());
 	CHECK(engine::core::ReadTextFile(scenes / "lossy.json")->find("Mystery") != std::string::npos);
 }
+
+TEST_CASE("A copy's overrides are listed and can be reverted", "[editor][prefab][sync]")
+{
+	Fixture f;
+	(void)f.MakeAndSaveDoor();
+	const Entity copy = f.Copy();
+	const Entity handle = ChildNamed(f.registry, copy, "Handle");
+
+	// Placement of the root is not an override; a changed field, an added component and a deleted one are.
+	f.registry.GetComponent<Transform>(copy).position = {50, 50};
+	auto& local = f.registry.GetComponent<LocalTransform>(handle);
+	local.rotation = 45.0F;
+	f.registry.Add<Target>(handle, Target{});
+	f.registry.Remove<Transform>(handle);
+
+	const auto rootOverrides = engine::editor::FindOverrides(f.registry, f.types, copy, f.scratch.path);
+	REQUIRE(rootOverrides.known);
+	CHECK(rootOverrides.isRoot);
+	CHECK(rootOverrides.changed.empty());
+
+	const auto overrides = engine::editor::FindOverrides(f.registry, f.types, handle, f.scratch.path);
+	REQUIRE(overrides.known);
+	CHECK(overrides.prefab == "door");
+	REQUIRE(overrides.changed.size() == 2);
+	CHECK(overrides.changed[0].first == "LocalTransform");
+	CHECK(overrides.changed[0].second == std::vector<std::string>{"rotation"});
+	CHECK(overrides.changed[1].first == "Target");
+	CHECK(overrides.changed[1].second.empty());
+	CHECK(overrides.removed == std::vector<std::string>{"Transform"});
+
+	std::string error;
+	REQUIRE(engine::editor::RevertOverride(f.registry, f.types, handle, f.scratch.path, "LocalTransform", "rotation",
+	                                       error));
+	CHECK(f.registry.GetComponent<LocalTransform>(handle).rotation == 0.0F);
+	CHECK(f.registry.GetComponent<LocalTransform>(handle).position.x == 1.0F);
+	REQUIRE(engine::editor::RevertOverride(f.registry, f.types, handle, f.scratch.path, "Target", "", error));
+	CHECK_FALSE(f.registry.HasComponent<Target>(handle));
+	REQUIRE(engine::editor::RevertOverride(f.registry, f.types, handle, f.scratch.path, "Transform", "", error));
+	CHECK(f.registry.HasComponent<Transform>(handle));
+	CHECK(engine::editor::FindOverrides(f.registry, f.types, handle, f.scratch.path).changed.empty());
+}
+
+TEST_CASE("Overrides are unknown for an entity the copy added", "[editor][prefab][sync]")
+{
+	Fixture f;
+	(void)f.MakeAndSaveDoor();
+	const Entity copy = f.Copy();
+	const Entity sticker = CreateEntity(f.registry, "Sticker", copy);
+	const auto overrides = engine::editor::FindOverrides(f.registry, f.types, sticker, f.scratch.path);
+	CHECK_FALSE(overrides.known);
+	CHECK_FALSE(overrides.note.empty());
+}

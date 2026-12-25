@@ -37,6 +37,7 @@ namespace engine::editor
 	namespace
 	{
 		constexpr int kFramesBetweenDirtyChecks = 20;
+		constexpr int kFramesBetweenOverrideChecks = 10;
 		constexpr float kRotateSnap = 15.0F; // degrees; what Snap rounds a rotate drag to
 		constexpr float kScaleSnap = 0.25F;  // what Snap rounds a scale drag to
 		constexpr std::size_t kMaxHistory = 100;
@@ -137,6 +138,28 @@ namespace engine::editor
 			{
 				return config.spriteRect(CurrentWorld(), name);
 			};
+		if (!config.assetFolder.empty())
+		{
+			// How the selected entity differs from its prefab; worked out again every few frames, not every frame.
+			panels->prefabOverrides = [this](ecs::Registry& registry, ecs::Entity entity) -> PrefabOverrides
+			{
+				if (!Editing()) return {};
+				if (overrideEntity != entity || ++overrideAge >= kFramesBetweenOverrideChecks)
+				{
+					overrideCache = FindOverrides(registry, EnsureTypes(edit->world), entity, PrefabsFolder());
+					overrideEntity = entity;
+					overrideAge = 0;
+				}
+				return overrideCache;
+			};
+			panels->revertOverride = [this](ecs::Registry& registry, ecs::Entity entity, const std::string& component,
+			                                const std::string& field, std::string& error)
+			{
+				overrideEntity = ecs::Entity::Null; // look again next frame
+				return RevertOverride(registry, EnsureTypes(edit->world), entity, PrefabsFolder(), component, field,
+				                      error);
+			};
+		}
 		editor.SetMenuBar(
 		    [this]
 		{
@@ -2215,6 +2238,7 @@ namespace engine::editor
 	void EditorGame::ApplySelectedPrefab()
 	{
 		std::string error;
+		overrideEntity = ecs::Entity::Null; // the Inspector looks at the prefab again
 		ApplyReport report;
 		if (ApplyToPrefab(edit->world.registry, EnsureTypes(edit->world), panels->selected, PrefabsFolder(), error,
 		                  &report))
@@ -2499,7 +2523,7 @@ namespace engine::editor
 					int failed = 0;
 					for (const SceneFileUpdate& item : done)
 					{
-						if (item.problem.rfind("can't save", 0) == 0)
+						if (item.saveFailed)
 							++failed;
 						else if (item.updated + item.partial > 0)
 							++saved;

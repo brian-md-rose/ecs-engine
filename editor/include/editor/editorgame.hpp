@@ -190,6 +190,9 @@ namespace engine::editor
 		std::string saveAsName;
 		std::string prefabName; // what the Save prefab window holds
 		std::vector<SceneFileUpdate> sceneUpdates; // what the Update copies window lists
+		PrefabOverrides overrideCache; // the Inspector's prefab view of overrideEntity, kept for a few frames
+		ecs::Entity overrideEntity = ecs::Entity::Null;
+		int overrideAge = 0;
 
 		std::shared_ptr<AssetThumbnails>
 		    thumbnails;                     // the Assets panel's sprite pictures; null without an assets folder

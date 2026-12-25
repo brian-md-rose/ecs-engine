@@ -643,8 +643,24 @@ namespace engine::editor
 		// Draws one component's fields (the primary entity's values) and writes back the ones the user changed to every
 		// entity of `targets` that has the component. A field that differs across them is shown as mixed.
 		void DrawComponent(Registry& registry, const TypeInfo& type, Entity entity, PanelState& state,
-		                   const std::vector<Entity>& all, const LiveIds& ids, const std::vector<Entity>& targets)
+		                   const std::vector<Entity>& all, const LiveIds& ids, const std::vector<Entity>& targets,
+		                   const PrefabOverrides& overrides, std::function<void()>& deferred)
 		{
+			// What this copy has changed in this component from its prefab: nothing listed means it is the prefab's.
+			const std::vector<std::string>* overridden = nullptr;
+			for (const auto& [name, fields] : overrides.changed)
+				if (name == type.Name()) overridden = &fields;
+			if (overridden != nullptr && overridden->empty())
+			{
+				ImGui::TextColored(ImVec4(0.4F, 0.7F, 1.0F, 1.0F), "added on this copy (not in the prefab)");
+				ImGui::SameLine();
+				if (ImGui::SmallButton("remove##override") && state.revertOverride)
+					deferred = [&state, &registry, entity, name = type.Name()]
+					{
+						std::string reason;
+						if (!state.revertOverride(registry, entity, name, "", reason)) state.status = reason;
+					};
+			}
 			const void* component = type.Get(registry, entity);
 			if (component == nullptr) return;
 			if (const auto custom = state.inspectors.find(type.Name());
@@ -671,7 +687,26 @@ namespace engine::editor
 					continue;
 				}
 				const bool mixed = targets.size() > 1 && FieldIsMixed(registry, type, field, targets, ids);
-				if (!EditField(field, value, registry, all, state, mixed)) continue;
+				const bool fieldOverridden =
+				    overridden != nullptr && !overridden->empty() &&
+				    std::find(overridden->begin(), overridden->end(), field.name) != overridden->end();
+				if (fieldOverridden) ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.4F, 0.7F, 1.0F, 1.0F));
+				const bool edited = EditField(field, value, registry, all, state, mixed);
+				if (fieldOverridden)
+				{
+					ImGui::PopStyleColor();
+					ImGui::SameLine();
+					ImGui::PushID(field.name.c_str());
+					if (ImGui::SmallButton("revert") && state.revertOverride)
+						deferred = [&state, &registry, entity, name = type.Name(), fieldName = field.name]
+						{
+							std::string reason;
+							if (!state.revertOverride(registry, entity, name, fieldName, reason)) state.status = reason;
+						};
+					if (ImGui::IsItemHovered()) ImGui::SetTooltip("Put back the prefab's value");
+					ImGui::PopID();
+				}
+				if (!edited) continue;
 				// The undo step comes from the editor's change check, so one edit across the selection is one step.
 				const std::vector<Entity>& to = targets.size() > 1 ? targets : std::vector<Entity>{entity};
 				(void)SetFieldOnEntities(registry, type, field, value, to, ids, state.status);
@@ -699,6 +734,41 @@ namespace engine::editor
 				ImGui::TextDisabled("%u more selected; edits apply to all of them that have the component",
 				                    static_cast<unsigned>(state.extra.size()));
 			if (!state.status.empty()) ImGui::TextColored(ImVec4(1.0F, 0.4F, 0.4F, 1.0F), "%s", state.status.c_str());
+			PrefabOverrides overrides;
+			if (state.prefabOverrides) overrides = state.prefabOverrides(registry, entity);
+			std::function<void()> deferred; // a component command or a revert, run once the components are drawn
+			if (overrides.known)
+			{
+				ImGui::TextColored(ImVec4(0.4F, 0.7F, 1.0F, 1.0F), "%s of prefab %s",
+				                   overrides.isRoot ? "Root" : "Part", overrides.prefab.c_str());
+				const bool any = !overrides.changed.empty() || !overrides.removed.empty();
+				if (any)
+				{
+					ImGui::SameLine();
+					if (ImGui::SmallButton("revert all##prefab") && state.revertOverride)
+						deferred = [&state, &registry, entity, overrides]
+						{
+							std::string error;
+							for (const auto& [name, fields] : overrides.changed)
+								if (!state.revertOverride(registry, entity, name, "", error)) state.status = error;
+							for (const std::string& name : overrides.removed)
+								if (!state.revertOverride(registry, entity, name, "", error)) state.status = error;
+						};
+				}
+				for (const std::string& name : overrides.removed)
+				{
+					ImGui::TextColored(ImVec4(0.4F, 0.7F, 1.0F, 1.0F), "%s was removed on this copy", name.c_str());
+					ImGui::SameLine();
+					ImGui::PushID(name.c_str());
+					if (ImGui::SmallButton("restore") && state.revertOverride)
+						deferred = [&state, &registry, entity, name]
+						{
+							std::string error;
+							if (!state.revertOverride(registry, entity, name, "", error)) state.status = error;
+						};
+					ImGui::PopID();
+				}
+			}
 			ImGui::SetNextItemWidth(-FLT_MIN);
 			ImGui::InputTextWithHint("##fieldfilter", "search components and fields", &state.fieldFilter);
 			ImGui::Separator();
@@ -707,7 +777,6 @@ namespace engine::editor
 			const LiveIds ids(registry); // once per frame, not per component
 			const std::vector<Entity> selection = state.All();
 			const TypeInfo* toRemove = nullptr;
-			std::function<void()> deferred; // a component command, run once the components are drawn
 			for (std::size_t i = 0; i < types->Count(); ++i)
 			{
 				const TypeInfo& type = types->At(i);
@@ -761,7 +830,7 @@ namespace engine::editor
 					}
 					ImGui::EndPopup();
 				}
-				if (open) DrawComponent(registry, type, entity, state, all, ids, targets);
+				if (open) DrawComponent(registry, type, entity, state, all, ids, targets, overrides, deferred);
 				if (!keep) toRemove = &type;
 				ImGui::PopID();
 			}

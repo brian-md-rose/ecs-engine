@@ -301,6 +301,12 @@ namespace engine::editor
 		return roots.front();
 	}
 
+	std::filesystem::path PrefabVersionFile(const std::filesystem::path& folder, const std::string& name,
+	                                        const std::string& hash)
+	{
+		return SnapshotFile(folder, name, hash);
+	}
+
 	std::string PrefabNameOf(const ecs::Registry& registry, ecs::Entity root)
 	{
 		if (!registry.IsAlive(root)) return {};
@@ -392,6 +398,7 @@ namespace engine::editor
 				{
 					std::filesystem::remove(temporary, renameError);
 					update.problem = "can't save " + file;
+					update.saveFailed = true;
 				}
 			}
 			result.push_back(std::move(update));

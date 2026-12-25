@@ -3,16 +3,19 @@
 #include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <unordered_map>
 #include <unordered_set>
 
 #include "core/json.hpp"
+#include "core/text.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
 #include "ecs/prefabinstance.hpp"
 #include "ecs/prefabpart.hpp"
 #include "ecs/stableid.hpp"
 #include "editor/entityops.hpp"
+#include "editor/prefabs.hpp"
 
 namespace engine::editor
 {
@@ -253,6 +256,182 @@ namespace engine::editor
 			registry.Add<ecs::Name>(entity, ecs::Name{*name});
 		}
 	} // namespace
+
+	namespace
+	{
+		// A copy's entity and the prefab version the copy remembers, ready to compare.
+		struct CopyView
+		{
+			ecs::Entity root = ecs::Entity::Null;
+			std::string prefab;
+			Doc ours;
+			Doc base;
+			PartIds ids;
+			std::size_t index = 0; // of the entity in ours
+		};
+
+		bool OpenCopy(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity entity,
+		              const std::filesystem::path& folder, CopyView& view, std::string& note)
+		{
+			if (!registry.IsAlive(entity))
+			{
+				note = "the entity no longer exists";
+				return false;
+			}
+			for (ecs::Entity up = entity; registry.IsAlive(up);)
+			{
+				if (registry.HasComponent<ecs::PrefabInstance>(up))
+				{
+					view.root = up;
+					break;
+				}
+				const auto parent = ParentOf(registry, up);
+				if (!parent) break;
+				up = *parent;
+			}
+			if (view.root.IsNull())
+			{
+				note = "not part of a prefab copy";
+				return false;
+			}
+			const auto& instance = registry.GetComponent<ecs::PrefabInstance>(view.root);
+			view.prefab = instance.name;
+			if (instance.base.empty())
+			{
+				note = "this copy does not know which prefab version it is (use Revert to prefab)";
+				return false;
+			}
+			const auto kept = core::ReadTextFile(PrefabVersionFile(folder, instance.name, instance.base));
+			std::string problem;
+			if (!kept || !ParseDoc(*kept, types, view.base, problem))
+			{
+				note = "the prefab version this copy was made from is not kept";
+				return false;
+			}
+			ecs::Issues issues;
+			const std::string text = CopyTrees(registry, types, std::span<const ecs::Entity>(&view.root, 1), issues);
+			if (text.empty() || !ParseDoc(text, types, view.ours, problem))
+			{
+				note = "the copy can't be read";
+				return false;
+			}
+			std::vector<ecs::Entity> all{view.root};
+			const std::vector<ecs::Entity> below = ecs::DescendantsOf(registry, view.root);
+			all.insert(all.end(), below.begin(), below.end());
+			if (all.size() != view.ours.nodes.size())
+			{
+				note = "the copy can't be read";
+				return false;
+			}
+			for (std::size_t i = 0; i < all.size(); ++i)
+			{
+				view.ids.Add(view.ours.nodes[i].part, all[i]);
+				if (all[i] == entity) view.index = i;
+			}
+			const Node& node = view.ours.nodes[view.index];
+			if (node.part >= kLoose || view.base.Find(node.part) == nullptr)
+			{
+				note = "this entity was added to the copy; the prefab does not have it";
+				return false;
+			}
+			return true;
+		}
+	} // namespace
+
+	PrefabOverrides FindOverrides(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity entity,
+	                              const std::filesystem::path& prefabsFolder)
+	{
+		PrefabOverrides result;
+		CopyView view;
+		if (!OpenCopy(registry, types, entity, prefabsFolder, view, result.note))
+		{
+			result.prefab = view.prefab;
+			return result;
+		}
+		result.known = true;
+		result.prefab = view.prefab;
+		result.isRoot = view.index == 0;
+		const Node& y = view.ours.nodes[view.index];
+		const Node& o = *view.base.Find(y.part);
+		std::vector<std::string> names;
+		for (const Node* source : {&o, &y})
+			for (const auto& member : source->components)
+				if (std::find(names.begin(), names.end(), member.first) == names.end()) names.push_back(member.first);
+		for (const std::string& component : names)
+		{
+			if (component == "PrefabPart" || (result.isRoot && IsRootOnlyKept(component))) continue;
+			const JsonValue* ov = FindIn(o.components, component);
+			const JsonValue* yv = FindIn(y.components, component);
+			if (ov == nullptr)
+			{
+				result.changed.emplace_back(component, std::vector<std::string>{});
+			}
+			else if (yv == nullptr)
+			{
+				result.removed.push_back(component);
+			}
+			else if (*ov != *yv)
+			{
+				std::vector<std::string> fields;
+				if (ov->IsObject() && yv->IsObject())
+				{
+					for (const auto& [key, value] : *yv->AsObject())
+						if (const JsonValue* before = ov->Find(key); before == nullptr || *before != value)
+							fields.push_back(key);
+					for (const auto& [key, value] : *ov->AsObject())
+						if (yv->Find(key) == nullptr) fields.push_back(key);
+				}
+				if (fields.empty()) fields.push_back("");
+				result.changed.emplace_back(component, std::move(fields));
+			}
+		}
+		return result;
+	}
+
+	bool RevertOverride(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity entity,
+	                    const std::filesystem::path& prefabsFolder, const std::string& component,
+	                    const std::string& field, std::string& error)
+	{
+		CopyView view;
+		if (!OpenCopy(registry, types, entity, prefabsFolder, view, error)) return false;
+		const ecs::TypeInfo* info = types.Find(component);
+		if (info == nullptr)
+		{
+			error = "unknown component " + component;
+			return false;
+		}
+		const Node& y = view.ours.nodes[view.index];
+		const Node& o = *view.base.Find(y.part);
+		const JsonValue* ov = FindIn(o.components, component);
+		const JsonValue* yv = FindIn(y.components, component);
+		if (ov == nullptr)
+		{
+			if (info->Has(registry, entity)) info->Remove(registry, entity); // the copy added it
+			return true;
+		}
+		JsonValue value = *ov;
+		if (!field.empty() && yv != nullptr && yv->IsObject() && ov->IsObject())
+		{
+			// Only this field goes back; the rest of the copy's component stays.
+			value = *yv;
+			if (const JsonValue* before = ov->Find(field))
+				value.Set(field, *before);
+			else
+			{
+				JsonValue rebuilt = JsonValue::Object();
+				for (const auto& [key, member] : *yv->AsObject())
+					if (key != field) rebuilt.Set(key, member);
+				value = std::move(rebuilt);
+			}
+		}
+		ecs::Issues issues;
+		if (!info->Load(registry, entity, value, view.ids, issues, component))
+		{
+			error = issues.errors.empty() ? "can't load " + component : issues.errors.front().message;
+			return false;
+		}
+		return true;
+	}
 
 	std::vector<ecs::Entity> AssignPrefabParts(ecs::Registry& registry, ecs::Entity root)
 	{
