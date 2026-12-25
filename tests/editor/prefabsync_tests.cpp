@@ -1,15 +1,19 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <filesystem>
+#include <fstream>
 #include <string>
 
+#include "core/text.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
 #include "ecs/prefabinstance.hpp"
 #include "ecs/prefabpart.hpp"
 #include "ecs/registry.hpp"
+#include "ecs/scene.hpp"
 #include "ecs/typeregistry.hpp"
+#include "editor/assetrefs.hpp"
 #include "editor/entityops.hpp"
 #include "editor/prefabs.hpp"
 #include "editor/prefabsync.hpp"
@@ -307,4 +311,125 @@ TEST_CASE("Opposite reparents in the prefab and the copy do not make a loop", "[
 	const Entity copyB = ChildNamed(f.registry, copyA, "B");
 	CHECK_FALSE(copyB.IsNull()); // the copy's own move stands; A stays where it was, no loop
 	CHECK_FALSE(engine::editor::WouldMakeLoop(f.registry, copyA, copy));
+}
+
+TEST_CASE("Copies that are behind their prefab are updated later from the version they remember",
+          "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	// A copy in another scene, with a tweak, saved to a scene file.
+	Registry other;
+	const Entity copy = engine::editor::InstantiatePrefab(other, f.types, f.scratch.path, "door", f.error);
+	REQUIRE_FALSE(copy.IsNull());
+	other.GetComponent<LocalTransform>(ChildNamed(other, copy, "Handle")).rotation = 30.0F;
+	CHECK_FALSE(other.GetComponent<PrefabInstance>(copy).base.empty());
+	engine::ecs::Issues issues;
+	const auto sceneFile = f.scratch.path / "scenes" / "level.json";
+	std::filesystem::create_directories(sceneFile.parent_path());
+	REQUIRE(engine::ecs::SaveSceneFile(other, f.types, sceneFile, issues));
+
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {9, 9};
+	REQUIRE(f.Apply(door));
+
+	// A preview changes nothing on disk; the real run updates the file.
+	const auto preview =
+	    engine::editor::UpdateCopiesInSceneFiles(f.types, sceneFile.parent_path(), f.scratch.path, "", false);
+	REQUIRE(preview.size() == 1);
+	CHECK(preview.front().updated == 1);
+	const auto done =
+	    engine::editor::UpdateCopiesInSceneFiles(f.types, sceneFile.parent_path(), f.scratch.path, "", true);
+	REQUIRE(done.size() == 1);
+	CHECK(done.front().problem.empty());
+
+	Registry reopened;
+	REQUIRE(engine::ecs::LoadSceneFile(reopened, f.types, sceneFile).Ok());
+	Entity found = Entity::Null;
+	reopened.Each<PrefabInstance>([&](Entity entity, const PrefabInstance&)
+	{
+		found = entity;
+	});
+	REQUIRE_FALSE(found.IsNull());
+	const LocalTransform& handle = reopened.GetComponent<LocalTransform>(ChildNamed(reopened, found, "Handle"));
+	CHECK(handle.position.x == 9.0F); // followed the prefab
+	CHECK(handle.rotation == 30.0F);  // kept its tweak
+
+	// Nothing is left to update.
+	CHECK(
+	    engine::editor::UpdateCopiesInSceneFiles(f.types, sceneFile.parent_path(), f.scratch.path, "", false).empty());
+}
+
+TEST_CASE("A copy that does not know its version is reported, not changed", "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const Entity copy = f.Copy();
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {4, 4};
+	REQUIRE(f.Apply(door));
+	f.registry.GetComponent<PrefabInstance>(copy).base.clear(); // as if saved by an older editor
+
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {6, 6};
+	REQUIRE(f.Apply(door)); // the copy has no version: updated from the file as it was just before this Apply
+	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, copy, "Handle")).position.x == 6.0F);
+
+	f.registry.GetComponent<PrefabInstance>(copy).base.clear();
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {8, 8};
+	// The prefab file changes without an Apply (a hand edit, say): nothing says what the copy was made from.
+	engine::editor::ApplyReport none;
+	std::string error;
+	REQUIRE(engine::editor::SavePrefab(f.registry, f.types, door, f.scratch.path, "door", error));
+	engine::editor::UpdateStaleCopies(f.registry, f.types, f.scratch.path, none);
+	CHECK(none.updated == 0);
+	CHECK(none.skipped == 1);
+	CHECK_FALSE(none.firstProblem.empty());
+	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, copy, "Handle")).position.x == 6.0F);
+}
+
+TEST_CASE("Renaming a prefab keeps its versions so copies can still be updated", "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const Entity copy = f.Copy();
+	REQUIRE(engine::editor::RenamePrefabFile(f.scratch.path, "door", "gate").empty());
+	f.registry.GetComponent<PrefabInstance>(copy).name = "gate";
+	f.registry.GetComponent<PrefabInstance>(door).name = "gate";
+
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {5, 5};
+	engine::editor::ApplyReport report;
+	REQUIRE(engine::editor::ApplyToPrefab(f.registry, f.types, door, f.scratch.path, f.error, &report));
+	CHECK(report.updated == 1);
+	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, copy, "Handle")).position.x == 5.0F);
+}
+
+TEST_CASE("Updating scene files skips the open scene and never rewrites a scene it can't fully read",
+          "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const auto scenes = f.scratch.path / "scenes";
+	std::filesystem::create_directories(scenes);
+	for (const char* name : {"open.json", "lossy.json"})
+	{
+		Registry other;
+		REQUIRE_FALSE(engine::editor::InstantiatePrefab(other, f.types, f.scratch.path, "door", f.error).IsNull());
+		engine::ecs::Issues issues;
+		REQUIRE(engine::ecs::SaveSceneFile(other, f.types, scenes / name, issues));
+	}
+	// A component this editor does not know: loading it is a warning, and saving would drop it.
+	{
+		std::string text = *engine::core::ReadTextFile(scenes / "lossy.json");
+		const auto at = text.find("\"components\": {");
+		REQUIRE(at != std::string::npos);
+		text.insert(at + std::string("\"components\": {").size(), "\"Mystery\": {\"x\": 1},");
+		std::ofstream(scenes / "lossy.json", std::ios::binary | std::ios::trunc) << text;
+	}
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {3, 3};
+	REQUIRE(f.Apply(door));
+
+	const auto done = engine::editor::UpdateCopiesInSceneFiles(f.types, scenes, f.scratch.path, "open.json", true);
+	REQUIRE(done.size() == 1); // the open scene is left out
+	CHECK(done.front().file == "lossy.json");
+	CHECK(done.front().updated == 0);
+	CHECK_FALSE(done.front().problem.empty());
+	CHECK(engine::core::ReadTextFile(scenes / "lossy.json")->find("Mystery") != std::string::npos);
 }

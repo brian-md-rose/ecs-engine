@@ -55,6 +55,30 @@ namespace engine::editor
 	bool ApplyToPrefab(ecs::Registry& registry, const ecs::TypeRegistry& types, ecs::Entity root,
 	                   const std::filesystem::path& folder, std::string& error, ApplyReport* report = nullptr);
 
+	// Brings every copy in the registry that is behind its prefab file up to date (the copy remembers the version it
+	// was last updated to, and the editor keeps old versions in `<prefabs>/.history`). Copies on the current
+	// version are left alone; copies whose version is not known or kept are skipped, and counted in report.
+	void UpdateStaleCopies(ecs::Registry& registry, const ecs::TypeRegistry& types, const std::filesystem::path& folder,
+	                       ApplyReport& report);
+
+	// What updating the copies in one scene file did, or would do.
+	struct SceneFileUpdate
+	{
+		std::string file;    // the scene's file name
+		int updated = 0;     // copies brought up to date
+		int skipped = 0;     // copies that could not be
+		int partial = 0;     // copies a component failed to load in
+		std::string problem; // the scene could not be read or written, or the first reason a copy was skipped
+	};
+
+	// The scene files in scenesFolder (except exceptScene) that have copies behind their prefab, with what updating
+	// them does. With write false nothing is changed on disk (a preview); with write true each scene that gained an
+	// update is saved again (settings kept). Files with nothing to update are not listed.
+	[[nodiscard]] std::vector<SceneFileUpdate> UpdateCopiesInSceneFiles(const ecs::TypeRegistry& types,
+	                                                                    const std::filesystem::path& scenesFolder,
+	                                                                    const std::filesystem::path& prefabsFolder,
+	                                                                    const std::string& exceptScene, bool write);
+
 	// Replaces the tree under root with a fresh copy of its prefab, keeping where the root is (its parent and its
 	// position; its other fields come from the prefab). Returns the new root; Null
 	// with a message in error if root is not an instance or the prefab can't be loaded, and then nothing changes.

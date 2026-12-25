@@ -17,6 +17,7 @@
 #include "editor/editor.hpp"
 #include "editor/entitypanels.hpp"
 #include "editor/gridtool.hpp"
+#include "editor/prefabs.hpp"
 #include "editor/profilerpanel.hpp"
 #include "editor/tablegrid.hpp"
 #include "editor/tableedit.hpp"
@@ -130,6 +131,7 @@ namespace engine::editor
 			ConfirmDiscard,
 			SaveAs,
 			SavePrefab,
+			UpdateScenes,
 			Recover
 		};
 
@@ -187,6 +189,7 @@ namespace engine::editor
 		bool openDialog = false; // the popup still has to be opened
 		std::string saveAsName;
 		std::string prefabName; // what the Save prefab window holds
+		std::vector<SceneFileUpdate> sceneUpdates; // what the Update copies window lists
 
 		std::shared_ptr<AssetThumbnails>
 		    thumbnails;                     // the Assets panel's sprite pictures; null without an assets folder
@@ -282,6 +285,7 @@ namespace engine::editor
 		void PutPrefab(const std::string& name, graphics::Position at);
 		bool SavePrefabAs(const std::string& name);
 		void ApplySelectedPrefab();
+		void UpdateOpenSceneCopies();
 		void RevertSelectedPrefab();
 		// What the Assets panel dropped on the Viewport this frame: a sprite becomes an entity at the pointer, a scene
 		// opens.

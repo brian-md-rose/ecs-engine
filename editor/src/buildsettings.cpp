@@ -488,6 +488,8 @@ namespace engine::editor
 			std::error_code entryError;
 			if (!it->is_regular_file(entryError)) continue;
 			const fs::path relative = it->path().lexically_relative(assetRoot);
+			// Old versions of prefabs, kept by the editor so copies can be updated; the game never reads them.
+			if (relative.generic_string().find("/.history/") != std::string::npos) continue;
 			if (IsPackagedScene(relative, sceneRelative) && !Contains(sceneFiles, relative.filename().generic_string()))
 				continue;
 			if (settings.packAssets)

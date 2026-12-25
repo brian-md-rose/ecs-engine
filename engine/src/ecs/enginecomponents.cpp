@@ -188,7 +188,8 @@ namespace engine::ecs
 	{
 		using namespace graphics;
 		types.Register<Name>("Name").Field("value", &Name::value);
-		types.Register<PrefabInstance>("PrefabInstance").Field("name", &PrefabInstance::name);
+		types.Register<PrefabInstance>("PrefabInstance").Field("name", &PrefabInstance::name)
+		    .Field("base", &PrefabInstance::base);
 		types.Register<PrefabPart>("PrefabPart").Field("id", &PrefabPart::id);
 		types.Register<Parent>("Parent").Field("entity", &Parent::entity);
 		types.Register<Transform>("Transform")
