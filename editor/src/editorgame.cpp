@@ -2195,8 +2195,19 @@ namespace engine::editor
 	void EditorGame::ApplySelectedPrefab()
 	{
 		std::string error;
-		if (ApplyToPrefab(edit->world.registry, EnsureTypes(edit->world), panels->selected, PrefabsFolder(), error))
-			Note("applied to prefab " + PrefabNameOf(edit->world.registry, panels->selected));
+		ApplyReport report;
+		if (ApplyToPrefab(edit->world.registry, EnsureTypes(edit->world), panels->selected, PrefabsFolder(), error,
+		                  &report))
+		{
+			std::string text = "applied to prefab " + PrefabNameOf(edit->world.registry, panels->selected);
+			if (report.updated > 0) text += "; updated " + std::to_string(report.updated) + " other copies";
+			if (report.keptEdited > 0)
+				text += "; kept " + std::to_string(report.keptEdited) + " entities you edited that the prefab dropped";
+			Note(text);
+			if (report.skipped > 0)
+				core::LogWarning(std::to_string(report.skipped) + " other copies were not updated (" +
+				              report.firstProblem + ")");
+		}
 		else
 			message = "can't apply: " + error;
 	}

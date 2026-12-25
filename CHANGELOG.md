@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Prefab copies follow the prefab** (editor): *Apply to prefab* now updates every other copy of that prefab in the open scene, and each copy keeps its own tweaks. Entities of a prefab and its copies are matched by a new `ecs::PrefabPart{id}` component (`ecs/prefabpart.hpp`, Provisional, registered with the engine components; scenes without it load unchanged). A field a copy changed keeps its value, an unchanged one takes the prefab's new value; entities added to the prefab appear in copies, dropped ones go unless the copy edited them, and entities a copy deleted stay deleted. The copy's root keeps its placement and name, and entities keep their ids, so references to them survive. `editor::SyncCopyToPrefab` and `AssignPrefabParts` are new; `ApplyToPrefab` takes an optional `ApplyReport*`. A copy made before this has no part numbers and is skipped (Revert to prefab refreshes it). No runtime or scene format change.
+
 ## [0.24.0] - 2026-12-24
 
 ### Added
