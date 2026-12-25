@@ -43,6 +43,7 @@ namespace engine::editor
 	{
 		int updated = 0;    // copies brought up to date with the new prefab
 		int skipped = 0;    // copies that could not be (made before the prefab had part numbers, or unreadable)
+		int partial = 0;    // copies a component failed to load in, after other changes were made to them
 		int keptEdited = 0; // entities the prefab dropped that a copy had edited, so they were kept
 		std::string firstProblem;
 	};

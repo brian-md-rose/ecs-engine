@@ -84,7 +84,8 @@ namespace engine::editor
 		const std::vector<ecs::Entity> numbered = AssignPrefabParts(registry, root);
 		const auto undo = [&]
 		{
-			// Also drops a number that was only changed because it repeated; a tree that repeats numbers is broken anyway.
+			// Also drops a number that was only changed because it repeated; a tree that repeats numbers is broken
+			// anyway.
 			for (const ecs::Entity entity : numbered)
 				registry.Remove<ecs::PrefabPart>(entity);
 			if (hadInstance)
@@ -206,7 +207,8 @@ namespace engine::editor
 			}
 			else
 			{
-				++out.skipped;
+				// A copy that was changed before a component failed to load is half updated: counted, and reported.
+				++(synced.changed ? out.partial : out.skipped);
 				if (out.firstProblem.empty()) out.firstProblem = synced.error;
 			}
 			out.keptEdited += synced.keptEdited;
