@@ -2200,7 +2200,7 @@ namespace engine::editor
 		                  &report))
 		{
 			std::string text = "applied to prefab " + PrefabNameOf(edit->world.registry, panels->selected);
-			if (report.updated > 0) text += "; updated " + std::to_string(report.updated) + " other copies";
+			if (report.updated > 0) text += "; updated " + std::to_string(report.updated) + (report.updated == 1 ? " other copy" : " other copies");
 			if (report.keptEdited > 0)
 				text += "; kept " + std::to_string(report.keptEdited) + " entities you edited that the prefab dropped";
 			Note(text);

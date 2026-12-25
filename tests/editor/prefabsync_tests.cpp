@@ -266,3 +266,23 @@ TEST_CASE("Surviving children of a dropped entity keep their order", "[editor][p
 	// The handle and its children are gone from the prefab, and unedited in the copy: all gone, deterministically.
 	CHECK(engine::ecs::ChildrenOf(f.registry, copy).empty());
 }
+
+TEST_CASE("A nested instance of the same prefab is skipped, not synced twice", "[editor][prefab][sync]")
+{
+	Fixture f;
+	const Entity door = f.MakeAndSaveDoor();
+	const Entity outer = f.Copy();
+	const Entity inner = f.Copy();
+	REQUIRE(engine::editor::SetParent(f.registry, inner, outer));
+
+	f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, door, "Handle")).position = {5, 5};
+	ApplyReport report;
+	REQUIRE(f.Apply(door, &report));
+	// Nested prefabs are not supported: the outer copy repeats part numbers, so it is skipped with a reason, and the
+	// inner one is not synced separately (it is inside the outer tree).
+	CHECK(report.updated == 0);
+	CHECK(report.skipped == 1);
+	CHECK_FALSE(report.firstProblem.empty());
+	CHECK(f.registry.IsAlive(inner));
+	CHECK(f.registry.GetComponent<LocalTransform>(ChildNamed(f.registry, inner, "Handle")).position.x == 1.0F);
+}

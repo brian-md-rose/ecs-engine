@@ -18,6 +18,13 @@ namespace engine::editor
 {
 	namespace
 	{
+		std::optional<ecs::Entity> ParentOfEntity(const ecs::Registry& registry, ecs::Entity entity)
+		{
+			if (const auto* link = registry.TryGetComponent<ecs::Parent>(entity))
+				if (registry.IsAlive(link->entity)) return link->entity;
+			return std::nullopt;
+		}
+
 		std::string FirstProblem(const ecs::Issues& issues, const std::string& fallback)
 		{
 			if (issues.errors.empty()) return fallback;
@@ -198,6 +205,15 @@ namespace engine::editor
 		{
 			if (entity != root && instance.name == name) others.push_back(entity);
 		});
+		// A nested instance of the same prefab inside root or inside another copy is part of that tree, not a copy to
+		// update by itself (the update of its outer tree covers it).
+		const auto insideAnother = [&](ecs::Entity entity)
+		{
+			for (auto up = ParentOfEntity(registry, entity); up; up = ParentOfEntity(registry, *up))
+				if (*up == root || std::find(others.begin(), others.end(), *up) != others.end()) return true;
+			return false;
+		};
+		std::erase_if(others, insideAnother);
 		for (const ecs::Entity other : others)
 		{
 			const PrefabSyncResult synced = SyncCopyToPrefab(registry, types, other, *before, *after);
