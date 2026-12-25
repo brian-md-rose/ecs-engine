@@ -839,7 +839,27 @@ namespace engine::editor
 		ShowIssues("opening " + name, loaded.issues);
 		panels->Select(ecs::Entity::Null);
 		OfferRecovery();
+		UpdateOpenSceneCopies();
 		return true;
+	}
+
+	// Brings the copies of prefabs in the open scene up to date with their prefab files; the scene then shows as
+	// changed, so the person decides whether to save it.
+	void EditorGame::UpdateOpenSceneCopies()
+	{
+		if (config.assetFolder.empty()) return;
+		ApplyReport report;
+		UpdateStaleCopies(edit->world.registry, EnsureTypes(edit->world), PrefabsFolder(), report);
+		if (report.updated + report.partial > 0)
+			Note("updated " + std::to_string(report.updated + report.partial) +
+			     (report.updated + report.partial == 1 ? " prefab copy" : " prefab copies") +
+			     " that were behind their prefab; save the scene to keep it");
+		if (report.partial > 0)
+			core::LogWarning(std::to_string(report.partial) + " copies were only partly updated (" +
+			                 report.firstPartialProblem + ")");
+		if (report.skipped > 0)
+			core::LogWarning(std::to_string(report.skipped) + " prefab copies were not updated (" +
+			                 report.firstProblem + ")");
 	}
 
 	bool EditorGame::SaveScene()
@@ -2270,6 +2290,13 @@ namespace engine::editor
 				        nullptr, false, !instanceOf.empty()))
 					ApplySelectedPrefab();
 				if (ImGui::MenuItem("Revert to prefab", nullptr, false, !instanceOf.empty())) RevertSelectedPrefab();
+				if (ImGui::MenuItem("Update copies in other scenes...", nullptr, false, !dirty))
+				{
+					sceneUpdates = UpdateCopiesInSceneFiles(EnsureTypes(edit->world), config.sceneFolder, PrefabsFolder(),
+					                                        sceneName, false);
+					dialog = Dialog::UpdateScenes;
+					openDialog = true;
+				}
 				ImGui::EndMenu();
 			}
 			ImGui::EndMenu();
@@ -2437,6 +2464,50 @@ namespace engine::editor
 					ImGui::CloseCurrentPopup();
 				}
 				if (cancel)
+				{
+					dialog = Dialog::None;
+					ImGui::CloseCurrentPopup();
+				}
+				ImGui::EndPopup();
+			}
+		}
+		else if (dialog == Dialog::UpdateScenes)
+		{
+			if (openDialog) ImGui::OpenPopup("Update prefab copies");
+			openDialog = false;
+			if (ImGui::BeginPopupModal("Update prefab copies", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+			{
+				if (sceneUpdates.empty())
+					ImGui::TextUnformatted("No other scene has prefab copies that are behind their prefab.");
+				else
+					ImGui::TextUnformatted("These scenes will be changed and saved:");
+				for (const SceneFileUpdate& update : sceneUpdates)
+					ImGui::BulletText("%s: %d to update, %d can't be (use Revert to prefab there)%s%s", update.file.c_str(),
+					                  update.updated + update.partial, update.skipped,
+					                  update.problem.empty() ? "" : " - ", update.problem.c_str());
+				bool anything = false;
+				for (const SceneFileUpdate& update : sceneUpdates)
+					anything = anything || update.updated + update.partial > 0;
+				const bool update = anything && ImGui::Button("Update");
+				if (anything) ImGui::SameLine();
+				const bool cancel = ImGui::Button(anything ? "Cancel" : "Close");
+				if (update)
+				{
+					const auto done = UpdateCopiesInSceneFiles(EnsureTypes(edit->world), config.sceneFolder,
+					                                           PrefabsFolder(), sceneName, true);
+					int saved = 0;
+					int failed = 0;
+					for (const SceneFileUpdate& item : done)
+					{
+						if (item.problem.rfind("can't save", 0) == 0)
+							++failed;
+						else if (item.updated + item.partial > 0)
+							++saved;
+					}
+					Note("updated prefab copies in " + std::to_string(saved) + " scene(s)" +
+					     (failed > 0 ? ", " + std::to_string(failed) + " could not be saved" : ""));
+				}
+				if (update || cancel)
 				{
 					dialog = Dialog::None;
 					ImGui::CloseCurrentPopup();

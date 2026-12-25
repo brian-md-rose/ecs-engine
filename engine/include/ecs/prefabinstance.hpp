@@ -9,5 +9,8 @@ namespace engine::ecs
 	struct PrefabInstance
 	{
 		std::string name;
+		// Which version of the prefab file this copy was last made from or updated to (a short hash of its text; empty
+		// if unknown). The editor keeps each version in the prefabs' `.history` folder, so it can update a copy later.
+		std::string base = {};
 	};
 } // namespace engine::ecs

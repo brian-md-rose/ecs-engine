@@ -272,6 +272,23 @@ namespace engine::editor
 		if (std::filesystem::exists(to, error)) return "there is already a prefab called " + newName;
 		std::filesystem::rename(from, to, error);
 		if (error) return "can't rename the file: " + error.message();
+		// The kept versions go with it, so copies of the prefab can still be updated. Best effort.
+		const std::filesystem::path history = prefabFolder / ".history";
+		const std::string prefix = oldName + ".";
+		std::vector<std::filesystem::path> versions;
+		for (const auto& entry : std::filesystem::directory_iterator(history, error))
+		{
+			const std::string file = entry.path().filename().string();
+			// "<name>.<16 hex digits>.json", so a prefab called "door" does not take "door.2.x.json" of another name
+			if (file.size() == prefix.size() + 16 + 5 && file.compare(0, prefix.size(), prefix) == 0 &&
+			    file.ends_with(".json"))
+				versions.push_back(entry.path());
+		}
+		for (const std::filesystem::path& version : versions)
+		{
+			const std::string file = version.filename().string();
+			std::filesystem::rename(version, history / (newName + file.substr(oldName.size())), error);
+		}
 		return {};
 	}
 } // namespace engine::editor
