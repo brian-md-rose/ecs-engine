@@ -50,7 +50,7 @@ namespace engine::core
 	};
 
 	// Reads save data written by Format. Every non-blank, non-comment line needs a key and a
-	// value; a key given twice keeps the later value.
+	// value, and no carriage return except at its end; a key given twice keeps the later value.
 	[[nodiscard]] SaveDataResult ParseSaveData(std::string_view text);
 
 	// Reads and parses a save file. A file that doesn't exist yet is empty data, not an error.

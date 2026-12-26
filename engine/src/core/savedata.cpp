@@ -85,6 +85,12 @@ namespace engine::core
 		{
 			const std::string_view line = lines[index];
 			if (IsBlankOrComment(line)) continue;
+			// SplitLines takes only the one before the line break. Set would stop the program over any other, and a
+			// damaged file is not the caller's mistake.
+			if (const std::size_t stray = line.find('\r'); stray != std::string_view::npos)
+			{
+				return Fail(index + 1, stray + 1, "a carriage return in the middle of a line");
+			}
 
 			const std::size_t keyStart = line.find_first_not_of(kSpaces);
 			const std::size_t keyEnd = line.find_first_of(kSpaces, keyStart);

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <string>
 
+#include "assert_guard.hpp"
 #include "core/savedata.hpp"
 
 namespace
@@ -73,6 +74,30 @@ TEST_CASE("ParseSaveData rejects a key with no value", "[core][savedata]")
 	CHECK(result.error.line == 2);
 	CHECK(result.error.column == 3);
 	CHECK(result.error.message == "'lonely' has no value");
+}
+
+TEST_CASE("ParseSaveData rejects a carriage return inside a line instead of stopping the program", "[core][savedata]")
+{
+	const engine::test::AssertsThrow guard; // a failed check in Set fails this test rather than ending the run
+
+	const SaveDataResult inKey = engine::core::ParseSaveData("mus\ric 50\n");
+	CHECK_FALSE(inKey.data.has_value());
+	CHECK(inKey.error.line == 1);
+	CHECK(inKey.error.column == 4);
+	CHECK(inKey.error.message == "a carriage return in the middle of a line");
+
+	const SaveDataResult inValue = engine::core::ParseSaveData("effects 80\r\nmusic 5\r0\n");
+	CHECK_FALSE(inValue.data.has_value());
+	CHECK(inValue.error.line == 2);
+	CHECK(inValue.error.column == 8);
+	CHECK(inValue.error.message == "a carriage return in the middle of a line");
+}
+
+TEST_CASE("ParseSaveData skips a comment whatever is in it", "[core][savedata]")
+{
+	const SaveDataResult result = engine::core::ParseSaveData("# dama\rged\nmusic 50\n");
+	REQUIRE(result.data.has_value());
+	CHECK(result.data->GetInt("music") == 50);
 }
 
 TEST_CASE("A save file that doesn't exist yet loads as empty data", "[core][savedata]")

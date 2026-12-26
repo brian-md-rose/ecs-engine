@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "core/json.hpp"
+#include "core/log.hpp"
+#include "core/text.hpp"
 #include "ecs/enginecomponents.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
@@ -54,6 +56,19 @@ namespace
 		const JsonValue* gold = document.data.Find("gold");
 		return gold != nullptr && gold->AsInt() ? static_cast<int>(*gold->AsInt()) : -1;
 	}
+
+	// Remembers what is logged during one test, and nothing afterwards, even if a check throws.
+	struct LogMemory
+	{
+		LogMemory()
+		{
+			core::SetLogHistoryCapacity(8);
+			core::ClearLogHistory();
+		}
+		~LogMemory() { core::SetLogHistoryCapacity(0); }
+		LogMemory(const LogMemory&) = delete;
+		LogMemory& operator=(const LogMemory&) = delete;
+	};
 } // namespace
 
 TEST_CASE("A save round-trips its version, meta and data", "[save]")
@@ -142,6 +157,31 @@ TEST_CASE("A save from a newer game is refused and left alone", "[save]")
 	CHECK(save::LoadSave(file, 5).Ok());
 	CHECK(save::LoadSave(file, 5).document.version == 5);
 	CHECK(save::WriteSave(file, Document(5, 11))); // the same or a newer game may save
+}
+
+TEST_CASE("Warnings about a save name its path in UTF-8, whatever characters are in it", "[save]")
+{
+	// Polish and Japanese together: no older Windows code page has both, so path::string() would throw.
+	const TempFolder folder("unicode");
+	const auto file = folder.path / u8"Micha\u0142 \u65E5\u672C" / "game.json";
+	const LogMemory memory;
+
+	REQUIRE(save::WriteSave(file, Document(5, 10)));
+	CHECK_FALSE(save::WriteSave(file, Document(3, 1)));
+	std::vector<core::LogRecord> logged = core::LogHistory();
+	REQUIRE(logged.size() == 1);
+	CHECK(logged[0].message.starts_with("not overwriting " + core::PathText(file) + ": "));
+
+	// A folder where the backup goes: the backup fails, the save itself does not.
+	std::filesystem::path backup = file;
+	backup += ".bak";
+	std::filesystem::create_directory(backup);
+	core::ClearLogHistory();
+	CHECK(save::WriteSave(file, Document(5, 11)));
+	logged = core::LogHistory();
+	REQUIRE(logged.size() == 1);
+	CHECK(logged[0].message.starts_with("could not back up " + core::PathText(file) + ": "));
+	CHECK(Gold(save::LoadSave(file, 5).document) == 11);
 }
 
 TEST_CASE("Writing keeps the previous good save as a backup", "[save][backup]")

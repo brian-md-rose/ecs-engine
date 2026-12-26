@@ -5,6 +5,7 @@
 
 #include "core/files.hpp"
 #include "core/log.hpp"
+#include "core/text.hpp"
 
 namespace engine::save
 {
@@ -127,7 +128,8 @@ namespace engine::save
 		const Parsed readable = existing.status == LoadStatus::Ok ? existing : ReadWithFallback(file, fromBackup);
 		if (readable.status == LoadStatus::Ok && readable.document.version > document.version)
 		{
-			core::LogWarning("not overwriting " + file.string() + ": it was saved by a newer version of the game (save version " +
+			core::LogWarning("not overwriting " + core::PathText(file) +
+			                 ": it was saved by a newer version of the game (save version " +
 			                 std::to_string(readable.document.version) + ", this game writes " +
 			                 std::to_string(document.version) + ")");
 			return false;
@@ -137,7 +139,7 @@ namespace engine::save
 		{
 			std::error_code error;
 			std::filesystem::copy_file(file, BackupPath(file), std::filesystem::copy_options::overwrite_existing, error);
-			if (error) core::LogWarning("could not back up " + file.string() + ": " + error.message());
+			if (error) core::LogWarning("could not back up " + core::PathText(file) + ": " + error.message());
 		}
 		return core::WriteJson(file, ToJson(document));
 	}
