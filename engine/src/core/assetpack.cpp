@@ -641,7 +641,7 @@ namespace engine::core
 		sealKey = subKeys.seal;
 		// The index's tag covers the header as stored, with the index checksum as zero.
 		ByteBuffer associated = header;
-		std::fill(associated.begin() + 40, associated.begin() + 44, static_cast<unsigned char>(0));
+		for (std::size_t i = 40; i < 44 && i < associated.size(); ++i) associated[i] = 0;
 		ByteBuffer index;
 		if (!Unseal(subKeys.seal, associated, stored, index))
 		{
