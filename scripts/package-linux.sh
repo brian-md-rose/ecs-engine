@@ -40,6 +40,8 @@ if [ "$encrypt" = 1 ]; then
     fi
     cmake "${args[@]}" -DENGINE_PACK_KEY_FILE="$(realpath "$keyfile")" -DENGINE_PACK_KEY_ID="$keyid"
 else
+    # A key from an earlier encrypted run stays in the cmake cache, so clear it.
+    cmake "${args[@]}" -UENGINE_PACK_KEY_FILE -UENGINE_PACK_KEY_ID
     echo "warning: --no-encrypt gives a readable assets.pak" >&2
 fi
 cmake --build "$build" --target game
