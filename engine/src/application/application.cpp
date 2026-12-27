@@ -431,7 +431,8 @@ namespace engine::application
 			    if (!loop.frame())
 			    {
 				    emscripten_cancel_main_loop();
-				    loop.finish();
+				    // The page can't use an exit code, but a failure (such as a missed screenshot point) is kept in the log.
+				    if (const int code = loop.finish(); code != 0) SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "stopped with exit code %d", code);
 			    }
 		    },
 		    web, 0, 1); // 0 = follow the display's refresh (requestAnimationFrame), 1 = don't return
