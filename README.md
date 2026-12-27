@@ -80,6 +80,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   ([localization](docs/localization.md)), and dialogue ([dialogue](docs/dialogue.md)).
 - **Asset packs**: the whole assets folder can ship as one tamper-checked, optionally encrypted `.pak`, built by the
   `engine_pack` tool or the editor's Build settings ([asset packs](docs/asset-packs.md)).
+  See [Steam Deck and Linux](docs/steam-deck.md) for the Linux package.
 - **Platform**: an SDL3 window and an application loop with a fixed 60 Hz update and variable-rate
   rendering. SDL types stay out of the public headers.
 - **Input**: one `Input` aggregate per update holding the keyboard (a full PC key set, plus the UTF-8 text typed

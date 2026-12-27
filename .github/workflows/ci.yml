@@ -158,3 +158,28 @@ jobs:
           if ninja -C build/consumer -t commands consumer_core | tail -n 1 | grep -qi sdl; then
             echo "consumer_core links SDL, but engine::core must not"; exit 1
           fi
+
+  # The Linux (and Steam Deck) package: scripts/package-linux.sh builds the game with an encrypted pack, then the
+  # packed game starts with SDL's dummy drivers and saves a screenshot, which proves the pack opens and the first
+  # frames render.
+  linux-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Install Ninja and SDL build dependencies
+        run: >-
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          libx11-dev libxext-dev libxcursor-dev libxfixes-dev libxi-dev
+          libxrandr-dev libxss-dev libxtst-dev libasound2-dev libpulse-dev
+      - name: Package
+        run: scripts/package-linux.sh --key-file "$RUNNER_TEMP/ci.packkey"
+      - name: Run the packed game headless
+        env:
+          SDL_VIDEODRIVER: dummy
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          build/linux-package/tangle-run/tangle-run --screenshot-after-updates 30 --screenshot-dir "$RUNNER_TEMP/shots"
+          ls "$RUNNER_TEMP"/shots/*.png
