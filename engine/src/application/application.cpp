@@ -1,10 +1,15 @@
 #include "application/application.hpp"
 
 #include <SDL3/SDL.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten/emscripten.h>
+#endif
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -246,7 +251,11 @@ namespace engine::application
 
 	int Application::Run(Game& game)
 	{
+#ifdef __EMSCRIPTEN__
+		static const core::SystemClock clock; // the web loop outlives this call (see the end of Run)
+#else
 		const core::SystemClock clock;
+#endif
 		return Run(game, clock);
 	}
 
@@ -263,10 +272,25 @@ namespace engine::application
 			SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "SDL_StartTextInput failed, no typed text: %s", SDL_GetError());
 		}
 
-		core::FixedTimestep timestep(updateStep);
-		timestep.SetMaxUpdates(maxUpdatesPerFrame);
-		double previous = clock.Now();
-		bool cursorShown = true;
+		// The state the loop keeps between frames. On the web the browser calls frame() long after Run has been unwound
+		// (see the end of Run), so it lives on the heap and is never freed there; elsewhere it is a plain local.
+		struct LoopState
+		{
+			core::FixedTimestep timestep;
+			double previous;
+			bool cursorShown = true;
+			bool automationDone = false; // the --screenshot-after picture has been taken
+			bool benchDone = false;
+			int exitCode = 0;
+			std::ofstream csv;
+			double lastUpdateSeconds = 0.0;
+			double lastRenderSeconds = 0.0;
+			double lastFrameSeconds = 0.0;
+			LoopState(double step, double start) : timestep(step), previous(start) {}
+		};
+		std::unique_ptr<LoopState> owner = std::make_unique<LoopState>(updateStep, clock.Now());
+		LoopState& s = *owner;
+		s.timestep.SetMaxUpdates(maxUpdatesPerFrame);
 
 		if (editor != nullptr) editor->Attach({window.GetWindowHandle(), renderer.GetRendererHandle()});
 
@@ -274,53 +298,49 @@ namespace engine::application
 
 		framesDrawn = 0;
 		updatesRun = 0;
-		bool automationDone = false; // the --screenshot-after picture has been taken
-		int exitCode = 0;
 		frameTimings.Reset();
-		std::ofstream csv;
 		if (!frameCsvPath.empty())
 		{
-			csv.open(frameCsvPath, std::ios::trunc);
-			if (csv) csv << core::detail::FrameCsvHeader();
+			s.csv.open(frameCsvPath, std::ios::trunc);
+			if (s.csv) s.csv << core::detail::FrameCsvHeader();
 			else SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "cannot write the frame CSV: %s", frameCsvPath.string().c_str());
 		}
 		using WallClock = std::chrono::steady_clock;
 		const auto seconds = [](WallClock::duration d) { return std::chrono::duration<double>(d).count(); };
-		double lastUpdateSeconds = 0.0;
-		double lastRenderSeconds = 0.0;
-		double lastFrameSeconds = 0.0;
-		bool benchDone = false;
-		while (PumpEvents() && !game.WantsToQuit() && !automationDone && !benchDone)
+		// One pass of the loop: false once the game should stop. The browser can't sit in a loop, so on the web it
+		// calls this once per frame (below); everywhere else a plain while loop does.
+		const auto frame = [this, &game, &clock, &s, seconds]() -> bool
 		{
+			if (!(PumpEvents() && !game.WantsToQuit() && !s.automationDone && !s.benchDone)) return false;
 			const WallClock::time_point frameStart = WallClock::now();
 			const TimeLink time = game.Time();
-			if (time.request != nullptr) core::detail::ApplyTimeRequest(timestep, *time.request);
+			if (time.request != nullptr) core::detail::ApplyTimeRequest(s.timestep, *time.request);
 			const double now = clock.Now();
-			const int updates = timestep.Advance(now - previous);
-			previous = now;
+			const int updates = s.timestep.Advance(now - s.previous);
+			s.previous = now;
 
 			const WallClock::time_point updateStart = WallClock::now();
 			for (int i = 0; i < updates; ++i)
 			{
-				game.Update(timestep.Step(), input, &audio);
+				game.Update(s.timestep.Step(), input, &audio);
 				input.EndUpdate();
 				++updatesRun;
 			}
-			lastUpdateSeconds = seconds(WallClock::now() - updateStart);
+			s.lastUpdateSeconds = seconds(WallClock::now() - updateStart);
 			if (time.info != nullptr)
 			{
-				core::detail::FillTimeInfo(timestep, *time.info);
+				core::detail::FillTimeInfo(s.timestep, *time.info);
 				time.info->updatesThisFrame = updates;
 				time.info->updatesTotal = static_cast<std::uint64_t>(updatesRun);
 				time.info->framesTotal = static_cast<std::uint64_t>(framesDrawn) + 1;
-				time.info->stallCapHits = timestep.StallCapHits();
+				time.info->stallCapHits = s.timestep.StallCapHits();
 			}
 			audio.Update();
 
 			const bool wantCursor = game.ShowSystemCursor() || (editor != nullptr && editor->WantsSystemCursor());
-			if (wantCursor != cursorShown)
+			if (wantCursor != s.cursorShown)
 			{
-				cursorShown = wantCursor;
+				s.cursorShown = wantCursor;
 				if (!(wantCursor ? SDL_ShowCursor() : SDL_HideCursor()))
 				{
 					SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "changing the mouse pointer failed: %s", SDL_GetError());
@@ -328,9 +348,9 @@ namespace engine::application
 			}
 
 			const WallClock::time_point renderStart = WallClock::now();
-			game.Render(renderer, timestep.Alpha());
+			game.Render(renderer, s.timestep.Alpha());
 			if (editor != nullptr) editor->Draw();
-			lastRenderSeconds = seconds(WallClock::now() - renderStart);
+			s.lastRenderSeconds = seconds(WallClock::now() - renderStart);
 			++framesDrawn;
 			const bool automatic = (screenshotAfter > 0 && framesDrawn == screenshotAfter) ||
 			                       (screenshotAfterUpdates > 0 && updatesRun >= screenshotAfterUpdates);
@@ -340,50 +360,88 @@ namespace engine::application
 				const bool saved = SaveScreenshot(screenshot);
 				if (automatic)
 				{
-					automationDone = true;
-					if (!saved) exitCode = 1;
+					s.automationDone = true;
+					if (!saved) s.exitCode = 1;
 				}
 			}
 			renderer.Present();
 
 			UpdateDisplay(game);
+#ifndef __EMSCRIPTEN__
 			if (!display.vsync)
 			{
 				// Without VSync nothing paces the loop, so wait out the rest of the frame.
 				const double delay = graphics::detail::FrameDelaySeconds(now, clock.Now(), display.frameCap);
 				if (delay > 0.0) SDL_DelayNS(static_cast<Uint64>(delay * 1e9));
 			}
+#endif // the browser paces every frame itself (requestAnimationFrame)
 
 			// The frame is over: its whole length, with the swap and any wait, goes with its update and draw times.
-			lastFrameSeconds = seconds(WallClock::now() - frameStart);
-			frameTimings.AddFrame(lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds, updates);
+			s.lastFrameSeconds = seconds(WallClock::now() - frameStart);
+			frameTimings.AddFrame(s.lastUpdateSeconds, s.lastRenderSeconds, s.lastFrameSeconds, updates);
 			if (time.info != nullptr)
 			{
 				// All three from the frame just finished, for the next frame to read.
-				time.info->lastUpdateSeconds = lastUpdateSeconds;
-				time.info->lastRenderSeconds = lastRenderSeconds;
-				time.info->lastFrameSeconds = lastFrameSeconds;
+				time.info->lastUpdateSeconds = s.lastUpdateSeconds;
+				time.info->lastRenderSeconds = s.lastRenderSeconds;
+				time.info->lastFrameSeconds = s.lastFrameSeconds;
 			}
-			if (csv)
+			if (s.csv)
 			{
-				csv << core::detail::FrameCsvRow(frameTimings.Frames(), lastUpdateSeconds, lastRenderSeconds, lastFrameSeconds,
+				s.csv << core::detail::FrameCsvRow(frameTimings.Frames(), s.lastUpdateSeconds, s.lastRenderSeconds, s.lastFrameSeconds,
 				                         updates);
-				if (frameTimings.Frames() % 600 == 0) csv.flush(); // so a crash in a long soak loses little
+				if (frameTimings.Frames() % 600 == 0) s.csv.flush(); // so a crash in a long soak loses little
 			}
-			if (benchFrames > 0 && framesDrawn >= benchFrames) benchDone = true;
-		}
+			if (benchFrames > 0 && framesDrawn >= benchFrames) s.benchDone = true;
+			return true;
+		};
 
-		if ((screenshotAfter > 0 || screenshotAfterUpdates > 0) && !automationDone)
+		const auto finish = [this, &s]() -> int
 		{
-			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
-			             "closed before the screenshot point (frame %d, update %d), so no screenshot was taken",
-			             screenshotAfter, screenshotAfterUpdates);
-			exitCode = 1;
+			if ((screenshotAfter > 0 || screenshotAfterUpdates > 0) && !s.automationDone)
+			{
+				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,
+				             "closed before the screenshot point (frame %d, update %d), so no screenshot was taken",
+				             screenshotAfter, screenshotAfterUpdates);
+				s.exitCode = 1;
+			}
+			if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::detail::FormatSummary(frameTimings.Summary()).c_str());
+			if (editor != nullptr) editor->Detach();
+			if (!s.cursorShown) SDL_ShowCursor(); // the pointer belongs to the user after the game
+			return s.exitCode;
+		};
+
+#ifdef __EMSCRIPTEN__
+		// The browser owns the loop: it calls frame() once per animation frame, and Run never returns to its caller
+		// (the page is the program). Starting the loop unwinds this function, and the caller's, so nothing the loop
+		// uses may live on the stack or be destroyed: the state, the callbacks, the game and the application are all
+		// kept alive on purpose (the game's main makes its own static). When the game stops, the loop is cancelled
+		// and the tail runs.
+		struct WebLoop
+		{
+			std::function<bool()> frame;
+			std::function<int()> finish;
+		};
+		auto* web = new WebLoop{frame, finish}; // NOLINT(cppcoreguidelines-owning-memory): lives as long as the page
+		owner.release();                        // NOLINT(bugprone-unused-return-value): likewise
+		emscripten_set_main_loop_arg(
+		    [](void* arg)
+		    {
+			    WebLoop& loop = *static_cast<WebLoop*>(arg);
+			    if (!loop.frame())
+			    {
+				    emscripten_cancel_main_loop();
+				    loop.finish();
+			    }
+		    },
+		    web, 0, 1); // 0 = follow the display's refresh (requestAnimationFrame), 1 = don't return
+		return 0;
+#else
+		while (frame())
+		{
 		}
-		if (benchFrames > 0 && frameTimings.Frames() > 0) SDL_Log("bench: %s", core::detail::FormatSummary(frameTimings.Summary()).c_str());
-		if (editor != nullptr) editor->Detach();
-		if (!cursorShown) SDL_ShowCursor(); // the pointer belongs to the user after the game
-		return exitCode;
+		return finish();
+#endif
 	}
 
 	void Application::SetBenchArgs(const core::BenchArgs& args)

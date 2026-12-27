@@ -171,7 +171,7 @@ namespace engine::scripting
 			{
 				const std::size_t a = std::hash<ecs::Entity>{}(touch.self);
 				const std::size_t b = std::hash<ecs::Entity>{}(touch.other);
-				return a ^ (b + 0x9e3779b97f4a7c15ULL + (a << 6) + (a >> 2));
+				return a ^ (b + static_cast<std::size_t>(0x9e3779b97f4a7c15ULL) + (a << 6) + (a >> 2));
 			}
 		};
 		std::vector<Touch> touching;

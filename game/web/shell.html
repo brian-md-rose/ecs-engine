@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tangle Run</title>
+<style>
+	html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+	/* The canvas keeps its aspect ratio and fills the page; pixels stay sharp. */
+	#canvas { display: block; position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%;
+	          width: auto; height: auto; image-rendering: pixelated; outline: none; }
+	#status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+	          color: #ccc; font: 16px sans-serif; }
+</style>
+</head>
+<body>
+<div id="status">Loading...</div>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<script>
+	const status = document.getElementById('status');
+	var Module = {
+		canvas: document.getElementById('canvas'),
+		print: (text) => console.log(text),
+		printErr: (text) => console.warn(text),
+		setStatus: (text) => { status.textContent = text; if (!text) status.style.display = 'none'; },
+		onAbort: () => { status.style.display = 'flex'; status.textContent = 'The game stopped. Reload the page to try again.'; }
+	};
+	// Keep keyboard focus on the game, also after a click on the page around it (itch.io embeds it in an iframe).
+	window.addEventListener('load', () => window.focus());
+	document.addEventListener('pointerdown', () => window.focus());
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
