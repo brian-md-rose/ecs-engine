@@ -84,6 +84,17 @@ else()
 endif()
 add_dependencies(game game_assets)
 
+# Web build: an HTML page plus game.js/.wasm/.data, zipped for itch.io by scripts/package-web.sh. The assets folder is
+# preloaded into the browser's in-memory file system at /assets, where the game looks for it next to the "executable".
+if(EMSCRIPTEN)
+    set_target_properties(game PROPERTIES SUFFIX ".html")
+    target_link_options(game PRIVATE
+        --shell-file ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html
+        --preload-file ${CMAKE_CURRENT_SOURCE_DIR}/assets@/assets
+        -sALLOW_MEMORY_GROWTH=1)
+    set_property(TARGET game APPEND PROPERTY LINK_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html)
+endif()
+
 # For game_tests (tests/CMakeLists.txt): the game sources minus main.cpp, compiled
 # straight into the test executable.
 set(GAME_TESTABLE_SOURCES ${GAME_SOURCES})

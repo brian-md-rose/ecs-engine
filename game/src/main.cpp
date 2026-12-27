@@ -18,12 +18,20 @@
 
 using engine::application::Application;
 
+// On the web the browser owns the loop: Application::Run starts it and unwinds main without returning, which would
+// destroy these locals while the loop still uses them. static keeps them alive for the life of the page.
+#ifdef __EMSCRIPTEN__
+#define GAME_KEEP static
+#else
+#define GAME_KEEP
+#endif
+
 int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls it with argc and argv
 {
 	// Next to the save file. The game is a GUI app in Release, where nobody sees the console.
 	const std::filesystem::path logFolder =
 	    engine::core::SaveDirectory(game::kSaveOrganisation, game::kSaveApplication);
-	const engine::core::LogSession logging(
+	GAME_KEEP const engine::core::LogSession logging(
 	    {.file = logFolder.empty() ? std::filesystem::path() : logFolder / "log.txt"});
 	engine::core::RouteSdlLog(); // SDL's own messages go to the same file
 
@@ -60,11 +68,11 @@ int main(int argc, char** argv) // SDL_main.h renames this to SDL_main and calls
 		}
 	}
 
-	Application app(game::MazeGame::kConfig);
+	GAME_KEEP Application app(game::MazeGame::kConfig);
 	app.SetScreenshotFolder(engine::graphics::ScreenshotDirectory(logFolder));
 	app.SetScreenshotArgs(engine::graphics::ParseScreenshotArgs(argc, argv));
 	app.SetBenchArgs(engine::core::ParseBenchArgs(argc, argv));
-	game::MazeGame game;
+	GAME_KEEP game::MazeGame game;
 	if (!game.IsValid()) return 1; // the maze couldn't be loaded; the error is in the log
 	game.world.resources.Get<game::ScreenChange>().enabled = true; // fade between screens
 	return app.Run(game);

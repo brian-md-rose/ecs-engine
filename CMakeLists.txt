@@ -86,6 +86,14 @@ if(ENGINE_IS_TOP_LEVEL AND CMAKE_GENERATOR MATCHES "Visual Studio")
     add_compile_options($<$<OR:$<C_COMPILER_ID:MSVC>,$<CXX_COMPILER_ID:MSVC>>:/MP>)
 endif()
 
+# Web build (Emscripten): `emcmake cmake ...`, see docs/web-build.md. Exceptions use WebAssembly's native support (Lua errors
+# and the engine's own throw sites need it), and SDL keeps the pref path (saves, settings) in the browser's IndexedDB.
+if(EMSCRIPTEN)
+    add_compile_options(-fwasm-exceptions)
+    add_link_options(-fwasm-exceptions)
+    set(SDL_EMSCRIPTEN_PERSISTENT_PATH "/persistent" CACHE STRING "" FORCE)
+endif()
+
 # SDL3, vendored as a git submodule. Static, so there's no SDL3.dll to copy
 # next to the game. SYSTEM keeps our /Wall /WX off SDL's headers;
 # EXCLUDE_FROM_ALL builds only the SDL targets we link.

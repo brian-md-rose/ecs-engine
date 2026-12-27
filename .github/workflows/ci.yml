@@ -51,6 +51,32 @@ jobs:
       - name: Test
         run: ctest --preset ${{ matrix.preset }}
 
+  # Tangle Run for the browser (Emscripten), zipped the way itch.io wants it (docs/web-build.md). Only the SDL
+  # submodule is needed. The zip is kept for 14 days so it can be tried in a browser.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - name: Install Ninja and zip
+        run: sudo apt-get update && sudo apt-get install -y ninja-build zip
+      - name: Install the Emscripten SDK
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install 7.0.5
+          "$RUNNER_TEMP/emsdk/emsdk" activate 7.0.5
+      - name: Package
+        run: |
+          source "$RUNNER_TEMP/emsdk/emsdk_env.sh"
+          scripts/package-web.sh
+      - name: Upload
+        uses: actions/upload-artifact@v5
+        with:
+          name: tangle-run-web
+          path: build/web-package/tangle-run-web.zip
+          retention-days: 14
+
   # devui must not depend on the editor: build it alone (Dear ImGui, the overlay, the performance widget, the
   # Tangle Run devui sample) and run its tests. Windows is the main target; Linux is the quick check.
   devui-only:

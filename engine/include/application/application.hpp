@@ -211,10 +211,12 @@ namespace engine::application
 		void RequestScreenshot() noexcept { screenshotAsked = true; }
 
 		// Runs until the window is closed or the game asks to quit. Returns 0 on a normal exit, 1 if the window or
-		// renderer couldn't be created.
+		// renderer couldn't be created. On the web (Emscripten) the browser owns the loop: Run starts it and does not
+		// return, so the application and the game must stay alive for the life of the page (make them static), and
+		// the exit code is only logged. See docs/web-build.md.
 		int Run(Game& game);
 
-		// As above, with a caller-supplied clock (for tests or replays).
+		// As above, with a caller-supplied clock (for tests or replays). On the web the clock must outlive the page too.
 		int Run(Game& game, const core::Clock& clock);
 	};
 } // namespace engine::application
