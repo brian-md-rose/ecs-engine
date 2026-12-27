@@ -641,6 +641,7 @@ namespace engine::core
 		sealKey = subKeys.seal;
 		// The index's tag covers the header as stored, with the index checksum as zero.
 		ByteBuffer associated = header;
+		// The header is kPackHeaderBytes long (checked above); the bound only keeps GCC 15 from warning (-Warray-bounds).
 		for (std::size_t i = 40; i < 44 && i < associated.size(); ++i) associated[i] = 0;
 		ByteBuffer index;
 		if (!Unseal(subKeys.seal, associated, stored, index))

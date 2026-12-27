@@ -34,6 +34,7 @@ cmake "${args[@]}"
 if [ "$encrypt" = 1 ]; then
     cmake --build "$build" --target engine_pack
     packer="$(find "$build" -name engine_pack -type f | head -n 1)"
+    [ -x "$packer" ] || { echo "error: engine_pack was not built" >&2; exit 1; }
     if [ ! -f "$keyfile" ]; then
         "$packer" --make-key "$keyfile"
         echo "made key file $keyfile: back it up and keep it out of git"
