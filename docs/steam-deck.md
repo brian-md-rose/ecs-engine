@@ -37,3 +37,10 @@ screen it scales 2x with bars above and below.
 Checked in CI: the Linux build, the tests, the packed game starting and rendering a frame. Not checked yet, and
 needing a real Deck: gamepad play and prompts (the Deck's pad shows Steam Deck labels), sound, text size at 800p,
 sleep and wake, frame rate.
+
+## No Linux machine?
+
+Each CI run of a pull request (and of `main`) uploads `tangle-run-linux`, the `tar.gz` from the `linux-package` job
+(GitHub, *Actions*, the run, *Artifacts*; kept 14 days). It uses a key made for that run, so it is for trying the game
+only. On Windows, WSL (`wsl --install`, then the steps above inside Ubuntu) is the other route. A shipped game builds
+its own package from its own repo with its own key.

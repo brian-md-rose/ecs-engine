@@ -183,3 +183,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/shots"
           build/linux-package/tangle-run/tangle-run --screenshot-after-updates 30 --screenshot-dir "$RUNNER_TEMP/shots"
           ls "$RUNNER_TEMP"/shots/*.png
+      # A download for trying the build on a Steam Deck without a Linux machine. The key is made fresh for this run
+      # (not Brian's real key), so the package is a test build only; ship builds from the game's own repo.
+      - name: Upload the package
+        uses: actions/upload-artifact@v4
+        with:
+          name: tangle-run-linux
+          path: build/linux-package/tangle-run.tar.gz
+          retention-days: 14
