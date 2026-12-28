@@ -9,6 +9,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-28
+
 ### Added
 - **Linux package script** (`scripts/package-linux.sh`, [docs/steam-deck.md](docs/steam-deck.md)): builds Tangle Run for Linux and the Steam Deck with an encrypted `assets.pak` into a folder and `.tar.gz`. CI runs it and starts the packed game headless.
 - **Prefab overrides in the Inspector** (editor): an entity in a prefab copy shows which fields, components and removed components differ from the prefab version the copy remembers (overridden fields in blue with *revert*, *remove*, *restore* and *revert all*). `editor::FindOverrides`, `RevertOverride` and `PrefabOverrides` are new, and `PanelState` gets `prefabOverrides` and `revertOverride` hooks (null by default).
@@ -499,7 +501,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...v0.23.0
 [0.22.1]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.0...v0.22.1
