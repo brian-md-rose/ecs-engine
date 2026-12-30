@@ -309,3 +309,18 @@ TEST_CASE("cornerSlip slides a rising body past the edge of a ceiling", "[collis
 		CHECK_FALSE(Blocked(body.box, sceneWalled));
 	}
 }
+
+TEST_CASE("cornerSlip does not hop over a thin wall", "[collision][mover]")
+{
+	// The ceiling corner is 4 pixels to the left, but a 2 pixel pillar stands in the way at x 20..22.
+	const std::vector<Solid> solids{{{30, 20, 40, 10}, false}, {{21, 30, 2, 10}, false}};
+	const Scene scene{nullptr, solids, nullptr};
+	MoveOptions options;
+	options.cornerSlip = 8;
+	options.cornerSlipFirst = -1;
+	Body body{{24, 30, 10, 10}};
+	const Contacts contacts = MoveY(body, -3.0F, scene, options);
+	// Left is closed by the pillar (landing at x 20 would hop over it) and right is too far, so it stays stuck.
+	CHECK(contacts.up);
+	CHECK(body.box.x == 24);
+}

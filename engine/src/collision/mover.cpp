@@ -49,16 +49,25 @@ namespace engine::collision
 		}
 
 		// A body rising with its head blocked: the fewest pixels sideways (the preferred side first, then the other)
-		// that leave it free and let it rise one more pixel. Moves the body sideways and returns true if there is one.
+		// that leave it free and let it rise one more pixel. The body moves a pixel at a time like everywhere else, so
+		// a side is closed once a pixel of the way is blocked and it never hops over a thin wall. Moves the body
+		// sideways and returns true if there is a way.
 		bool SlipPastCorner(Body& body, const Scene& scene, const MoveOptions& options) noexcept
 		{
 			const int first = options.cornerSlipFirst < 0 ? -1 : 1;
-			for (int shift = 1; shift <= options.cornerSlip; ++shift)
+			bool open[2] = {true, true}; // [0] the preferred side, [1] the other
+			for (int shift = 1; shift <= options.cornerSlip && (open[0] || open[1]); ++shift)
 			{
-				for (const int side : {first, -first})
+				for (int index = 0; index < 2; ++index)
 				{
-					const PixelBox beside = body.box.Moved(side * shift, 0);
-					if (!Blocked(beside, scene) && !Blocked(beside.Moved(0, -1), scene))
+					if (!open[index]) continue;
+					const PixelBox beside = body.box.Moved((index == 0 ? first : -first) * shift, 0);
+					if (Blocked(beside, scene))
+					{
+						open[index] = false;
+						continue;
+					}
+					if (!Blocked(beside.Moved(0, -1), scene))
 					{
 						body.box = beside;
 						return true;
