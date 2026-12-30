@@ -205,9 +205,9 @@ namespace engine::graphics
 			}
 			if (runTexture == nullptr)
 			{
-				if (ownTexture && run.texture != lastMissingTexture)
+				if (ownTexture && std::ranges::find(missingTextures, run.texture) == missingTextures.end())
 				{
-					lastMissingTexture = run.texture; // say so once, not every frame
+					missingTextures.push_back(run.texture); // say so once per texture, not every frame
 					SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "A textured quad uses texture %u, which no longer exists", run.texture);
 				}
 				continue;
