@@ -85,6 +85,11 @@ namespace engine::input
 	// to suit a pixel font.
 	[[nodiscard]] std::string_view PadButtonLabel(PadFamily family, PadButton button) noexcept;
 
+	// What to draw for a trigger on a pad of the given family: "LT" and "RT" on an Xbox pad, "L2" and "R2" on a
+	// PlayStation pad, Steam Deck and unknown pad, "ZL" and "ZR" on a Switch pad. Upper case. Empty for an axis
+	// that is not a trigger.
+	[[nodiscard]] std::string_view PadTriggerLabel(PadFamily family, PadAxis axis) noexcept;
+
 	// True for a Steam Deck's built-in controller, by USB ids (Valve 0x28de, product 0x1205) or by a name that
 	// has "Steam Deck" in it; SDL reports it as a generic pad.
 	[[nodiscard]] bool IsSteamDeck(std::string_view name, std::uint16_t vendor, std::uint16_t product) noexcept;

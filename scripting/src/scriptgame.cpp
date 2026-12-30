@@ -30,7 +30,8 @@ namespace engine::scripting
 			static const std::pair<const char*, Ease> table[] = {
 			    {"Linear", Ease::Linear},     {"InQuad", Ease::InQuad},       {"OutQuad", Ease::OutQuad},
 			    {"InOutQuad", Ease::InOutQuad}, {"InCubic", Ease::InCubic},   {"OutCubic", Ease::OutCubic},
-			    {"InOutCubic", Ease::InOutCubic}, {"OutBack", Ease::OutBack}, {"OutBounce", Ease::OutBounce}};
+			    {"InOutCubic", Ease::InOutCubic}, {"OutBack", Ease::OutBack}, {"OutBounce", Ease::OutBounce},
+			    {"Smooth", Ease::Smooth}};
 			for (const auto& [text, ease] : table)
 				if (name == text) return ease;
 			return std::nullopt;
@@ -192,7 +193,7 @@ namespace engine::scripting
 
 		// Tween: each call runs on its own, side by side with the others, and moves on every fixed update. An
 		// entity destroyed meanwhile ends its tween. Ease is a name: Linear, InQuad, OutQuad, InOutQuad, InCubic,
-		// OutCubic, InOutCubic, OutBack or OutBounce.
+		// OutCubic, InOutCubic, OutBack, OutBounce or Smooth.
 		sol::table tween = lua.create_table();
 		auto start = [this](auto&& build, const sol::optional<std::string>& easeName, double seconds) -> bool
 		{
