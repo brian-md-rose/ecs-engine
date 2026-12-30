@@ -1,6 +1,7 @@
 #include "collision/shapes.hpp"
 
 #include <algorithm>
+#include <utility>
 #include <limits>
 
 namespace engine::collision
@@ -64,5 +65,27 @@ namespace engine::collision
 			hit.normalY = dy > 0.0F ? -1 : 1;
 		}
 		return hit;
+	}
+
+	SegmentHit SegmentVsBox(float x0, float y0, float x1, float y1, const Box& box) noexcept
+	{
+		// The range of the segment (0 to 1) strictly inside the box on each axis; the segment is inside where they meet.
+		float entry = 0.0F;
+		float exit = 1.0F;
+		const auto clip = [&](float start, float delta, float low, float high) noexcept
+		{
+			if (delta == 0.0F) return start > low && start < high;
+			float first = (low - start) / delta;
+			float last = (high - start) / delta;
+			if (first > last) std::swap(first, last);
+			entry = std::max(entry, first);
+			exit = std::min(exit, last);
+			return true;
+		};
+		if (!clip(x0, x1 - x0, box.x, box.Right()) || !clip(y0, y1 - y0, box.y, box.Bottom())) return {};
+		// A single shared point (entry == exit) is a touch, not a crossing, unless the segment is a point inside.
+		const bool point = x0 == x1 && y0 == y1;
+		if (!point && entry >= exit) return {};
+		return {true, entry};
 	}
 } // namespace engine::collision
