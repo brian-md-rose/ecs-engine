@@ -42,6 +42,7 @@ namespace engine::graphics
 		bool hasFont = false;
 		TextureId texture = kNoTexture;
 		bool uploadPending = false;
+		TextureId lastMissingTexture = kNoTexture; // the last destroyed texture a quad named, so the warning is not repeated
 		TextureId silhouetteTexture = kNoTexture; // made the first time a Flat sprite is drawn
 		TextureId outlineTexture = kNoTexture;    // likewise for Outline
 		Color tint{255, 255, 255};

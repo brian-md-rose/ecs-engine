@@ -192,21 +192,26 @@ namespace engine::graphics
 			SDL_Texture* runTexture = handle;
 			const bool ownTexture = run.texture != kNoTexture;
 			if (ownTexture) runTexture = renderer.GetTextureHandle(run.texture);
-			if (ownTexture)
-			{
-				// The game's own texture: drawn as it is (Flat and Outline apply to the atlas only).
-			}
-			else if (run.look == SpriteLook::Flat)
+			// The game's own texture is drawn as it is (Flat and Outline apply to the atlas only).
+			if (!ownTexture && run.look == SpriteLook::Flat)
 			{
 				if (silhouetteTexture == kNoTexture) silhouetteTexture = renderer.CreateTexture(detail::SilhouetteOf(atlas.image));
 				runTexture = renderer.GetTextureHandle(silhouetteTexture);
 			}
-			else if (run.look == SpriteLook::Outline)
+			else if (!ownTexture && run.look == SpriteLook::Outline)
 			{
 				if (outlineTexture == kNoTexture) outlineTexture = renderer.CreateTexture(detail::OutlineOf(atlas.image));
 				runTexture = renderer.GetTextureHandle(outlineTexture);
 			}
-			if (runTexture == nullptr) continue;
+			if (runTexture == nullptr)
+			{
+				if (ownTexture && run.texture != lastMissingTexture)
+				{
+					lastMissingTexture = run.texture; // say so once, not every frame
+					SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "A textured quad uses texture %u, which no longer exists", run.texture);
+				}
+				continue;
+			}
 			if (!SDL_SetTextureBlendMode(runTexture, run.blend == BlendMode::Additive ? SDL_BLENDMODE_ADD : SDL_BLENDMODE_BLEND))
 			{
 				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetTextureBlendMode failed: %s", SDL_GetError());
