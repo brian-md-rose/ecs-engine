@@ -1273,7 +1273,7 @@ namespace engine::editor
 					Perform(action, name);
 				}
 				ImGui::SameLine();
-				if (ImGui::Button("Cancel"))
+				if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape))
 				{
 					dialog = Dialog::None;
 					pendingAction = Action::None;
@@ -1311,11 +1311,12 @@ namespace engine::editor
 			if (ImGui::BeginPopupModal("Save prefab", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 			{
 				ImGui::TextUnformatted("Saves the selected entity and everything under it.");
-				ImGui::InputText("name", &prefabName);
+				if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+				const bool enter = ImGui::InputText("name", &prefabName, ImGuiInputTextFlags_EnterReturnsTrue);
 				if (!message.empty()) ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.3F, 1.0F), "%s", message.c_str());
-				const bool save = ImGui::Button("Save");
+				const bool save = ImGui::Button("Save") || enter;
 				ImGui::SameLine();
-				const bool cancel = ImGui::Button("Cancel");
+				const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
 				if (save && SavePrefabAs(prefabName))
 				{
 					dialog = Dialog::None;
@@ -1348,7 +1349,7 @@ namespace engine::editor
 					anything = anything || update.updated + update.partial > 0;
 				const bool update = anything && ImGui::Button("Update");
 				if (anything) ImGui::SameLine();
-				const bool cancel = ImGui::Button(anything ? "Cancel" : "Close");
+				const bool cancel = ImGui::Button(anything ? "Cancel" : "Close") || ImGui::IsKeyPressed(ImGuiKey_Escape);
 				if (update)
 				{
 					const auto done = UpdateCopiesInSceneFiles(EnsureTypes(edit->world), config.sceneFolder,
@@ -1379,10 +1380,11 @@ namespace engine::editor
 			openDialog = false;
 			if (ImGui::BeginPopupModal("Save scene as", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
 			{
-				ImGui::InputText("file name", &saveAsName);
-				const bool save = ImGui::Button("Save");
+				if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+				const bool enter = ImGui::InputText("file name", &saveAsName, ImGuiInputTextFlags_EnterReturnsTrue);
+				const bool save = ImGui::Button("Save") || enter;
 				ImGui::SameLine();
-				const bool cancel = ImGui::Button("Cancel");
+				const bool cancel = ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape);
 				if (save && SaveSceneAs(saveAsName))
 				{
 					dialog = Dialog::None;
