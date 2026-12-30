@@ -1,6 +1,7 @@
 #include "collision/mover.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace engine::collision
@@ -55,7 +56,7 @@ namespace engine::collision
 		bool SlipPastCorner(Body& body, const Scene& scene, const MoveOptions& options) noexcept
 		{
 			const int first = options.cornerSlipFirst < 0 ? -1 : 1;
-			bool open[2] = {true, true}; // [0] the preferred side, [1] the other
+			std::array<bool, 2> open{{true, true}}; // [0] the preferred side, [1] the other
 			for (int shift = 1; shift <= options.cornerSlip && (open[0] || open[1]); ++shift)
 			{
 				for (int index = 0; index < 2; ++index)
