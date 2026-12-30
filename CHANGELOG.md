@@ -10,11 +10,15 @@ fragment files (see [changelog.d/README.md](changelog.d/README.md)); the release
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-30
+
 ### Added
 - **Text field editing** (`input::TextField`, Provisional): one line of text with a byte limit, typing from `Input::typed`, whole-character Backspace with key repeat, no drawing.
 - **`Ease::Smooth`** (smoothstep, `3t^2 - 2t^3`) in `sequence/easing.hpp`, also available as `"Smooth"` in Lua `Tween`. Added after the existing eases, so their values do not change.
 - **`input::PadTriggerLabel(family, axis)`**: the label for a trigger (`LT`/`RT`, `L2`/`R2`, `ZL`/`ZR`), which `PadButtonLabel` has no entry for.
 - **Segment against box test** (`collision::SegmentVsBox`, Provisional): whether a line segment passes through the inside of a box and how far along it first does. A touch of an edge or corner is not a hit, like `Overlaps`.
+- **Corner slip for rising bodies** (`collision::MoveOptions::cornerSlip`, `cornerSlipFirst`, Provisional): `MoveY` can slide a rising body whose head catches a ceiling corner sideways by the fewest pixels that let it keep rising. Off by default (0), so existing callers move as before.
+- **Textured quads with free corners from your own texture** (Provisional): `DrawList::AddTexturedQuad(QuadTexture, corners, source, tint, layer, depth)` draws part of a texture the game made, with its four corners placed freely, sorted by layer and depth with everything else. `DrawBatch::Run` has a new `texture` and a new run starts when it changes; `Renderer2D` draws the run from that texture. `Renderer::CreateTexture` takes a `TextureFilter` (`Nearest`, the default, or `Linear`). `TextureId` moved to the new `graphics/textureid.hpp` (still reached through `graphics/renderer.hpp`).
 
 ## [0.25.0] - 2026-12-28
 
@@ -508,7 +512,8 @@ SDL3 window, input and audio, batched 2D renderer, and debug panel.
   the game, tests and benchmarks are not built when the engine is a subproject.
 - Release workflow that publishes a GitHub release when a `vX.Y.Z` tag is pushed.
 
-[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/brian-md-rose/ecs-engine/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/brian-md-rose/ecs-engine/compare/v0.22.1...v0.23.0
