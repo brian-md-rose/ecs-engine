@@ -69,6 +69,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `save/worldstate.hpp` | Provisional | New after v0.21. `WorldState`: flags and per-room changes across unloads. |
 | `maps/portals.hpp` | Provisional | New after v0.21. Free-movement doors (`Portal`, `FreeSpawn`). |
 | `graphics/roomzone.hpp` | Provisional | New after v0.21. `RoomZone` component and `BuildCameraZones`. |
+| `input/textfield.hpp` | Provisional | New after v0.25. `TextField`: typing and repeating Backspace on one line of text; the rest of `input/` stays Stable. |
 | `sequence/`, `tilemap/`, `ui/`, `data/`, `save/` | Stable | |
 | `application/application.hpp`, `scheduledgame.hpp` | Stable | |
 | `application/editorhost.hpp` | Provisional | A seam for `engine::editor`, not for games. |
