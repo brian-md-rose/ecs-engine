@@ -19,6 +19,10 @@ Everything is in `engine::collision` (headers `collision/shapes.hpp` and `collis
 
 `Sweep(moving, dx, dy, target)` moves a box along a path and returns the first contact: `hit`, `time` (0 to 1 along the move) and the side hit as `normalX`/`normalY` (the normal points out of the target: landing on a floor gives `normalY = -1`). Because it tests the whole path, a fast body cannot tunnel through a thin wall. A box resting on a floor and pushed into it hits at time 0; one sliding along it, or moving away, does not hit. A box already overlapping the target hits at time 0 with a zero normal.
 
+## Segment against a box
+
+`SegmentVsBox(x0, y0, x1, y1, box)` says whether a line segment passes through the inside of a box, and how far along it (`time`, 0 to 1) it first does. Like `Overlaps`, a touch is not a hit: a segment that only ends on an edge or corner, or runs along an edge, misses. One wholly inside hits at time 0, and a zero-length segment is a point. Use it for sight lines, ropes and hit-scan shots; it takes no scene, so loop over the boxes you care about.
+
 ## Pair queries
 
 `Item{shape, layer, id}` is one collider: its shape, its layer bit and the caller's own id (an entity id or a slot).
