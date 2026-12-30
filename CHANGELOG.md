@@ -9,6 +9,10 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **`Ease::Smooth`** (smoothstep, `3t² - 2t³`) in `sequence/easing.hpp`, also available as `"Smooth"` in Lua `Tween`. Added after the existing eases, so their values do not change.
+- **`input::PadTriggerLabel(family, axis)`**: the label for a trigger (`LT`/`RT`, `L2`/`R2`, `ZL`/`ZR`), which `PadButtonLabel` has no entry for.
+
 ## [0.25.0] - 2026-12-28
 
 ### Added
