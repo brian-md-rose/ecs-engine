@@ -201,6 +201,11 @@ TEST_CASE("SegmentVsBox reports where a segment enters a box", "[collision][segm
 		CHECK_FALSE(SegmentVsBox(0, 0, 10, 10, box).hit);    // ends on the corner
 		CHECK_FALSE(SegmentVsBox(0, 20, 20, 0, box).hit);    // only touches the corner at (10, 10)
 	}
+	SECTION("clipping a corner by a little still hits")
+	{
+		CHECK(SegmentVsBox(0, 22, 22, 0, box).hit); // x + y = 22 cuts the top-left corner by a little
+		CHECK_FALSE(SegmentVsBox(0, 20, 20, 0, box).hit); // x + y = 20 passes through the corner point only
+	}
 	SECTION("parallel to a side, outside and inside the box")
 	{
 		CHECK_FALSE(SegmentVsBox(15, 0, 15, 5, box).hit);
