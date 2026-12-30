@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Text field editing** (`input::TextField`, Provisional): one line of text with a byte limit, typing from `Input::typed`, whole-character Backspace with key repeat, no drawing.
+
 ## [0.25.0] - 2026-12-28
 
 ### Added
