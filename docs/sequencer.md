@@ -50,7 +50,7 @@ Add a run condition if it should stop while paused.
 ## Easing
 
 `Ease`: `Linear`, `InQuad`, `OutQuad`, `InOutQuad`, `InCubic`, `OutCubic`, `InOutCubic`, `OutBack` (overshoots a
-little before settling), `OutBounce` and `Smooth` (smoothstep, `3t² - 2t³`). `ApplyEase(ease, t)` and `EaseBetween(from, to, t, ease)` are plain
+little before settling), `OutBounce` and `Smooth` (smoothstep, `3t^2 - 2t^3`). `ApplyEase(ease, t)` and `EaseBetween(from, to, t, ease)` are plain
 functions, handy outside a sequence too. Every ease is exactly 0 at the start and exactly 1 at the end.
 
 ## Moving entities

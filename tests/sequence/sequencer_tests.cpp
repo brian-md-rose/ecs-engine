@@ -42,7 +42,7 @@ TEST_CASE("Easings have the shapes their names say", "[sequence][easing]")
 	CHECK_THAT(sequence::ApplyEase(Ease::InOutCubic, 0.5f), WithinAbs(0.5, 1e-6));
 	CHECK(sequence::ApplyEase(Ease::OutBack, 0.8f) > 1.0f); // overshoots before settling
 	CHECK_THAT(sequence::ApplyEase(Ease::Smooth, 0.5f), WithinAbs(0.5, 1e-6));
-	CHECK_THAT(sequence::ApplyEase(Ease::Smooth, 0.25f), WithinAbs(0.15625, 1e-6)); // 3t² - 2t³
+	CHECK_THAT(sequence::ApplyEase(Ease::Smooth, 0.25f), WithinAbs(0.15625, 1e-6)); // 3t^2 - 2t^3
 	CHECK(sequence::ApplyEase(Ease::Smooth, 0.1f) < 0.1f);                             // gentle start
 	CHECK_THAT(sequence::EaseBetween(10.0f, 20.0f, 0.5f), WithinAbs(15.0, 1e-5));
 	CHECK_THAT(sequence::EaseBetween(20.0f, 10.0f, 0.5f), WithinAbs(15.0, 1e-5));

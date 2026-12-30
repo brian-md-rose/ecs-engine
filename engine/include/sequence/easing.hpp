@@ -5,7 +5,8 @@
 namespace engine::sequence
 {
 	// How a tween moves between its two values. Linear is a steady pace; In starts slow, Out ends slow, InOut does
-	// both. OutBack overshoots a little before settling, OutBounce lands with a few bounces, and Smooth (smoothstep, 3t² − 2t³) eases both ends gently.
+	// both. OutBack overshoots a little before settling, OutBounce lands with a few bounces, and Smooth (smoothstep,
+	// 3t^2 - 2t^3) eases both ends gently.
 	enum class Ease : std::uint8_t
 	{
 		Linear,
