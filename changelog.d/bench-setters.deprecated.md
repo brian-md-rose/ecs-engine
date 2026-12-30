@@ -1,0 +1,2 @@
+- **`Application::SetBenchFrames` and `SetFrameCsv`** are deprecated and will be removed after the next release. Nothing in the engine calls them;
+  `Application::SetBenchArgs(core::ParseBenchArgs(argc, argv))` sets the same two things from `--bench-frames` and `--frame-csv`.
