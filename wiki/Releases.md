@@ -15,7 +15,7 @@ Semantic Versioning, released as `vX.Y.Z` git tags. While the major version is 0
 
 ## Cutting a release
 
-1. Move `[Unreleased]` in `CHANGELOG.md` under a new version heading and update the compare links.
+1. Run `scripts/collect-changelog.sh x.y.z`: it moves the fragments in `changelog.d/` (and any `[Unreleased]` entries) under a new version heading in `CHANGELOG.md` and updates the compare links.
 2. Set `VERSION x.y.z` in the top-level `CMakeLists.txt`.
 3. PR, CI green, merge to `main`.
 4. Tag the merge commit and push: `git tag -a vx.y.z -m "vx.y.z" && git push origin vx.y.z` (Windows: `scripts/release.bat x.y.z`).
