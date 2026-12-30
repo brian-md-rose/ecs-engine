@@ -54,6 +54,7 @@ namespace game
 	inline constexpr float kReadySeconds = 2.0f;
 	inline constexpr float kDyingSeconds = 1.5f;
 	inline constexpr float kLevelTransitionSeconds = 2.5f;
+	inline constexpr float kFruitSpawnInterval = 3.0f;
 	inline constexpr int kStartingLives = 3; // until the options say otherwise
 
 	// Resource: the game in progress.

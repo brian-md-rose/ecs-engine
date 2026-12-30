@@ -36,6 +36,10 @@ namespace game
 	// The pellets and power pellets of SpawnMaze alone, each also with an OnTile: creates the
 	// entities and records their components in commands, so systems and event handlers can
 	// put the pellets back when a level restarts.
+	// One fruit on tile, with an OnTile like a pellet; the player eats it by entering the tile.
+	void SpawnFruit(engine::ecs::Registry& registry, engine::ecs::CommandBuffer& commands,
+	                engine::graphics::Position origin, const SpriteClips& clips, TilePosition tile);
+
 	void SpawnPellets(engine::ecs::Registry& registry, engine::ecs::CommandBuffer& commands, const TileMap& map,
 	                  engine::graphics::Position origin, const SpriteClips& clips);
 

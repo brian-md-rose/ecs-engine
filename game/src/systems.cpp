@@ -1,6 +1,7 @@
 #include "systems.hpp"
 
 #include <cstdint>
+#include <vector>
 
 #include "assets.hpp"
 #include "components.hpp"
@@ -92,6 +93,10 @@ namespace game
 			{
 				world.commands.Destroy(entity);
 			});
+			world.registry.Each<Fruit>([&world](Entity entity, const Fruit&)
+			{
+				world.commands.Destroy(entity);
+			});
 			world.registry.Each<PowerPellet>([&world](Entity entity, const PowerPellet&)
 			{
 				world.commands.Destroy(entity);
@@ -121,6 +126,7 @@ namespace game
 	{
 		world.resources.Get<GameFlow>() = GameFlow{.lives = world.resources.Get<Settings>().lives};
 		world.resources.Get<Score>().points = 0;
+		world.resources.Get<FruitSpawnTimer>().seconds = 0.0f;
 	}
 
 	void EndGame(World& world)
@@ -140,7 +146,58 @@ namespace game
 	{
 		const auto& maze = world.resources.Get<TileMap>();
 		DestroyPellets(world);
+		world.resources.Get<FruitSpawnTimer>().seconds = 0.0f;
 		SpawnPellets(world.registry, world.commands, maze, MazeOrigin(maze), world.resources.Get<SpriteClips>());
+	}
+
+	void SpawnFruit(World& world)
+	{
+		const auto& maze = world.resources.Get<TileMap>();
+		engine::ecs::Registry& registry = world.registry;
+
+		// One fruit at a time: wait until the last is eaten.
+		bool fruitOnBoard = false;
+		registry.Each<Fruit>([&fruitOnBoard](Entity, const Fruit&)
+		{
+			fruitOnBoard = true;
+		});
+		if (fruitOnBoard) return;
+
+		// Empty: floor (not wall, door, tunnel or the enemy house) with no pellet, fruit, player or enemy on it.
+		std::vector<TilePosition> candidates;
+		for (std::size_t row = 0; row < maze.Height(); ++row)
+		{
+			for (std::size_t column = 0; column < maze.Width(); ++column)
+			{
+				const TilePosition tile{.column = column, .row = row};
+				const Tile kind = maze.At(tile);
+				if (kind == Tile::Wall || kind == Tile::Door || kind == Tile::Tunnel || kind == Tile::EnemySpawn)
+					continue;
+				candidates.push_back(tile);
+			}
+		}
+		const auto occupy = [&candidates](TilePosition tile)
+		{
+			std::erase(candidates, tile);
+		};
+		registry.Each<Pellet, OnTile>([&](Entity, const Pellet&, const OnTile& on)
+		{
+			occupy(on.tile);
+		});
+		registry.Each<PowerPellet, OnTile>([&](Entity, const PowerPellet&, const OnTile& on)
+		{
+			occupy(on.tile);
+		});
+		registry.Each<GridMover>([&](Entity, const GridMover& mover)
+		{
+			occupy(mover.tile);
+		});
+		if (candidates.empty()) return;
+
+		// candidates is in row-major order, so the pick depends only on the seed and the game state.
+		engine::core::Random& random = world.resources.Get<FruitSpawnTimer>().random;
+		const TilePosition tile = candidates[static_cast<std::size_t>(random.Range(0, static_cast<int>(candidates.size()) - 1))];
+		SpawnFruit(registry, world.commands, MazeOrigin(maze), world.resources.Get<SpriteClips>(), tile);
 	}
 
 	void SpawnGameWorld(World& world)
@@ -210,6 +267,18 @@ namespace game
 		}
 	}
 
+	void FruitSpawnTimerSystem(World& world, const FrameContext& context)
+	{
+		FruitSpawnTimer& timer = world.resources.Get<FruitSpawnTimer>();
+		timer.seconds += static_cast<float>(context.dt);
+
+		if (timer.seconds > kFruitSpawnInterval)
+		{
+			timer.seconds = 0;
+			SpawnFruit(world);
+		}
+	}
+
 	void RoundTimerSystem(World& world, const FrameContext& context)
 	{
 		GameFlow& flow = world.resources.Get<GameFlow>();
@@ -275,6 +344,12 @@ namespace game
 				if (on.tile != player.tile) return;
 				world.commands.Destroy(pellet);
 				world.events.Publish(PowerPelletEaten{.tile = on.tile});
+			});
+			registry.Each<Fruit, OnTile>([&](Entity fruit, const Fruit&, const OnTile& on)
+			{
+				if (on.tile != player.tile) return;
+				world.commands.Destroy(fruit);
+				world.events.Publish(FruitEaten{.tile = on.tile});
 			});
 			registry.Each<Enemy, GridMover>([&](Entity enemy, const Enemy&, const GridMover& mover)
 			{

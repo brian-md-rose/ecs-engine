@@ -169,6 +169,7 @@ namespace game
 		clips.returning = sprites.Get("returning", kReturningFrameSeconds);
 		clips.pellet = sprites.Get("pellet", 0.0f);
 		clips.powerPellet = sprites.Get("power_pellet", kPowerPelletFrameSeconds);
+		clips.fruit = sprites.Get("fruit", 0.0f);
 		clips.door = sprites.Get("door", 0.0f);
 		clips.panel = sprites.Get("panel", 0.0f);
 		clips.button = sprites.Get("button", 0.0f);

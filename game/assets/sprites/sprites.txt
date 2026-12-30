@@ -170,6 +170,19 @@ sprite power_pellet 8 8 2
 ...pp...........
 ................
 
+# The fruit that turns up on an empty tile: a pair of cherries.
+color m 150 100 50
+
+sprite fruit 8 8
+....gg..
+...g.m..
+..g..m..
+..m..m..
+.rr.rr..
+rWrrrWrr
+rrrrrrrr
+.rr..rr.
+
 sprite door 8 8
 ........
 ........

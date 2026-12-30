@@ -204,3 +204,15 @@ TEST_CASE("The Game bindings ignore a stale or made-up enemy id", "[game][collis
 	CHECK(scripts.State().ExecuteString("Game.SendEnemyHome(-1)"));
 	f.Run(); // and the world is still fine
 }
+
+TEST_CASE("A fruit scores but does not count towards clearing the level", "[game][collision][fruit]")
+{
+	Fixture f;
+	f.Player(kHere);
+	const Entity fruit = f.Edible<game::Fruit>(kHere);
+
+	f.Run();
+	CHECK_FALSE(f.world.registry.IsAlive(fruit));
+	CHECK(f.Points() == game::kFruitPoints);
+	CHECK(f.Events().cleared == 0);
+}

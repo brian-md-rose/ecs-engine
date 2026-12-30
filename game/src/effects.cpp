@@ -58,6 +58,13 @@ namespace game
 			SparkBurst(world, at, kPelletSparks, {255, 230, 160, 255}, {255, 200, 80, 0}, 24.0f);
 	}
 
+	void OnFruitEatenEffects(World& world, const FruitEaten&)
+	{
+		Position at{};
+		if (PlayerTopLeft(world, at))
+			SparkBurst(world, at, kPelletSparks * 2, {255, 90, 90, 255}, {255, 200, 80, 0}, 32.0f);
+	}
+
 	void OnPowerPelletEatenEffects(World& world, const PowerPelletEaten&)
 	{
 		Position at{};

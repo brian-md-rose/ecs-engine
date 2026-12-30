@@ -178,6 +178,7 @@ namespace game
 		world.resources.Emplace<ScreenShake>();
 		world.resources.Emplace<engine::ecs::ParticleSettings>(); // up front: ParticleSystem may not add it while systems run
 		world.resources.Emplace<DifficultyTable>(assets.difficulty);
+		world.resources.Emplace<FruitSpawnTimer>();
 		auto& renderer2D = world.resources.Emplace<engine::graphics::Renderer2D>(
 		    engine::graphics::Camera{.logicalWidth = kLogicalWidth, .logicalHeight = kLogicalHeight});
 		renderer2D.SetAtlas(assets.atlas);
@@ -210,6 +211,7 @@ namespace game
 		scheduler.Add(Phase::Input, "Pause", PauseSystem, InState<Screen::Playing>);
 		scheduler.Add(Phase::Input, "GameState", GameStateSystem);
 		scheduler.Add(Phase::Update, "RoundTimer", RoundTimerSystem, InState<Pause::Running>);
+		scheduler.Add(Phase::Update, "FruitSpawnTimer", FruitSpawnTimerSystem, IsRoundLive);
 		scheduler.Add(Phase::Update, "LevelTransition", LevelTransitionSystem, InState<Screen::LevelTransition>);
 		scheduler.Add(Phase::Update, "PlayerInput", PlayerInputSystem, IsRoundLive);
 		scheduler.Add(Phase::Update, "EnemyMode", EnemyModeSystem, IsRoundLive);
@@ -244,10 +246,12 @@ namespace game
 		AddLuaRules(world, scheduler, assets.rules, assets.ai);
 		world.events.Subscribe<PelletEaten>(OnPelletEatenEffects);
 		world.events.Subscribe<PowerPelletEaten>(OnPowerPelletEatenEffects);
+		world.events.Subscribe<FruitEaten>(OnFruitEatenEffects);
 		world.events.Subscribe<EnemyEaten>(OnEnemyEatenEffects);
 		world.events.Subscribe<PlayerCaught>(OnPlayerCaughtEffects);
 		world.events.Subscribe<PelletEaten>(QueueSound<PelletEaten>);
 		world.events.Subscribe<PowerPelletEaten>(QueueSound<PowerPelletEaten>);
+		world.events.Subscribe<FruitEaten>(QueueSound<FruitEaten>);
 		world.events.Subscribe<EnemyEaten>(QueueSound<EnemyEaten>);
 		world.events.Subscribe<PlayerCaught>(QueueSound<PlayerCaught>);
 		world.events.Subscribe<LevelCleared>(QueueSound<LevelCleared>);

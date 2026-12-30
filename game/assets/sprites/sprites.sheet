@@ -12,6 +12,7 @@ sprite frightened_flash sprites/frightened_flash.png 8 8 2
 sprite returning sprites/returning.png 8 8 2
 sprite pellet sprites/pellet.png 8 8 1
 sprite power_pellet sprites/power_pellet.png 8 8 2
+sprite fruit sprites/fruit.png 8 8 1
 sprite door sprites/door.png 8 8 1
 sprite wall_core sprites/wall_core.png 8 8 1
 sprite wall_edge_up sprites/wall_edge_up.png 8 8 1
