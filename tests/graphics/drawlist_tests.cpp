@@ -385,3 +385,89 @@ TEST_CASE("An outline sprite can be stretched, sits at the atlas edge, or hangs 
 	CHECK(batch.Vertices()[6].position.x == 18.0f);
 	CHECK(batch.Vertices()[8].position.x == -9.0f);
 }
+
+TEST_CASE("A textured quad puts the texture's source rectangle on four free corners", "[graphics][drawlist][texturedquad]")
+{
+	Registry registry;
+	DrawList list;
+	const QuadTexture sheet{.id = 7, .width = 4096, .height = 2048};
+	// A diamond: top-left, top-right, bottom-right, bottom-left of the source land on these.
+	list.AddTexturedQuad(sheet, {Position{50.0f, 10.0f}, {70.0f, 30.0f}, {50.0f, 50.0f}, {30.0f, 30.0f}},
+	                     {.x = 1024, .y = 512, .width = 512, .height = 256}, {10, 20, 30, 128}, 3);
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 1);
+	REQUIRE(batch.Vertices().size() == 4);
+
+	// Corner order and their coordinates in the texture's own size, not the atlas's.
+	CHECK(batch.Vertices()[0].position.x == 50.0f);
+	CHECK(batch.Vertices()[0].position.y == 10.0f);
+	CHECK(batch.Vertices()[2].position.y == 50.0f);
+	CHECK(batch.Vertices()[3].position.x == 30.0f);
+	CHECK(batch.Vertices()[0].uv.x == 0.25f);
+	CHECK(batch.Vertices()[0].uv.y == 0.25f);
+	CHECK(batch.Vertices()[1].uv.x == 0.375f);
+	CHECK(batch.Vertices()[2].uv.y == 0.375f);
+	CHECK(batch.Vertices()[3].uv.x == 0.25f);
+	CHECK(batch.Vertices()[0].color.b == 30);
+	CHECK(batch.Vertices()[0].color.a == 128);
+	REQUIRE(batch.Runs().size() == 1);
+	CHECK(batch.Runs()[0].texture == 7);
+	CHECK(batch.Indices().size() == 6);
+}
+
+TEST_CASE("A textured quad does not need an atlas", "[graphics][drawlist][texturedquad]")
+{
+	Registry registry;
+	DrawList list;
+	list.AddTexturedQuad({.id = 2, .width = 64, .height = 64}, {Position{0.0f, 0.0f}, {8.0f, 0.0f}, {8.0f, 8.0f}, {0.0f, 8.0f}},
+	                     {.x = 0, .y = 0, .width = 64, .height = 64});
+	DrawBatch batch;
+	batch.Build(registry, BatchSettings{.camera = kScreen, .screen = &list});
+	CHECK(batch.ItemCount() == 1);
+	CHECK(batch.Runs().size() == 1);
+}
+
+TEST_CASE("The run changes with the texture, in layer order", "[graphics][drawlist][texturedquad]")
+{
+	Registry registry;
+	DrawList list;
+	const std::array<Position, 4> box{Position{0.0f, 0.0f}, {4.0f, 0.0f}, {4.0f, 4.0f}, {0.0f, 4.0f}};
+	const PixelRect whole{.x = 0, .y = 0, .width = 16, .height = 16};
+	// Added out of order: texture 1 on layers 0 and 2, texture 2 and a plain rectangle on layer 1.
+	list.AddTexturedQuad({.id = 1, .width = 16, .height = 16}, box, whole, {}, 2);
+	list.AddTexturedQuad({.id = 2, .width = 16, .height = 16}, box, whole, {}, 1);
+	list.AddRect({10.0f, 10.0f}, 4, 4, {1, 2, 3}, 1);
+	list.AddTexturedQuad({.id = 1, .width = 16, .height = 16}, box, whole, {}, 0);
+	list.AddTexturedQuad({.id = 1, .width = 16, .height = 16}, box, whole, {}, 0); // joins the run before it
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.Runs().size() == 4);
+	CHECK(batch.Runs()[0].texture == 1);
+	CHECK(batch.Runs()[0].indexCount == 12); // the two on layer 0
+	CHECK(batch.Runs()[1].texture == 2);     // layer 1 keeps the order added: the textured quad, then the rectangle
+	CHECK(batch.Runs()[2].texture == 0);     // the rectangle samples the atlas
+	CHECK(batch.Runs()[3].texture == 1);
+}
+
+TEST_CASE("A textured quad is clipped, culled and ignored when empty", "[graphics][drawlist][texturedquad]")
+{
+	Registry registry;
+	DrawList list;
+	const QuadTexture sheet{.id = 3, .width = 32, .height = 32};
+	const PixelRect whole{.x = 0, .y = 0, .width = 32, .height = 32};
+	list.AddTexturedQuad(sheet, {Position{-90.0f, -90.0f}, {-80.0f, -90.0f}, {-80.0f, -80.0f}, {-90.0f, -80.0f}},
+	                     whole); // off screen
+	list.AddTexturedQuad({}, {Position{0.0f, 0.0f}, {4.0f, 0.0f}, {4.0f, 4.0f}, {0.0f, 4.0f}}, whole); // no texture
+	list.AddTexturedQuad(sheet, {Position{0.0f, 0.0f}, {4.0f, 0.0f}, {4.0f, 4.0f}, {0.0f, 4.0f}},
+	                     {.x = 0, .y = 0, .width = 0, .height = 32}); // empty source
+	list.PushClip({.x = 0, .y = 0, .width = 8, .height = 8});
+	list.AddTexturedQuad(sheet, {Position{1.0f, 1.0f}, {5.0f, 1.0f}, {5.0f, 5.0f}, {1.0f, 5.0f}}, whole);
+	list.PopClip();
+	DrawBatch batch;
+	batch.Build(registry, Settings(list));
+	REQUIRE(batch.ItemCount() == 1);
+	REQUIRE(batch.Runs().size() == 1);
+	CHECK(batch.Runs()[0].clipped);
+	CHECK(batch.Runs()[0].texture == 3);
+}

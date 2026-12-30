@@ -5,6 +5,7 @@
 
 #include "graphics/display.hpp"
 #include "graphics/image.hpp"
+#include "graphics/textureid.hpp"
 
 // SDL types are only forward-declared here: SDL is linked PRIVATE to the engine, so its headers
 // are not visible to the game or tests. Only engine .cpp files include <SDL3/...>.
@@ -15,9 +16,14 @@ namespace engine::graphics
 {
 	class Window;
 
-	// Names a texture the Renderer owns. 0 (kNoTexture) is never a texture.
-	using TextureId = std::uint32_t;
-	inline constexpr TextureId kNoTexture = 0;
+	// How a texture is sampled when it is drawn bigger or smaller than its pixels. Nearest keeps pixels sharp (pixel art,
+	// the default); Linear blends neighbouring pixels (a picture that is turned or scaled freely).
+	enum class TextureFilter : std::uint8_t
+	{
+		Nearest,
+		Linear
+	};
+
 
 	// Owns the SDL renderer, and every texture made with it, for the lifetime of the object.
 	// Draws into a Window, which must outlive the Renderer (declare the Window first).
@@ -58,11 +64,11 @@ namespace engine::graphics
 		// For screen fades; draw it after everything else. Ignores the clip rectangle.
 		void FillScreen(std::uint8_t r, std::uint8_t g, std::uint8_t b, std::uint8_t a);
 
-		// Uploads image as a texture with alpha blending. It is sampled nearest-neighbour, so
+		// Uploads image as a texture with alpha blending. By default it is sampled nearest-neighbour, so
 		// its pixels stay sharp when the logical resolution is scaled up to the window. Returns
 		// kNoTexture if it couldn't be created (the reason is logged). The texture lives until
 		// DestroyTexture or the Renderer's end, whichever comes first.
-		[[nodiscard]] TextureId CreateTexture(const Image& image);
+		[[nodiscard]] TextureId CreateTexture(const Image& image, TextureFilter filter = TextureFilter::Nearest);
 		void DestroyTexture(TextureId texture);
 
 		// A texture that can be drawn into, width by height pixels, for drawing a picture off screen (the editor's

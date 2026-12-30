@@ -175,6 +175,24 @@ entities draw on the same layer, in the order added. Text needs the font and spr
 Use entities for what lives across frames (a character, a tile layer, an animated sprite) and the draw list for what is
 said again every frame.
 
+### A picture from a texture of your own, on four free corners
+
+`AddSprite` cuts from the atlas and can only draw a box. For a picture that turns, shears or shrinks freely (paper-cut
+pieces, a page turning), make a texture with `Renderer::CreateTexture(image, TextureFilter::Linear)` and draw it with
+`AddTexturedQuad`:
+
+```cpp
+const graphics::QuadTexture sheet{.id = sheetTexture, .width = 4096, .height = 2048};
+screen.AddTexturedQuad(sheet, {Position{50, 10}, {70, 30}, {50, 50}, {30, 30}},   // where the source's TL, TR, BR, BL land
+                       {.x = 1024, .y = 512, .width = 512, .height = 256},        // the part of the texture, in its pixels
+                       {255, 255, 255}, 3);                                       // tint, layer (and an optional depth)
+```
+
+It sorts by layer and depth with everything else, so it can sit between sprites and text; the batch starts a new run
+whenever the texture changes. `TextureFilter::Nearest` (the default) keeps pixels sharp, `Linear` blends them for turned
+or scaled pictures. The look options Flat and Outline apply to atlas sprites only; for a flat colour, make a white copy of
+the picture as its own texture and tint it. The corners are used as given, not snapped to pixels. Provisional.
+
 ## Keyboard focus
 
 Give things a `FocusOrder{order}` and Tab moves the `Focused` tag to the next, Shift+Tab to the previous, wrapping at

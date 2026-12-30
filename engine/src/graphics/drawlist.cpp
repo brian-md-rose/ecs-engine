@@ -55,6 +55,25 @@ namespace engine::graphics
 		items.push_back(std::move(item));
 	}
 
+	void DrawList::AddTexturedQuad(const QuadTexture& texture, const std::array<Position, 4>& corners, PixelRect source,
+	                               Color tint, std::uint8_t layer, float depth)
+	{
+		if (texture.id == kNoTexture || texture.width <= 0 || texture.height <= 0 || source.width <= 0 ||
+		    source.height <= 0)
+		{
+			return;
+		}
+		Item item{.kind = Kind::TexturedQuad, .color = tint, .layer = layer, .source = source, .depth = depth};
+		item.pointFirst = pointPool.size();
+		item.pointCount = corners.size();
+		item.texture = texture.id;
+		item.textureWidth = texture.width;
+		item.textureHeight = texture.height;
+		pointPool.insert(pointPool.end(), corners.begin(), corners.end());
+		Place(item);
+		items.push_back(std::move(item));
+	}
+
 	void DrawList::AddTriangle(Position a, Position b, Position c, Color color, std::uint8_t layer, float depth)
 	{
 		const std::array<Position, 3> points{a, b, c};

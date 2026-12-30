@@ -95,7 +95,7 @@ namespace engine::graphics
 		SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_NONE);
 	}
 
-	TextureId Renderer::CreateTexture(const Image& image)
+	TextureId Renderer::CreateTexture(const Image& image, TextureFilter filter)
 	{
 		if (renderer == nullptr || image.IsEmpty()) return kNoTexture;
 
@@ -115,7 +115,7 @@ namespace engine::graphics
 		{
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetTextureBlendMode failed: %s", SDL_GetError());
 		}
-		if (!SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST))
+		if (!SDL_SetTextureScaleMode(texture, filter == TextureFilter::Linear ? SDL_SCALEMODE_LINEAR : SDL_SCALEMODE_NEAREST))
 		{
 			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_SetTextureScaleMode failed: %s", SDL_GetError());
 		}
