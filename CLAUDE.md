@@ -40,7 +40,7 @@ Everything printed is re-read on every later turn, so keep output small.
 - New engine features start **Provisional**. Add the header to `docs/api-stability.md` and to `PROVISIONAL_FILES`
   (or `PROVISIONAL_DIRS`) in `tests/consumer/CMakeLists.txt`, or the consumer CI job fails.
 - Removing or breaking a Stable item needs one release of `[[deprecated]]` first. A Lua-visible break bumps `kScriptApiVersion`.
-- Every user-visible change gets an entry under `[Unreleased]` in CHANGELOG.md. When two PRs conflict there, keep both entries.
+- Every user-visible change gets a fragment file in `changelog.d/` (`<slug>.<category>.md`, see `changelog.d/README.md`), not an edit to CHANGELOG.md, so PRs never conflict there. The release script folds the fragments into CHANGELOG.md.
 - README and `docs/` mention only Tangle Run, never other games made with the engine.
 - `plans/*.md` live only in the project folder, not the repo: never link them from repo docs.
 - Scripting is off by default; building the game (`ENGINE_BUILD_GAME`) turns it on.
