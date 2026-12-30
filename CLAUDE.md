@@ -56,3 +56,7 @@ Everything printed is re-read on every later turn, so keep output small.
 
 - **engine-reviewer**: reviews code PRs (not docs) for C5246 braces, order-dependent results, missing API tiers or CHANGELOG entries, and silent Lua errors. Run it before opening or merging a code PR.
 - **windows-tester**: builds with the local MSVC, runs the tests, starts Tangle Run with `--screenshot-after-updates` and reads `log.txt`. Run it before each release. Feel, sound and controller play stay with Brian.
+
+## Project skills (`.claude/skills/`)
+
+- **imgui-ui-ux**: rules and review checklist for Dear ImGui work in `editor/` and `devui/`, plus how our panels, docking and overlay input work. Adapted from muhosekerci/imgui-ui-ux-engineering (MIT, licence in the skill folder).
