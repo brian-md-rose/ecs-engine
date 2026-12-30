@@ -67,6 +67,8 @@ FetchContent_MakeAvailable(sol2)
 
 add_library(engine_scripting
     src/scriptmanager.cpp
+    src/scriptbindings.cpp
+    src/scriptreload.cpp
     src/scripteffects.cpp
     src/scripthierarchy.cpp
     src/scriptgame.cpp

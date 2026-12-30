@@ -1,0 +1,1 @@
+- **Visual Studio solution filter**: configuring with a Visual Studio generator also writes `EcsEngine-own-projects.slnf` next to the solution. It lists only the engine, game, tools, tests and benchmark projects, without SDL, Catch2, Lua and the other third-party ones.

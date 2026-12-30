@@ -234,3 +234,9 @@ block()
         engine_set_folder_recursive(${catch2_SOURCE_DIR} "ThirdParty/Catch2")
     endif()
 endblock()
+
+# A solution filter with only our own projects, for opening in Visual Studio instead of the full solution.
+if(ENGINE_IS_TOP_LEVEL AND CMAKE_GENERATOR MATCHES "Visual Studio")
+    include(${CMAKE_CURRENT_LIST_DIR}/cmake/SolutionFilter.cmake)
+    engine_write_solution_filter("${CMAKE_BINARY_DIR}/${PROJECT_NAME}-own-projects.slnf")
+endif()

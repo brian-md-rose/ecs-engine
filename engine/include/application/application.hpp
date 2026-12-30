@@ -195,9 +195,9 @@ namespace engine::application
 
 		// For scripts and soak tests: after this many frames, logs one timing summary line (see core::detail::FormatSummary) and
 		// closes the application. 0 or less turns it off.
-		void SetBenchFrames(int frames) noexcept { benchFrames = frames; }
+		[[deprecated("use SetBenchArgs with core::BenchArgs::frames; removed after the next release")]] void SetBenchFrames(int frames) noexcept { benchFrames = frames; }
 		// Writes the timings of every frame to this CSV file (see core::detail::FrameCsvHeader), for plotting a long run.
-		void SetFrameCsv(std::filesystem::path path) { frameCsvPath = std::move(path); }
+		[[deprecated("use SetBenchArgs with core::BenchArgs::csvPath; removed after the next release")]] void SetFrameCsv(std::filesystem::path path) { frameCsvPath = std::move(path); }
 		// Applies core::ParseBenchArgs: --bench-frames and --frame-csv. A bad option is logged and ignored.
 		void SetBenchArgs(const core::BenchArgs& args);
 		// Frame timings of the run so far: average and worst update, draw and whole-frame time.
