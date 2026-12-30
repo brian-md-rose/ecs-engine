@@ -16,16 +16,18 @@ namespace
 	using engine::ecs::FrameContext;
 	using engine::ecs::World;
 
-	// A one-row maze with a wall, a pellet and two empty tiles: "#.  ". The player stands on tile 2.
+	// A one-row maze: a wall, a pellet, a pellet tile with the player on it, a pellet tile already eaten, and a tile
+	// that never had a pellet. The player stands on tile 2.
 	struct Fixture
 	{
 		World world;
 
 		Fixture()
 		{
-			world.resources.Emplace<game::TileMap>(
-			    std::size_t{4}, std::size_t{1},
-			    std::vector<game::Tile>{game::Tile::Wall, game::Tile::Pellet, game::Tile::Empty, game::Tile::Empty});
+			world.resources.Emplace<game::TileMap>(std::size_t{5}, std::size_t{1},
+			                                       std::vector<game::Tile>{game::Tile::Wall, game::Tile::Pellet,
+			                                                               game::Tile::Pellet, game::Tile::Pellet,
+			                                                               game::Tile::Empty});
 			world.resources.Emplace<game::SpriteClips>();
 			world.resources.Emplace<game::FruitSpawnTimer>();
 			Pellet(1);
@@ -68,7 +70,10 @@ TEST_CASE("A fruit appears once the interval has passed, on the only empty tile"
 	REQUIRE(f.Fruits() == 1);
 	f.world.registry.Each<game::Fruit, game::OnTile>([](engine::ecs::Entity, const game::Fruit&, const game::OnTile& on)
 	{
-		CHECK(on.tile == game::TilePosition{.column = 3, .row = 0}); // not the wall, the pellet or the player
+		CHECK(on.tile ==
+		      game::TilePosition{
+		          .column = 3,
+		          .row = 0}); // only the eaten pellet tile: not the wall, the pellet, the player or the pelletless tile
 	});
 }
 

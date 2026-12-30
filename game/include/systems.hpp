@@ -64,7 +64,7 @@ namespace game
 	// (see SpawnFruit) unless one is already there, and starts counting again.
 	void FruitSpawnTimerSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
-	// Puts one fruit on a random empty tile of the maze (not wall, door, tunnel or enemy house; no pellet, fruit,
+	// Puts one fruit on a random tile that started with a pellet or power pellet (none left on it, no fruit,
 	// player or enemy on it). Does nothing if a fruit is already out or no tile is free.
 	void SpawnFruit(engine::ecs::World& world);
 

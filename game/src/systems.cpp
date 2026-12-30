@@ -163,7 +163,8 @@ namespace game
 		});
 		if (fruitOnBoard) return;
 
-		// Empty: floor (not wall, door, tunnel or the enemy house) with no pellet, fruit, player or enemy on it.
+		// Only tiles that started with a pellet or power pellet (so never the enemy house or a tunnel), and now
+		// have no pellet, fruit, player or enemy on them.
 		std::vector<TilePosition> candidates;
 		for (std::size_t row = 0; row < maze.Height(); ++row)
 		{
@@ -171,7 +172,7 @@ namespace game
 			{
 				const TilePosition tile{.column = column, .row = row};
 				const Tile kind = maze.At(tile);
-				if (kind == Tile::Wall || kind == Tile::Door || kind == Tile::Tunnel || kind == Tile::EnemySpawn)
+				if (kind != Tile::Pellet && kind != Tile::PowerPellet)
 					continue;
 				candidates.push_back(tile);
 			}
