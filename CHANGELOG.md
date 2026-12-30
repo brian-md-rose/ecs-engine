@@ -11,7 +11,6 @@ fragment files (see [changelog.d/README.md](changelog.d/README.md)); the release
 ## [Unreleased]
 
 ### Added
-- **Textured quads with free corners from your own texture** (Provisional): `DrawList::AddTexturedQuad(QuadTexture, corners, source, tint, layer, depth)` draws part of a texture the game made, with its four corners placed freely, sorted by layer and depth with everything else. `DrawBatch::Run` has a new `texture` and a new run starts when it changes; `Renderer2D` draws the run from that texture. `Renderer::CreateTexture` takes a `TextureFilter` (`Nearest`, the default, or `Linear`). `TextureId` moved to the new `graphics/textureid.hpp` (still reached through `graphics/renderer.hpp`).
 - **Text field editing** (`input::TextField`, Provisional): one line of text with a byte limit, typing from `Input::typed`, whole-character Backspace with key repeat, no drawing.
 - **`Ease::Smooth`** (smoothstep, `3t^2 - 2t^3`) in `sequence/easing.hpp`, also available as `"Smooth"` in Lua `Tween`. Added after the existing eases, so their values do not change.
 - **`input::PadTriggerLabel(family, axis)`**: the label for a trigger (`LT`/`RT`, `L2`/`R2`, `ZL`/`ZR`), which `PadButtonLabel` has no entry for.
