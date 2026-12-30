@@ -99,6 +99,21 @@ TEST_CASE("Backspace erases once, then repeats while held", "[input][textfield]"
 	CHECK_FALSE(Step(field, input));
 }
 
+TEST_CASE("A repeatDelay of 0 erases on the press and then every interval", "[input][textfield]")
+{
+	TextField field;
+	field.repeatDelay = 0;
+	field.repeatInterval = 2;
+	field.text = "abcdef";
+	Input input;
+	input.keyboard.OnKeyDown(Key::Backspace);
+	CHECK(Step(field, input)); // press
+	CHECK(field.text.size() == 5);
+	CHECK_FALSE(Step(field, input));
+	CHECK(Step(field, input));
+	CHECK(field.text.size() == 4);
+}
+
 TEST_CASE("A Backspace tap inside one update still erases", "[input][textfield]")
 {
 	TextField field;
