@@ -188,7 +188,7 @@ cmake --build --preset debug
 ctest --preset debug
 ```
 
-Open `build/msvc/EcsEngine.slnx` in Visual Studio to debug; `game` is the startup project.
+Open `build/msvc/EcsEngine.slnx` in Visual Studio to debug; `game` is the startup project. To see only our own projects, open `build/msvc/EcsEngine-own-projects.slnf` instead (written at configure time; the ThirdParty projects still build as dependencies but are not listed).
 
 **Linux / macOS (Ninja):**
 
