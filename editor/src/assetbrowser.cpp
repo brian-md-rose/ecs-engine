@@ -444,7 +444,8 @@ namespace engine::editor
 			{
 				const std::string blocker = hooks.renameBlocker ? hooks.renameBlocker() : std::string();
 				ImGui::Text("Rename %s", state.selected.c_str());
-				ImGui::InputText("new name", &state.renameTo);
+				if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
+				const bool enter = ImGui::InputText("new name", &state.renameTo, ImGuiInputTextFlags_EnterReturnsTrue);
 				if (state.selectedKind == ecs::AssetKind::Sound)
 					ImGui::TextDisabled("A path inside the assets folder, with the same extension.");
 				ImGui::TextWrapped("Every scene and prefab that uses the name is updated. A name typed in C++ code is "
@@ -452,10 +453,11 @@ namespace engine::editor
 				if (!blocker.empty()) ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.3F, 1.0F), "%s", blocker.c_str());
 				if (!state.renameMessage.empty()) ImGui::TextWrapped("%s", state.renameMessage.c_str());
 				if (!blocker.empty() || state.renameTo.empty()) ImGui::BeginDisabled();
-				if (ImGui::Button("Rename")) RenameNow(catalog, sceneFolder, state, hooks, thumbnails);
+				const bool canRename = blocker.empty() && !state.renameTo.empty();
+				if ((ImGui::Button("Rename") || (enter && canRename))) RenameNow(catalog, sceneFolder, state, hooks, thumbnails);
 				if (!blocker.empty() || state.renameTo.empty()) ImGui::EndDisabled();
 				ImGui::SameLine();
-				if (ImGui::Button("Cancel") || !state.openRename)
+				if (ImGui::Button("Cancel") || ImGui::IsKeyPressed(ImGuiKey_Escape) || !state.openRename)
 				{
 					state.openRename = false;
 					ImGui::CloseCurrentPopup();
