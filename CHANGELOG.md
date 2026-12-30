@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Corner slip for rising bodies** (`collision::MoveOptions::cornerSlip`, `cornerSlipFirst`, Provisional): `MoveY` can slide a rising body whose head catches a ceiling corner sideways by the fewest pixels that let it keep rising. Off by default (0), so existing callers move as before.
+
 ## [0.25.0] - 2026-12-28
 
 ### Added

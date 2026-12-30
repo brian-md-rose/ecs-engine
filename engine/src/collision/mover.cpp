@@ -47,6 +47,26 @@ namespace engine::collision
 			if (Blocked(from.Moved(0, 1), scene)) return true;
 			return !dropThrough && LandsOnOneWay(from, scene);
 		}
+
+		// A body rising with its head blocked: the fewest pixels sideways (the preferred side first, then the other)
+		// that leave it free and let it rise one more pixel. Moves the body sideways and returns true if there is one.
+		bool SlipPastCorner(Body& body, const Scene& scene, const MoveOptions& options) noexcept
+		{
+			const int first = options.cornerSlipFirst < 0 ? -1 : 1;
+			for (int shift = 1; shift <= options.cornerSlip; ++shift)
+			{
+				for (const int side : {first, -first})
+				{
+					const PixelBox beside = body.box.Moved(side * shift, 0);
+					if (!Blocked(beside, scene) && !Blocked(beside.Moved(0, -1), scene))
+					{
+						body.box = beside;
+						return true;
+					}
+				}
+			}
+			return false;
+		}
 	} // namespace
 
 	bool Blocked(const PixelBox& box, const Scene& scene) noexcept
@@ -125,6 +145,11 @@ namespace engine::collision
 		{
 			const bool blocked = direction < 0 ? Blocked(body.box.Moved(0, -1), scene)
 			                                   : StepDownBlocked(body.box, scene, options.dropThrough);
+			if (blocked && direction < 0 && options.cornerSlip > 0 && SlipPastCorner(body, scene, options))
+			{
+				body.box.y -= 1;
+				continue;
+			}
 			if (blocked)
 			{
 				(direction < 0 ? contacts.up : contacts.down) = true;

@@ -43,6 +43,8 @@ namespace engine::collision
 		bool dropThrough = false; // fall through one-way tiles and solids this update
 		int stepUp = 0;           // on a horizontal move, climb up to this many pixels (slopes and low steps)
 		int snapDown = 0;         // after a horizontal move from the ground, follow the ground down this many pixels
+		int cornerSlip = 0;       // moving up with the head blocked: slide sideways up to this many pixels past a corner
+		int cornerSlipFirst = 1;  // which side cornerSlip tries first: -1 for left, anything else for right
 	};
 
 	// Which sides of the body were blocked during a move. `down` is also true after a move that left it resting.

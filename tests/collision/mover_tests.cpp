@@ -243,3 +243,69 @@ TEST_CASE("stepUp climbs low steps but not under a ceiling", "[collision][mover]
 	Body under{{20, 70, 10, 10}};
 	CHECK(MoveX(under, 40.0F, tight, options).right);
 }
+
+TEST_CASE("cornerSlip slides a rising body past the edge of a ceiling", "[collision][mover]")
+{
+	// A ceiling block over x 30..70, y 20..30. The body's top is at 30, so it can't rise, and 4 pixels of it are under
+	// the block's left edge.
+	const std::vector<Solid> solids{{{30, 20, 40, 10}, false}};
+	const Scene scene{nullptr, solids, nullptr};
+	const Body start{{24, 30, 10, 10}};
+
+	SECTION("0 leaves the body stuck, as before")
+	{
+		Body body = start;
+		const Contacts contacts = MoveY(body, -3.0F, scene);
+		CHECK(contacts.up);
+		CHECK(body.box == PixelBox{24, 30, 10, 10});
+	}
+
+	SECTION("it slips the fewest pixels, to the left here, and keeps rising")
+	{
+		MoveOptions options;
+		options.cornerSlip = 8;
+		Body body = start;
+		const Contacts contacts = MoveY(body, -3.0F, scene, options);
+		CHECK_FALSE(contacts.up);
+		CHECK(body.box.x == 20);
+		CHECK(body.box.y == 27);
+	}
+
+	SECTION("the preferred side wins when both work")
+	{
+		// Directly under a 10-wide block: 10 pixels either way.
+		const std::vector<Solid> centred{{{30, 20, 10, 10}, false}};
+		const Scene sceneCentred{nullptr, centred, nullptr};
+		MoveOptions options;
+		options.cornerSlip = 12;
+		Body right{{30, 30, 10, 10}};
+		MoveY(right, -1.0F, sceneCentred, options);
+		CHECK(right.box.x == 40);
+		options.cornerSlipFirst = -1;
+		Body left{{30, 30, 10, 10}};
+		MoveY(left, -1.0F, sceneCentred, options);
+		CHECK(left.box.x == 20);
+	}
+
+	SECTION("it stops when the corner is further than cornerSlip")
+	{
+		MoveOptions options;
+		options.cornerSlip = 3;
+		Body body = start;
+		const Contacts contacts = MoveY(body, -3.0F, scene, options);
+		CHECK(contacts.up);
+		CHECK(body.box == PixelBox{24, 30, 10, 10});
+	}
+
+	SECTION("it does not slip into a wall")
+	{
+		const std::vector<Solid> walled{{{30, 20, 40, 10}, false}, {{10, 25, 10, 20}, false}};
+		const Scene sceneWalled{nullptr, walled, nullptr};
+		MoveOptions options;
+		options.cornerSlip = 8;
+		Body body = start;
+		MoveY(body, -1.0F, sceneWalled, options);
+		CHECK(body.box.x == 20); // 4 pixels left clears the block and just touches the wall
+		CHECK_FALSE(Blocked(body.box, sceneWalled));
+	}
+}
