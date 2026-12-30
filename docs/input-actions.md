@@ -58,3 +58,7 @@ engine does not know is skipped with a warning, and an action the file does not 
 game that adds an action later keeps its players' other bindings. A file in the wrong shape changes nothing.
 
 Tangle Run's `game::Controls` is built on this (`Controls::Bindings()` gives the map).
+
+## Text fields
+
+`input::TextField` (`input/textfield.hpp`, Provisional) edits one line of text without drawing it: `text`, a `maxBytes` limit, and `Update(input)` once per game update. It appends `input.typed` (control characters and invalid UTF-8 are dropped, and a character that would not fit under the limit is skipped, never cut in half) and erases one whole character for each Backspace press, repeating after `repeatDelay` updates every `repeatInterval` updates while the key stays held. `Update` returns true when the text changed; `Type` and `EraseLast` are there for a game that reads keys itself.
