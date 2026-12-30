@@ -127,4 +127,17 @@ namespace engine::collision
 	// or along each other do not hit; a box resting on a floor and moving into it hits at time 0. Fast things cannot
 	// tunnel because the whole path is tested, not the end point.
 	[[nodiscard]] SweepHit Sweep(const Box& moving, float dx, float dy, const Box& target) noexcept;
+
+	// The result of a segment test: whether it passes through the box's inside, and how far along it (0 to 1) it
+	// first does. A segment that starts inside hits at time 0.
+	struct SegmentHit
+	{
+		bool hit = false;
+		float time = 1.0F;
+	};
+
+	// Tests the segment from (x0, y0) to (x1, y1) against `box`. It hits only if some part of it lies strictly inside
+	// the box: a segment that only touches an edge or a corner, or runs along an edge, does not (the same rule as
+	// Overlaps). A segment lying wholly inside hits at time 0; a zero-length one hits if its point is inside.
+	[[nodiscard]] SegmentHit SegmentVsBox(float x0, float y0, float x1, float y1, const Box& box) noexcept;
 } // namespace engine::collision
