@@ -190,7 +190,13 @@ namespace engine::graphics
 			}
 			if (run.firstIndex + run.indexCount > indexCount) break;
 			SDL_Texture* runTexture = handle;
-			if (run.look == SpriteLook::Flat)
+			const bool ownTexture = run.texture != kNoTexture;
+			if (ownTexture) runTexture = renderer.GetTextureHandle(run.texture);
+			if (ownTexture)
+			{
+				// The game's own texture: drawn as it is (Flat and Outline apply to the atlas only).
+			}
+			else if (run.look == SpriteLook::Flat)
 			{
 				if (silhouetteTexture == kNoTexture) silhouetteTexture = renderer.CreateTexture(detail::SilhouetteOf(atlas.image));
 				runTexture = renderer.GetTextureHandle(silhouetteTexture);
@@ -210,6 +216,8 @@ namespace engine::graphics
 			{
 				SDL_LogError(SDL_LOG_CATEGORY_APPLICATION, "SDL_RenderGeometry failed: %s", SDL_GetError());
 			}
+			// A texture of the game's is not ours to leave in another blend mode.
+			if (ownTexture && run.blend == BlendMode::Additive) SDL_SetTextureBlendMode(runTexture, SDL_BLENDMODE_BLEND);
 		}
 		SDL_SetRenderClipRect(sdlRenderer, nullptr);
 		if (!lightsDrawn) DrawLightPass(renderer);

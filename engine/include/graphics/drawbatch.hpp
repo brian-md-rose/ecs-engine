@@ -11,6 +11,7 @@
 #include "graphics/light.hpp"
 #include "graphics/image.hpp"
 #include "graphics/shape.hpp"
+#include "graphics/textureid.hpp"
 #include "graphics/textmarkup.hpp"
 #include "graphics/transform.hpp"
 
@@ -88,6 +89,7 @@ namespace engine::graphics
 			bool clipped = false; // otherwise nothing is clipped
 			PixelRect clip{};     // logical screen pixels
 			SpriteLook look = SpriteLook::Normal; // the copy of the atlas it samples; a run never mixes
+			TextureId texture = kNoTexture;       // the game's own texture it samples, or kNoTexture for the atlas; a run never mixes
 			BlendMode blend = BlendMode::Alpha;   // a run never mixes blends either
 			bool overlay = false;                 // drawn after the light pass (see BatchSettings::overlayFromLayer)
 		};
@@ -112,6 +114,10 @@ namespace engine::graphics
 			float rotation = 0;    // degrees, about the middle of the box; shapes and textured quads (not text)
 			Scale scale{};         // stretches the box about its middle
 			bool polygon = false;          // a convex fan over polygonPoints[pointFirst, pointFirst + pointCount)
+			bool freeQuad = false;         // a textured quad with free corners: polygonPoints[pointFirst, +4), cut from `texture`
+			TextureId texture = kNoTexture; // freeQuad: the texture; otherwise the atlas
+			int textureWidth = 0;           // freeQuad: its size in pixels
+			int textureHeight = 0;
 			std::size_t pointFirst = 0;
 			std::size_t pointCount = 0;
 			SpriteLook look = SpriteLook::Normal; // textured quads: which copy of the atlas they sample

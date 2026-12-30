@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -9,6 +10,7 @@
 #include "graphics/color.hpp"
 #include "graphics/font.hpp"
 #include "graphics/image.hpp"
+#include "graphics/textureid.hpp"
 #include "graphics/transform.hpp"
 
 // Boxes, pictures and text for the screen that last one frame, with no entity for each: a menu, a HUD or a battle
@@ -35,6 +37,14 @@ namespace engine::graphics
 		Outline  // only a one-pixel outline just outside the shape, in the tint colour (the shape itself is not drawn)
 	};
 
+	// A texture the game made with Renderer::CreateTexture, and its size in pixels, for AddTexturedQuad.
+	struct QuadTexture
+	{
+		TextureId id = kNoTexture;
+		int width = 0;
+		int height = 0;
+	};
+
 	class DrawList
 	{
 	public:
@@ -43,7 +53,8 @@ namespace engine::graphics
 			Rect,
 			Sprite,
 			Text,
-			Polygon
+			Polygon,
+			TexturedQuad
 		};
 
 		struct Item
@@ -69,8 +80,11 @@ namespace engine::graphics
 			int outlineWidth = 0;       // Text
 			float depth = kNoDepth;     // the sort key within the layer
 			SpriteLook look = SpriteLook::Normal; // Sprite
-			std::size_t pointFirst = 0; // Polygon: its corners are Points(item), in order, in logical screen pixels
+			std::size_t pointFirst = 0; // Polygon and TexturedQuad: its corners are Points(item), in order, in logical screen pixels
 			std::size_t pointCount = 0;
+			TextureId texture = kNoTexture; // TexturedQuad: the texture it is cut from; source is in its pixels
+			int textureWidth = 0;           // TexturedQuad: that texture's size, to turn source into 0-1 coordinates
+			int textureHeight = 0;
 			bool clipped = false;
 			PixelRect clip{};
 		};
@@ -127,6 +141,16 @@ namespace engine::graphics
 		// atlas, as PackAtlas leaves.
 		void AddSprite(PixelRect source, Position at, Color tint = {}, std::uint8_t layer = 0, int width = 0,
 		               int height = 0, bool flipX = false, float depth = kNoDepth, SpriteLook look = SpriteLook::Normal);
+
+		// A picture from a texture of the game's own, with its four corners placed freely (so it can turn, shear or
+		// shrink to a point), in logical screen pixels. `source` is the part of that texture to show, in its pixels;
+		// the corners are where its top-left, top-right, bottom-right and bottom-left land. tint multiplies the colours.
+		// It is drawn in the same layer and depth order as everything else, so it can sit between other items. It is
+		// sampled the way the texture was made (TextureFilter), and looks Flat and Outline do not apply: for a flat
+		// colour, draw a white copy of the picture as its own texture and tint it. The corners are used as given, not
+		// snapped to pixels. Does nothing for an empty texture or source.
+		void AddTexturedQuad(const QuadTexture& texture, const std::array<Position, 4>& corners, PixelRect source,
+		                     Color tint = {}, std::uint8_t layer = 0, float depth = kNoDepth);
 
 		// Text in the Renderer2D's font, `at` its top-left (see Text: scale, wrapping, alignment, markup).
 		// style.value is ignored; the text is the first argument. style.depth is the sort key.

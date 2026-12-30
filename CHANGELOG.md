@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Textured quads with free corners from your own texture** (Provisional): `DrawList::AddTexturedQuad(QuadTexture, corners, source, tint, layer, depth)` draws part of a texture the game made, with its four corners placed freely, sorted by layer and depth with everything else. `DrawBatch::Run` has a new `texture` and a new run starts when it changes; `Renderer2D` draws the run from that texture. `Renderer::CreateTexture` takes a `TextureFilter` (`Nearest`, the default, or `Linear`). `TextureId` moved to the new `graphics/textureid.hpp` (still reached through `graphics/renderer.hpp`).
+
 ## [0.25.0] - 2026-12-28
 
 ### Added

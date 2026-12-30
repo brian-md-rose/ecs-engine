@@ -482,6 +482,39 @@ namespace engine::graphics
 					                   .flipX = item.flipX,
 					                   .look = item.look});
 				}
+				else if (item.kind == DrawList::Kind::TexturedQuad)
+				{
+					// Culled by the box round its corners, like a polygon.
+					const std::span<const Position> corners = settings.screen->Points(item);
+					float left = corners.front().x;
+					float right = left;
+					float top = corners.front().y;
+					float bottom = top;
+					for (const Position corner : corners)
+					{
+						left = std::min(left, corner.x);
+						right = std::max(right, corner.x);
+						top = std::min(top, corner.y);
+						bottom = std::max(bottom, corner.y);
+					}
+					if (!shows({left, top}, right - left, bottom - top)) continue;
+					const std::size_t first = polygonPoints.size();
+					polygonPoints.insert(polygonPoints.end(), corners.begin(), corners.end());
+					entries.push_back({.screen = {left, top},
+					                   .layer = item.layer,
+					                   .sortY = item.depth,
+					                   .color = item.color,
+					                   .clipped = item.clipped,
+					                   .clip = item.clip,
+					                   .textured = true,
+					                   .source = item.source,
+					                   .freeQuad = true,
+					                   .texture = item.texture,
+					                   .textureWidth = item.textureWidth,
+					                   .textureHeight = item.textureHeight,
+					                   .pointFirst = first,
+					                   .pointCount = corners.size()});
+				}
 				else if (item.kind == DrawList::Kind::Polygon)
 				{
 					// Culled by the box round its corners.
@@ -569,11 +602,11 @@ namespace engine::graphics
 			// Entries drawn one after another inside the same clip share a run, so the renderer sets
 			// the clip once for all of them.
 			const bool overlay = settings.collectLights && entry.layer >= settings.overlayFromLayer;
-			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look &&
+			const bool sameRun = !runs.empty() && runs.back().clipped == entry.clipped && runs.back().look == entry.look && runs.back().texture == entry.texture &&
 			                     runs.back().overlay == overlay &&
 			                     runs.back().blend == entry.blend &&
 			                     (!entry.clipped || runs.back().clip == entry.clip);
-			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look, .blend = entry.blend,
+			if (!sameRun) runs.push_back({.firstIndex = firstIndex, .clipped = entry.clipped, .clip = entry.clip, .look = entry.look, .texture = entry.texture, .blend = entry.blend,
 			                          .overlay = overlay});
 			runs.back().indexCount += static_cast<int>(indices.size()) - firstIndex;
 		}
@@ -652,14 +685,24 @@ namespace engine::graphics
 	void DrawBatch::AddQuad(const Entry& entry, const BatchSettings& settings)
 	{
 		const int first = static_cast<int>(vertices.size());
-		const auto corners = BoxCorners(entry.screen, entry.size.x, entry.size.y, entry.rotation, entry.scale);
+		std::array<Position, 4> corners{};
+		float textureWidth = static_cast<float>(settings.atlasWidth);
+		float textureHeight = static_cast<float>(settings.atlasHeight);
+		if (entry.freeQuad)
+		{
+			for (std::size_t i = 0; i < corners.size(); ++i) corners[i] = polygonPoints[entry.pointFirst + i];
+			textureWidth = static_cast<float>(entry.textureWidth);
+			textureHeight = static_cast<float>(entry.textureHeight);
+		}
+		else
+		{
+			corners = BoxCorners(entry.screen, entry.size.x, entry.size.y, entry.rotation, entry.scale);
+		}
 
-		const auto atlasWidth = static_cast<float>(settings.atlasWidth);
-		const auto atlasHeight = static_cast<float>(settings.atlasHeight);
-		float u0 = static_cast<float>(entry.source.x) / atlasWidth;
-		float u1 = static_cast<float>(entry.source.x + entry.source.width) / atlasWidth;
-		const float v0 = static_cast<float>(entry.source.y) / atlasHeight;
-		const float v1 = static_cast<float>(entry.source.y + entry.source.height) / atlasHeight;
+		float u0 = static_cast<float>(entry.source.x) / textureWidth;
+		float u1 = static_cast<float>(entry.source.x + entry.source.width) / textureWidth;
+		const float v0 = static_cast<float>(entry.source.y) / textureHeight;
+		const float v1 = static_cast<float>(entry.source.y + entry.source.height) / textureHeight;
 		if (entry.flipX) std::swap(u0, u1);
 
 		vertices.push_back({corners[0], entry.color, {u0, v0}});
