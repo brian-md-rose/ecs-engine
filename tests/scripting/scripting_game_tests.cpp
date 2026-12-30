@@ -155,6 +155,21 @@ TEST_CASE("Tween moves, scales and calls back over fixed updates", "[scripting][
 	CHECK(rig.world.registry.GetComponent<graphics::Transform>(entity).position.x == 10.0f);
 }
 
+TEST_CASE("Tween.Value accepts the Smooth ease", "[scripting][game]")
+{
+	Rig rig;
+	rig.source.Put("none.lua", "return {}");
+	CHECK(rig.Run(R"(
+		last = nil
+		okSmooth = Tween.Value(0, 8, 1.0, 'Smooth', function(v) last = v end)
+	)"));
+	CHECK(rig.Lua()["okSmooth"].get<bool>());
+	rig.Update(); // halfway: smoothstep(0.5) is 0.5
+	CHECK(rig.Lua()["last"].get<double>() == 4.0);
+	rig.Update();
+	CHECK(rig.Lua()["last"].get<double>() == 8.0);
+}
+
 TEST_CASE("A tween ends with its entity, and an erroring callback is logged once", "[scripting][game]")
 {
 	Rig rig;

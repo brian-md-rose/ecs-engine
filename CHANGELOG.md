@@ -11,6 +11,8 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 - **Corner slip for rising bodies** (`collision::MoveOptions::cornerSlip`, `cornerSlipFirst`, Provisional): `MoveY` can slide a rising body whose head catches a ceiling corner sideways by the fewest pixels that let it keep rising. Off by default (0), so existing callers move as before.
+- **`Ease::Smooth`** (smoothstep, `3t^2 - 2t^3`) in `sequence/easing.hpp`, also available as `"Smooth"` in Lua `Tween`. Added after the existing eases, so their values do not change.
+- **`input::PadTriggerLabel(family, axis)`**: the label for a trigger (`LT`/`RT`, `L2`/`R2`, `ZL`/`ZR`), which `PadButtonLabel` has no entry for.
 - **Segment against box test** (`collision::SegmentVsBox`, Provisional): whether a line segment passes through the inside of a box and how far along it first does. A touch of an edge or corner is not a hit, like `Overlaps`.
 
 ## [0.25.0] - 2026-12-28
