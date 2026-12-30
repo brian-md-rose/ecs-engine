@@ -59,6 +59,8 @@ namespace engine::sequence
 			const float u = t - 1.0f;
 			return 1.0f + c3 * u * u * u + c1 * u * u;
 		}
+		case Ease::Smooth:
+			return t * t * (3.0f - 2.0f * t);
 		case Ease::OutBounce:
 			return OutBounce(t);
 		}

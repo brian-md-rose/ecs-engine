@@ -263,3 +263,15 @@ TEST_CASE("The raw stick keeps what the deadzone removes", "[input][gamepad]")
 	input.pads[1].Disconnect();
 	CHECK(input.PadRawRightStick() == Stick{});
 }
+
+TEST_CASE("Trigger labels follow the pad's family", "[input][gamepad]")
+{
+	CHECK(PadTriggerLabel(PadFamily::Xbox, PadAxis::LeftTrigger) == "LT");
+	CHECK(PadTriggerLabel(PadFamily::Xbox, PadAxis::RightTrigger) == "RT");
+	CHECK(PadTriggerLabel(PadFamily::PlayStation, PadAxis::LeftTrigger) == "L2");
+	CHECK(PadTriggerLabel(PadFamily::Switch, PadAxis::RightTrigger) == "ZR");
+	CHECK(PadTriggerLabel(PadFamily::SteamDeck, PadAxis::RightTrigger) == "R2");
+	CHECK(PadTriggerLabel(PadFamily::Generic, PadAxis::LeftTrigger) == "L2");
+	CHECK(PadTriggerLabel(PadFamily::Xbox, PadAxis::LeftX).empty());
+	CHECK(PadTriggerLabel(PadFamily::Generic, PadAxis::RightY).empty());
+}

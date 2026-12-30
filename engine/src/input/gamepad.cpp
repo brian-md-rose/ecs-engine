@@ -107,6 +107,24 @@ namespace engine::input
 		return kGeneric.names[index];
 	}
 
+	std::string_view PadTriggerLabel(PadFamily family, PadAxis axis) noexcept
+	{
+		if (axis != PadAxis::LeftTrigger && axis != PadAxis::RightTrigger) return {};
+		const bool left = axis == PadAxis::LeftTrigger;
+		switch (family)
+		{
+		case PadFamily::Xbox:
+			return left ? "LT" : "RT";
+		case PadFamily::Switch:
+			return left ? "ZL" : "ZR";
+		case PadFamily::PlayStation:
+		case PadFamily::SteamDeck:
+		case PadFamily::Generic:
+			break;
+		}
+		return left ? "L2" : "R2";
+	}
+
 	bool IsSteamDeck(std::string_view name, std::uint16_t vendor, std::uint16_t product) noexcept
 	{
 		constexpr std::uint16_t kValve = 0x28de;
