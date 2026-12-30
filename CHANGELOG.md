@@ -11,6 +11,7 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ### Added
 - **Textured quads with free corners from your own texture** (Provisional): `DrawList::AddTexturedQuad(QuadTexture, corners, source, tint, layer, depth)` draws part of a texture the game made, with its four corners placed freely, sorted by layer and depth with everything else. `DrawBatch::Run` has a new `texture` and a new run starts when it changes; `Renderer2D` draws the run from that texture. `Renderer::CreateTexture` takes a `TextureFilter` (`Nearest`, the default, or `Linear`). `TextureId` moved to the new `graphics/textureid.hpp` (still reached through `graphics/renderer.hpp`).
+- **Segment against box test** (`collision::SegmentVsBox`, Provisional): whether a line segment passes through the inside of a box and how far along it first does. A touch of an edge or corner is not a hit, like `Overlaps`.
 
 ## [0.25.0] - 2026-12-28
 

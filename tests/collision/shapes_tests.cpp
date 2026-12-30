@@ -162,3 +162,66 @@ TEST_CASE("A path that meets a corner at one instant is not a hit", "[collision]
 	// At time 0.5 the two corners meet at (15, 5), then the box moves on past: entry and exit are equal.
 	CHECK_FALSE(Sweep({0, 0, 10, 10}, 10, -10, {15, 5, 10, 10}).hit);
 }
+
+TEST_CASE("SegmentVsBox reports where a segment enters a box", "[collision][segment]")
+{
+	const Box box{10, 10, 10, 10};
+
+	SECTION("crossing through")
+	{
+		const SegmentHit hit = SegmentVsBox(0, 15, 30, 15, box);
+		CHECK(hit.hit);
+		CHECK_THAT(hit.time, WithinAbs(1.0F / 3.0F, 1e-5));
+	}
+	SECTION("running the other way, and diagonally")
+	{
+		CHECK(SegmentVsBox(30, 15, 0, 15, box).hit);
+		const SegmentHit diagonal = SegmentVsBox(0, 0, 30, 30, box);
+		CHECK(diagonal.hit);
+		CHECK_THAT(diagonal.time, WithinAbs(1.0F / 3.0F, 1e-5));
+	}
+	SECTION("ending inside")
+	{
+		const SegmentHit hit = SegmentVsBox(0, 15, 12, 15, box);
+		CHECK(hit.hit);
+		CHECK_THAT(hit.time, WithinAbs(10.0F / 12.0F, 1e-5));
+	}
+	SECTION("short of it, or past it")
+	{
+		CHECK_FALSE(SegmentVsBox(0, 15, 9, 15, box).hit);
+		CHECK_FALSE(SegmentVsBox(0, 5, 30, 5, box).hit);
+		CHECK_FALSE(SegmentVsBox(0, 0, 30, 5, box).hit);
+	}
+	SECTION("touching an edge or corner does not count")
+	{
+		CHECK_FALSE(SegmentVsBox(0, 15, 10, 15, box).hit);   // ends on the left edge
+		CHECK_FALSE(SegmentVsBox(20, 15, 30, 15, box).hit);  // starts on the right edge
+		CHECK_FALSE(SegmentVsBox(0, 10, 30, 10, box).hit);   // along the top edge
+		CHECK_FALSE(SegmentVsBox(10, 0, 10, 30, box).hit);   // along the left edge
+		CHECK_FALSE(SegmentVsBox(0, 0, 10, 10, box).hit);    // ends on the corner
+		CHECK_FALSE(SegmentVsBox(0, 20, 20, 0, box).hit);    // only touches the corner at (10, 10)
+	}
+	SECTION("clipping a corner by a little still hits")
+	{
+		CHECK(SegmentVsBox(0, 22, 22, 0, box).hit); // x + y = 22 cuts the top-left corner by a little
+		CHECK_FALSE(SegmentVsBox(0, 20, 20, 0, box).hit); // x + y = 20 passes through the corner point only
+	}
+	SECTION("parallel to a side, outside and inside the box")
+	{
+		CHECK_FALSE(SegmentVsBox(15, 0, 15, 5, box).hit);
+		CHECK(SegmentVsBox(15, 0, 15, 30, box).hit);
+		CHECK_FALSE(SegmentVsBox(5, 0, 5, 30, box).hit);
+	}
+	SECTION("wholly inside hits at time 0")
+	{
+		const SegmentHit hit = SegmentVsBox(12, 12, 18, 18, box);
+		CHECK(hit.hit);
+		CHECK(hit.time == 0.0F);
+	}
+	SECTION("a zero-length segment is a point")
+	{
+		CHECK(SegmentVsBox(15, 15, 15, 15, box).hit);
+		CHECK_FALSE(SegmentVsBox(10, 15, 10, 15, box).hit); // on the edge
+		CHECK_FALSE(SegmentVsBox(5, 5, 5, 5, box).hit);
+	}
+}
