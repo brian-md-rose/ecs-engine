@@ -28,8 +28,8 @@ Keep output short: read narrowly, and don't paste whole files or diffs back.
    Removing or renaming a public name needs a deprecation path (section 4 of that file) or an
    explicit pre-1.0 CHANGELOG note. Check `kScriptApiVersion` moves only for incompatible Lua
    API changes (additive changes keep it).
-4. **CHANGELOG.** Any user-visible change needs an entry under `[Unreleased]` in
-   `CHANGELOG.md` (Added / Changed / Fixed / Removed), in the existing style. Doc pages that
+4. **CHANGELOG.** Any user-visible change needs a fragment file in `changelog.d/` (not an edit to
+   `CHANGELOG.md`; see `changelog.d/README.md`), in the existing style. Doc pages that
    describe the changed behaviour (`docs/*.md`) should be updated too.
 5. **Lua errors that fail silently.** Look at how script errors surface: a missing function,
    a nil field, a typo'd global, a failing `pcall`, or an `OnX` callback that is never

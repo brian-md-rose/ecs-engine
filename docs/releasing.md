@@ -4,8 +4,9 @@ Versions follow [Semantic Versioning](https://semver.org/) (what counts as break
 `project(EcsEngine VERSION x.y.z ...)` in the top-level `CMakeLists.txt`; the generated
 `<core/version.hpp>` and the git tag are checked against it.
 
-1. Move the `[Unreleased]` entries in `CHANGELOG.md` under a new `## [x.y.z] - YYYY-MM-DD`
-   heading, and update the compare links at the bottom.
+1. Run `scripts/collect-changelog.sh x.y.z` (bash; Git Bash on Windows). It folds the fragments in `changelog.d/` (and any
+   entries still under `[Unreleased]`) into a new `## [x.y.z] - YYYY-MM-DD` section of `CHANGELOG.md`, fixes the compare
+   links and deletes the fragments. Read the result.
 2. Set `VERSION x.y.z` in `CMakeLists.txt`.
 3. Open a PR, wait for CI, and merge to `main`.
 4. Tag the merge commit and push the tag:

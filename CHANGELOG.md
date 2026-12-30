@@ -5,7 +5,8 @@ All notable changes to the engine are listed here. The format follows
 [Semantic Versioning](https://semver.org/). While the major version is 0, minor releases
 may contain breaking changes.
 
-To cut a release, see [docs/releasing.md](docs/releasing.md).
+To cut a release, see [docs/releasing.md](docs/releasing.md). New entries go in `changelog.d/` as small
+fragment files (see [changelog.d/README.md](changelog.d/README.md)); the release script folds them in below.
 
 ## [Unreleased]
 

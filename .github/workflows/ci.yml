@@ -185,6 +185,13 @@ jobs:
             echo "consumer_core links SDL, but engine::core must not"; exit 1
           fi
 
+  changelog-fragments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Changelog fragments are well formed
+        run: scripts/collect-changelog.sh --check
+
   # The Linux (and Steam Deck) package: scripts/package-linux.sh builds the game with an encrypted pack, then the
   # packed game starts with SDL's dummy drivers and saves a screenshot, which proves the pack opens and the first
   # frames render.
