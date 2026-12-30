@@ -59,7 +59,7 @@ namespace engine::collision
 			std::array<bool, 2> open{{true, true}}; // [0] the preferred side, [1] the other
 			for (int shift = 1; shift <= options.cornerSlip && (open[0] || open[1]); ++shift)
 			{
-				for (int index = 0; index < 2; ++index)
+				for (std::size_t index = 0; index < 2; ++index)
 				{
 					if (!open[index]) continue;
 					const PixelBox beside = body.box.Moved((index == 0 ? first : -first) * shift, 0);
