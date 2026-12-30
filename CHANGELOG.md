@@ -9,6 +9,9 @@ To cut a release, see [docs/releasing.md](docs/releasing.md).
 
 ## [Unreleased]
 
+### Added
+- **Segment against box test** (`collision::SegmentVsBox`, Provisional): whether a line segment passes through the inside of a box and how far along it first does. A touch of an edge or corner is not a hit, like `Overlaps`.
+
 ## [0.25.0] - 2026-12-28
 
 ### Added
