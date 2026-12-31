@@ -29,6 +29,7 @@ namespace game
 	// Event handlers.
 	void OnPelletEatenEffects(engine::ecs::World& world, const PelletEaten& event);
 	void OnPowerPelletEatenEffects(engine::ecs::World& world, const PowerPelletEaten& event);
+	void OnFruitEatenEffects(engine::ecs::World& world, const FruitEaten& event);
 	void OnEnemyEatenEffects(engine::ecs::World& world, const EnemyEaten& event);
 	void OnPlayerCaughtEffects(engine::ecs::World& world, const PlayerCaught& event);
 

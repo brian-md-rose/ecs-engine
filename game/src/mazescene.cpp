@@ -249,6 +249,7 @@ namespace game
 				case Tile::Tunnel:
 					SpawnTileEntity<TunnelTile>(registry, "Tunnel", c, r);
 					break;
+				case Tile::Fruit: // spawned by the game during play, not painted
 				case Tile::Empty:
 					break;
 				}

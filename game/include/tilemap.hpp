@@ -20,7 +20,8 @@ namespace game
 		PlayerSpawn,
 		EnemySpawn,
 		Door,
-		Tunnel
+		Tunnel,
+		Fruit
 	};
 
 	// A tile's place in the grid, counted from the top-left tile at column 0, row 0.

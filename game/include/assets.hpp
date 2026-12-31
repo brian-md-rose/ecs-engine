@@ -41,6 +41,7 @@ namespace game
 		engine::graphics::Clip returning;
 		engine::graphics::Clip pellet;
 		engine::graphics::Clip powerPellet;
+		engine::graphics::Clip fruit;
 		engine::graphics::Clip door;
 		// The UI demo's pictures (see uidemo.hpp): one frame each, so firstFrame is the whole picture.
 		engine::graphics::Clip panel;

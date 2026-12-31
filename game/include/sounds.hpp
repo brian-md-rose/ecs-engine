@@ -40,6 +40,10 @@ namespace game
 	{
 		return Sfx::PowerUp;
 	}
+	[[nodiscard]] constexpr Sfx SoundFor(const FruitEaten&) noexcept
+	{
+		return Sfx::PowerUp;
+	}
 	[[nodiscard]] constexpr Sfx SoundFor(const EnemyEaten&) noexcept
 	{
 		return Sfx::EnemyEaten;

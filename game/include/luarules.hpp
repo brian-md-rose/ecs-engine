@@ -19,10 +19,10 @@ namespace game
 	// the bridge below hands each event to the script as `Events.Publish("PelletEaten", ...)`; the script answers
 	// with the `Game` functions bound here. Grid stepping, rendering and sound stay in C++.
 	//
-	// Events sent to Lua: PelletEaten, PowerPelletEaten, EnemyEaten(enemyId), PlayerCaught.
+	// Events sent to Lua: PelletEaten, PowerPelletEaten, FruitEaten, EnemyEaten(enemyId), PlayerCaught.
 	//
 	// The `Game` table:
-	//   Game.PelletPoints, Game.PowerPelletPoints   the points values (scoring.hpp, also shown on the help screen)
+	//   Game.PelletPoints, Game.PowerPelletPoints, Game.FruitPoints   the points values (scoring.hpp, also shown on the help screen)
 	//   Game.AddScore(points)
 	//   Game.PelletsLeft()                          pellets and power pellets still on the maze
 	//   Game.ClearLevel()                           the level is won: plays the sound and goes to the transition

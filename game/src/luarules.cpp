@@ -182,6 +182,7 @@ namespace game
 			sol::table game = lua.create_named_table("Game");
 			game["PelletPoints"] = kPelletPoints;
 			game["PowerPelletPoints"] = kPowerPelletPoints;
+			game["FruitPoints"] = kFruitPoints;
 			game.set_function("AddScore", [&world](int points)
 			{
 				world.resources.Get<Score>().points += points;
@@ -222,6 +223,11 @@ namespace game
 		void ForwardPowerPellet(World& world, const PowerPelletEaten&)
 		{
 			world.resources.Get<ScriptManager>().Emit("PowerPelletEaten");
+		}
+
+		void ForwardFruit(World& world, const FruitEaten&)
+		{
+			world.resources.Get<ScriptManager>().Emit("FruitEaten");
 		}
 
 		void ForwardEnemyEaten(World& world, const EnemyEaten& event)
@@ -279,6 +285,7 @@ namespace game
 
 		world.events.Subscribe<PelletEaten>(ForwardPellet);
 		world.events.Subscribe<PowerPelletEaten>(ForwardPowerPellet);
+		world.events.Subscribe<FruitEaten>(ForwardFruit);
 		world.events.Subscribe<EnemyEaten>(ForwardEnemyEaten);
 		world.events.Subscribe<PlayerCaught>(ForwardPlayerCaught);
 

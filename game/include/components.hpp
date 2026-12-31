@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/random.hpp"
 #include "grid/direction.hpp"
 #include "tilemap.hpp"
 
@@ -64,6 +65,10 @@ namespace game
 	{
 	};
 
+	struct Fruit
+	{
+	};
+
 	// The enemy house's door: enemies pass through it, the player doesn't.
 	struct Door
 	{
@@ -72,5 +77,11 @@ namespace game
 	// Tag: spawned by the rendering stress test, removed when it ends.
 	struct StressShape
 	{
+	};
+
+	struct FruitSpawnTimer
+	{
+		float seconds = 0.0f;
+		engine::core::Random random{2024u}; // picks the tile; seeded, so a run is repeatable
 	};
 } // namespace game

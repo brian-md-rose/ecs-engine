@@ -20,6 +20,12 @@ namespace game
 		TilePosition tile;
 	};
 
+	// The player ate the fruit on tile.
+	struct FruitEaten
+	{
+		TilePosition tile;
+	};
+
 	// A dangerous enemy (not frightened, not on its way home) reached the player's tile.
 	struct PlayerCaught
 	{

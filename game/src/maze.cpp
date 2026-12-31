@@ -81,6 +81,7 @@ namespace game
 				case Tile::PlayerSpawn:
 				case Tile::EnemySpawn:
 				case Tile::Tunnel:
+				case Tile::Fruit:
 					break;
 				}
 			}
@@ -154,5 +155,11 @@ namespace game
 		registry.Add<Sprite>(player, Sprite{.layer = kPlayerLayer});
 		registry.Add<Animation>(player, Animation{.clip = clips.playerDown});
 		registry.Add<engine::ecs::DespawnOnEnter<Screen>>(player, WorldScope());
+	}
+
+	void SpawnFruit(Registry& registry, CommandBuffer& commands, Position origin,
+	                const SpriteClips& clips, TilePosition tile)
+	{
+		SpawnEdible<Fruit>(registry, commands, tile, TileTopLeft(origin, tile), clips.fruit);
 	}
 } // namespace game
