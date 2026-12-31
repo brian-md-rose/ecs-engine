@@ -15,6 +15,7 @@
 #include "graphics/atlas.hpp"
 #include "graphics/font.hpp"
 #include "graphics/pixelsheet.hpp"
+#include "pickups.hpp"
 #include "walltiles.hpp"
 
 // Everything MazeGame loads from assets/ besides the maze: the pictures (packed into one atlas),
@@ -62,6 +63,7 @@ namespace game
 		SpriteClips clips;
 		DifficultyTable difficulty = FallbackDifficulty(); // assets/levels.txt once loaded
 		SceneFiles scenes;                                 // assets/scenes/*.json once loaded; empty if not
+		PickupPoints points;                               // assets/data/pickups.json once loaded
 		std::filesystem::path rules;                       // assets/scripts/rules.lua: the gameplay rules (luarules.hpp)
 		std::filesystem::path ai;                          // assets/scripts/ai.lua: the enemies' AI (luarules.hpp)
 	};

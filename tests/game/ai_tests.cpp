@@ -12,6 +12,7 @@
 #include "enemytuning.hpp"
 #include "grid/direction.hpp"
 #include "luarules.hpp"
+#include "pickups.hpp"
 #include "tilemap.hpp"
 
 // The enemies' AI is assets/scripts/ai.lua. These tests ask it, through SteerEnemy, the way the steering system does.
@@ -43,6 +44,7 @@ namespace
 			game::TileMapResult result = game::ParseTileMap(maze);
 			REQUIRE(result.map.has_value());
 			world.resources.Emplace<TileMap>(*result.map);
+			world.resources.Emplace<game::PickupPoints>();
 			const std::filesystem::path scripts = std::filesystem::path{GAME_ASSETS_DIR} / "scripts";
 			game::AddLuaRules(world, scheduler, scripts / "rules.lua", scripts / "ai.lua");
 		}

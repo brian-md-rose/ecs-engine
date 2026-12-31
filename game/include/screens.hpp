@@ -1,12 +1,13 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
-#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "ecs/scheduler.hpp"
 #include "ecs/world.hpp"
+#include "pickups.hpp"
 
 // The screens that sit on top of the game: title, options, name entry, the pause menu and the
 // level transition. Each is spawned by an enter system when its state begins, as entities that
@@ -55,9 +56,9 @@ namespace game
 	// A menu line: "> LABEL" when selected, "  LABEL" when not, so items stay in line.
 	[[nodiscard]] std::string MenuLine(std::string_view label, bool selected);
 
-	// The lines of the how-to-play list, in order. Empty strings are gaps, and a few are long
-	// enough to wrap.
-	[[nodiscard]] std::span<const std::string_view> HelpLines() noexcept;
+	// The lines of the how-to-play list, in order, with the pellet and power pellet points from points. Empty strings
+	// are gaps, and a few are long enough to wrap.
+	[[nodiscard]] std::vector<std::string> HelpLines(const PickupPoints& points);
 
 	// What a piece of changing screen text shows.
 	enum class TextKind : std::uint8_t

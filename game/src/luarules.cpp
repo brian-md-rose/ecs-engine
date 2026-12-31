@@ -180,9 +180,10 @@ namespace game
 		{
 			sol::state& lua = scripts.State().Lua();
 			sol::table game = lua.create_named_table("Game");
-			game["PelletPoints"] = kPelletPoints;
-			game["PowerPelletPoints"] = kPowerPelletPoints;
-			game["FruitPoints"] = kFruitPoints;
+			const PickupPoints& pickups = world.resources.Get<PickupPoints>(); // from pickups.json
+			game["PelletPoints"] = pickups.pellet;
+			game["PowerPelletPoints"] = pickups.powerPellet;
+			game["FruitPoints"] = pickups.fruit;
 			game.set_function("AddScore", [&world](int points)
 			{
 				world.resources.Get<Score>().points += points;
@@ -294,5 +295,14 @@ namespace game
 			engine::core::LogError("Gameplay rules not loaded from " + rulesScript.generic_string());
 		if (!aiScript.empty() && !scripts.AddGlobalScript(aiScript.generic_string()))
 			engine::core::LogError("Enemy AI not loaded from " + aiScript.generic_string());
+	}
+
+	void SetPickupPoints(World& world, const PickupPoints& points)
+	{
+		world.resources.Get<PickupPoints>() = points;
+		sol::table game = world.resources.Get<ScriptManager>().State().Lua()["Game"];
+		game["PelletPoints"] = points.pellet;
+		game["PowerPelletPoints"] = points.powerPellet;
+		game["FruitPoints"] = points.fruit;
 	}
 } // namespace game

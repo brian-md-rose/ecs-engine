@@ -133,7 +133,7 @@ TEST_CASE("The how-to-play list is spawned under the scene's content, and scroll
 		{
 			if (parent.entity == scroll.content) ++rows;
 		});
-		CHECK(rows == static_cast<int>(game::HelpLines().size()));
+		CHECK(rows == static_cast<int>(game::HelpLines(game::PickupPoints{}).size()));
 	});
 	CHECK(views == 1);
 }

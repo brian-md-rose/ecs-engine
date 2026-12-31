@@ -9,6 +9,7 @@
 #include "core/text.hpp"
 #include "graphics/image.hpp"
 #include "graphics/sheetmanifest.hpp"
+#include "pickups.hpp"
 #include "scenes.hpp"
 
 namespace game
@@ -218,12 +219,16 @@ namespace game
 			return std::nullopt;
 		}
 
+		const std::optional<PickupPoints> points = LoadPickupPoints(folder / "data");
+		if (!points) return std::nullopt;
+
 		std::optional<SceneFiles> scenes = LoadSceneFolder(folder / "scenes");
 		if (!scenes) return std::nullopt;
 
 		GameAssets assets = BuildGameAssets(*font, *sprites);
 		assets.difficulty = std::move(*difficulty.table);
 		assets.scenes = std::move(*scenes);
+		assets.points = *points;
 		assets.rules = folder / "scripts" / "rules.lua";
 		assets.ai = folder / "scripts" / "ai.lua";
 		return assets;
