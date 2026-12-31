@@ -1,6 +1,7 @@
 {
   "rows": {
     "pellet": { "name": "Pellet", "points": 5, "effect": "none" },
-    "power_pellet": { "name": "Power pellet", "points": 30, "effect": "frighten" }
+    "power_pellet": { "name": "Power pellet", "points": 30, "effect": "frighten" },
+    "fruit": { "name": "Fruit", "points": 100, "effect": "none" }
   }
 }

@@ -10,6 +10,7 @@
 #include "enemytuning.hpp"
 #include "grid/direction.hpp"
 #include "gridmovement.hpp"
+#include "pickups.hpp"
 #include "targeting.hpp"
 
 namespace game
@@ -22,7 +23,9 @@ namespace game
 	// Events sent to Lua: PelletEaten, PowerPelletEaten, FruitEaten, EnemyEaten(enemyId), PlayerCaught.
 	//
 	// The `Game` table:
-	//   Game.PelletPoints, Game.PowerPelletPoints, Game.FruitPoints   the points values (scoring.hpp, also shown on the help screen)
+	//   Game.PelletPoints, Game.PowerPelletPoints, Game.FruitPoints
+	//                                               the points values, from assets/data/pickups.json (PickupPoints);
+	//                                               the first two are also shown on the help screen
 	//   Game.AddScore(points)
 	//   Game.PelletsLeft()                          pellets and power pellets still on the maze
 	//   Game.ClearLevel()                           the level is won: plays the sound and goes to the transition
@@ -79,4 +82,9 @@ namespace game
 	// (sounds).
 	void AddLuaRules(engine::ecs::World& world, engine::ecs::Scheduler& scheduler,
 	                 const std::filesystem::path& rulesScript, const std::filesystem::path& aiScript = {});
+
+	// Replaces the world's PickupPoints with points and gives the rules the new values as Game.PelletPoints,
+	// Game.PowerPelletPoints and Game.FruitPoints. For the editor, whose Play re-reads pickups.json from the folder it
+	// saves to. Call after AddLuaRules.
+	void SetPickupPoints(engine::ecs::World& world, const PickupPoints& points);
 } // namespace game

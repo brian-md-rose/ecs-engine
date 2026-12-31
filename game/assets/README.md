@@ -27,6 +27,9 @@ and [docs/scenes.md](../../docs/scenes.md).
 
 ## data/
 
-`effects.json` and `pickups.json` are a small sample of the engine's data tables ([docs/data-tables.md](../../docs/data-tables.md)) for
-trying the editor's **Data tables** panel in `tangle_run_editor` (Panels menu). Nothing in the game reads them, so
-editing them changes no gameplay. The schemas are in `game/editor/main.cpp`.
+`effects.json` and `pickups.json` are data tables ([docs/data-tables.md](../../docs/data-tables.md)), edited in the
+editor's **Data tables** panel in `tangle_run_editor` (Panels menu). The game reads the points for the `pellet`,
+`power_pellet` and `fruit` rows of `pickups.json` at startup, and the help screen shows the first two. It won't start
+if the tables have a mistake or one of those rows is missing; `effects.json` and the `effect` column change no
+gameplay yet. The game reads them when it starts, and the editor's Play reads them again from the source folder the
+panel saves to, so an edit shows the next time you press Play. The schemas are in `game/include/pickups.hpp`.

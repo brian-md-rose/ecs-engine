@@ -15,6 +15,7 @@
 #include "gamestate.hpp"
 #include "gamestates.hpp"
 #include "luarules.hpp"
+#include "pickups.hpp"
 #include "scoring.hpp"
 #include "scripting/scriptmanager.hpp"
 #include "systems.hpp"
@@ -72,6 +73,7 @@ namespace
 			world.resources.Emplace<game::GameFlow>();
 			game::AddGameStates(world, scheduler);
 			world.resources.Emplace<game::DifficultyTable>(game::FallbackDifficulty());
+			world.resources.Emplace<game::PickupPoints>();
 			world.resources.Emplace<Seen>();
 			scheduler.Add(Phase::LateUpdate, game::CollisionSystem);
 			// The scoring and level-clear rules are the game's real ones, in Lua.
@@ -215,4 +217,16 @@ TEST_CASE("A fruit scores but does not count towards clearing the level", "[game
 	CHECK_FALSE(f.world.registry.IsAlive(fruit));
 	CHECK(f.Points() == game::kFruitPoints);
 	CHECK(f.Events().cleared == 0);
+}
+
+TEST_CASE("The rules score what SetPickupPoints gives them", "[game][collision][fruit][lua]")
+{
+	Fixture f;
+	game::SetPickupPoints(f.world, game::PickupPoints{.pellet = 7, .powerPellet = 42, .fruit = 250});
+	CHECK(f.world.resources.Get<game::PickupPoints>().fruit == 250);
+	f.Player(kHere);
+	f.Edible<game::Fruit>(kHere);
+
+	f.Run();
+	CHECK(f.Points() == 250);
 }

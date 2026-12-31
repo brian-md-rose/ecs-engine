@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <optional>
 #include <queue>
@@ -15,6 +16,7 @@
 #include "maze.hpp"
 #include "mazegame.hpp"
 #include "mazescene.hpp"
+#include "pickups.hpp"
 #include "tilemap.hpp"
 
 namespace
@@ -218,4 +220,32 @@ TEST_CASE("The game still loads from the text sheets when there are no PNG sheet
 	REQUIRE(assets.has_value());
 	CHECK_FALSE(assets->atlas.image.IsEmpty());
 	CHECK(assets->font.Glyph('A') != nullptr);
+}
+
+TEST_CASE("The pickups' points come from assets/data/pickups.json", "[game][assets][fruit]")
+{
+	const std::optional<game::PickupPoints> points = game::LoadPickupPoints(kAssets / "data");
+	REQUIRE(points.has_value());
+	CHECK(points->pellet == 5);
+	CHECK(points->powerPellet == 30);
+	CHECK(points->fruit == 100);
+
+	const std::optional<game::GameAssets> assets = game::LoadGameAssets(kAssets);
+	REQUIRE(assets.has_value());
+	CHECK(assets->points.pellet == points->pellet);
+	CHECK(assets->points.powerPellet == points->powerPellet);
+	CHECK(assets->points.fruit == points->fruit);
+}
+
+TEST_CASE("Pickup tables missing a row the game needs do not load", "[game][assets][fruit]")
+{
+	const std::filesystem::path folder = std::filesystem::temp_directory_path() / "ecs_engine_pickups_no_fruit";
+	std::filesystem::remove_all(folder);
+	std::filesystem::create_directories(folder);
+	std::ofstream(folder / "effects.json") << R"({ "rows": { "none": { "description": "Nothing" } } })";
+	std::ofstream(folder / "pickups.json") << R"({ "rows": { "pellet": { "name": "Pellet", "points": 5 } } })";
+
+	const std::optional<game::PickupPoints> points = game::LoadPickupPoints(folder);
+	std::filesystem::remove_all(folder);
+	CHECK_FALSE(points.has_value());
 }

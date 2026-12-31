@@ -4,6 +4,9 @@
 #include <array>
 #include <iterator>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "assets.hpp"
 #include "controls.hpp"
@@ -23,6 +26,7 @@
 #include "menuui.hpp"
 #include "nameentry.hpp"
 #include "options.hpp"
+#include "pickups.hpp"
 #include "save.hpp"
 #include "scenes.hpp"
 #include "scoring.hpp"
@@ -109,8 +113,8 @@ namespace game
 		    "{c:FFD060}ENTER, SPACE OR THE SOUTH BUTTON{/c}: CHOOSE.",
 		    "",
 		    "THE GOAL",
-		    "EAT EVERY PELLET IN THE MAZE TO CLEAR THE LEVEL. A PELLET IS WORTH {c:FFD060}5 POINTS{/c}.",
-		    "A POWER PELLET IS WORTH {c:FFD060}30{/c} AND FRIGHTENS THE ENEMIES FOR A WHILE. EAT A FRIGHTENED ENEMY "
+		    "EAT EVERY PELLET IN THE MAZE TO CLEAR THE LEVEL. A PELLET IS WORTH {c:FFD060}<PELLET> POINTS{/c}.",
+		    "A POWER PELLET IS WORTH {c:FFD060}<POWER>{/c} AND FRIGHTENS THE ENEMIES FOR A WHILE. EAT A FRIGHTENED ENEMY "
 		    "FOR BONUS "
 		    "POINTS AND IT RUNS BACK HOME.",
 		    "TOUCH AN ENEMY THAT ISN'T FRIGHTENED AND YOU LOSE A LIFE. LOSE THEM ALL AND THE GAME IS OVER.",
@@ -137,9 +141,22 @@ namespace game
 		constexpr int kHelpGap = 4;
 	} // namespace
 
-	std::span<const std::string_view> HelpLines() noexcept
+	std::vector<std::string> HelpLines(const PickupPoints& points)
 	{
-		return kHelpLines;
+		std::vector<std::string> lines;
+		lines.reserve(kHelpLines.size());
+		for (const std::string_view line : kHelpLines)
+		{
+			std::string value(line);
+			for (const auto& [marker, number] : {std::pair<std::string_view, int>{"<PELLET>", points.pellet},
+			                                     std::pair<std::string_view, int>{"<POWER>", points.powerPellet}})
+			{
+				if (const std::size_t at = value.find(marker); at != std::string::npos)
+					value.replace(at, marker.size(), std::to_string(number));
+			}
+			lines.push_back(std::move(value));
+		}
+		return lines;
 	}
 
 	void SpawnHelpScreen(World& world, const engine::ecs::FrameContext&)
@@ -165,9 +182,8 @@ namespace game
 		metrics.advance = kGlyphAdvance;
 		metrics.lineHeight = kGlyphLineHeight;
 		float y = 0.0f;
-		for (const std::string_view line : HelpLines())
+		for (const std::string& value : HelpLines(world.resources.Get<PickupPoints>()))
 		{
-			const std::string value(line);
 			const Entity row = registry.Create();
 			registry.Add<Transform>(row, Position{origin.x + kHelpIndent, origin.y + y});
 			registry.Add<ScreenSpace>(row);

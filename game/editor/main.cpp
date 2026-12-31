@@ -28,8 +28,10 @@
 #include "editor/gridtool.hpp"
 #include "graphics/screenshot.hpp"
 #include "graphics/transform.hpp"
+#include "luarules.hpp"
 #include "mazegame.hpp"
 #include "mazescene.hpp"
+#include "pickups.hpp"
 #include "save.hpp"
 #include "scenes.hpp"
 #include "uidemo.hpp"
@@ -69,6 +71,9 @@ namespace
 		// A scene that can't be read leaves the copy's own scenes in place (the error is logged).
 		if (std::optional<game::SceneFiles> scenes = game::LoadSceneFolder(SceneFolder()))
 			made->world.resources.Get<game::GameScenes>().files = std::move(*scenes);
+		// The same for the points in data/pickups.json, which the Data tables panel saves there.
+		if (const std::optional<game::PickupPoints> points = game::LoadPickupPoints(AssetFolder() / "data"))
+			game::SetPickupPoints(made->world, *points);
 		return made;
 	}
 
@@ -180,32 +185,6 @@ namespace
 		return {};
 	}
 
-	// A sample of the engine's data tables for trying the editor's Data tables panel (docs/data-tables.md): two small
-	// tables in assets/data that nothing in the game reads, so editing them changes no gameplay.
-	struct Effect
-	{
-		std::string description;
-		int seconds = 0;
-	};
-	struct Pickup
-	{
-		std::string name;
-		int points = 0;
-		std::string effect;
-	};
-
-	void AddSampleTables(engine::data::DataTables& tables)
-	{
-		engine::data::Schema<Effect> effects;
-		effects.Field("description", &Effect::description, {.required = true})
-		    .Field("seconds", &Effect::seconds, {.min = 0, .max = 60});
-		tables.Add("effects", std::move(effects));
-		engine::data::Schema<Pickup> pickups;
-		pickups.Field("name", &Pickup::name, {.required = true})
-		    .Field("points", &Pickup::points, {.min = 0, .max = 10000})
-		    .Field("effect", &Pickup::effect, {.refTable = "effects"});
-		tables.Add("pickups", std::move(pickups));
-	}
 } // namespace
 
 int main(int argc, char** argv)
@@ -258,8 +237,8 @@ int main(int argc, char** argv)
 		return app.Run(game);
 	}
 
-	engine::data::DataTables sampleTables; // must outlive the editor
-	AddSampleTables(sampleTables);
+	engine::data::DataTables dataTables; // assets/data (pickups.hpp); must outlive the editor
+	game::AddPickupTables(dataTables);
 	engine::editor::EditorGame game(
 	    editor, {.makeGame = MakeEditedGame,
 	             .afterLoad = ResolveAfterLoad,
@@ -269,7 +248,7 @@ int main(int argc, char** argv)
 	             .recentFile = logFolder.empty() ? std::filesystem::path() : logFolder / "editor-recent.txt",
 	             .autosaveFolder = logFolder.empty() ? std::filesystem::path() : logFolder / "autosave",
 	             .openOnStart = openScene,
-	             .dataTables = &sampleTables,
+	             .dataTables = &dataTables,
 	             .dataFolder = AssetFolder() / "data",
 	             .onPlay = StartPlay,
 	             .onPlayOpenScene = StartPlayOpenScene,

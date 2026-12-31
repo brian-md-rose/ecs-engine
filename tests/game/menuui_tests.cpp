@@ -303,10 +303,20 @@ TEST_CASE("Escape and confirm leave the how-to-play screen", "[game][menuui][hel
 TEST_CASE("The how-to-play text names the real scores", "[game][menuui][help]")
 {
 	std::string all;
-	for (const std::string_view line : game::HelpLines())
+	for (const std::string& line : game::HelpLines(game::PickupPoints{}))
 		all += engine::graphics::ParseMarkup(line).text + "\n"; // the words, without the colour tags
 	CHECK(all.find(std::to_string(game::kPelletPoints) + " POINTS") != std::string::npos);
 	CHECK(all.find(std::to_string(game::kPowerPelletPoints) + " AND") != std::string::npos);
+}
+
+TEST_CASE("The how-to-play text shows the points read from the pickups table", "[game][menuui][help]")
+{
+	std::string all;
+	for (const std::string& line : game::HelpLines(game::PickupPoints{.pellet = 7, .powerPellet = 42, .fruit = 1}))
+		all += engine::graphics::ParseMarkup(line).text + "\n";
+	CHECK(all.find("WORTH 7 POINTS") != std::string::npos);
+	CHECK(all.find("WORTH 42 AND") != std::string::npos);
+	CHECK(all.find('<') == std::string::npos); // every placeholder was filled
 }
 
 TEST_CASE("Sound effects go on the effects bus, and the long ones win over the short", "[game][sounds]")
@@ -350,7 +360,7 @@ TEST_CASE("The enemies' dice are the engine's PCG32, so a seed plays the same on
 
 TEST_CASE("The how-to-play text's colour tags are all well formed", "[game][menuui][help]")
 {
-	for (const std::string_view line : game::HelpLines())
+	for (const std::string& line : game::HelpLines(game::PickupPoints{}))
 	{
 		const engine::graphics::MarkupText parsed = engine::graphics::ParseMarkup(line);
 		// A tag the parser rejects stays in the text as written, so no brace may survive.

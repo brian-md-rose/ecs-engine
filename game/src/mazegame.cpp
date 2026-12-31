@@ -178,6 +178,7 @@ namespace game
 		world.resources.Emplace<ScreenShake>();
 		world.resources.Emplace<engine::ecs::ParticleSettings>(); // up front: ParticleSystem may not add it while systems run
 		world.resources.Emplace<DifficultyTable>(assets.difficulty);
+		world.resources.Emplace<PickupPoints>(assets.points);
 		world.resources.Emplace<FruitSpawnTimer>();
 		auto& renderer2D = world.resources.Emplace<engine::graphics::Renderer2D>(
 		    engine::graphics::Camera{.logicalWidth = kLogicalWidth, .logicalHeight = kLogicalHeight});
