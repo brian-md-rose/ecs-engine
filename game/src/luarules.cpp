@@ -53,13 +53,18 @@ namespace game
 
 		// A number from a script as a direction. Anything outside None..Right is a script mistake: it is reported
 		// (with the function that got it) and treated as None.
-		[[nodiscard]] Direction ToDirection(int number, const char* function)
+		// Resource: which Game functions have already reported a bad direction in this world.
+		struct ReportedBadDirections
+		{
+			std::unordered_set<std::string_view> functions;
+		};
+
+		[[nodiscard]] Direction ToDirection(World& world, int number, const char* function)
 		{
 			if (number >= static_cast<int>(Direction::None) && number <= static_cast<int>(Direction::Right))
 				return static_cast<Direction>(number);
 			// Once per function: the AI calls these many times an update, so one script mistake would flood the log.
-			static std::unordered_set<std::string_view> reported;
-			if (reported.insert(function).second)
+			if (world.resources.Get<ReportedBadDirections>().functions.insert(function).second)
 				engine::core::LogError(std::string("[LUA ERROR] ") + function + ": direction " + std::to_string(number) +
 				                       " is not one of Game.Dir (0 to 4); reported once");
 			return Direction::None;
@@ -125,14 +130,14 @@ namespace game
 			{
 				const auto& map = world.resources.Get<TileMap>();
 				if (!OnMap(map, column, row)) return false;
-				return CanEnter(map, TileAt(column, row), ToDirection(direction, "Game.CanEnter"), throughDoor.value_or(false));
+				return CanEnter(map, TileAt(column, row), ToDirection(world, direction, "Game.CanEnter"), throughDoor.value_or(false));
 			});
 			game.set_function("Neighbour", [&world](sol::this_state state, int column, int row, int direction)
 			{
 				sol::variadic_results results;
 				const auto& map = world.resources.Get<TileMap>();
 				if (!OnMap(map, column, row)) return results;
-				const std::optional<TilePosition> next = Neighbour(map, TileAt(column, row), ToDirection(direction, "Game.Neighbour"));
+				const std::optional<TilePosition> next = Neighbour(map, TileAt(column, row), ToDirection(world, direction, "Game.Neighbour"));
 				if (!next) return results;
 				results.push_back(sol::make_object(state, static_cast<int>(next->column)));
 				results.push_back(sol::make_object(state, static_cast<int>(next->row)));
@@ -141,7 +146,7 @@ namespace game
 			game.set_function("Turn", [&world](int direction, sol::optional<int> column, sol::optional<int> row)
 			{
 				SteerResult& result = world.resources.Get<SteerAnswer>().result;
-				result.turn = ToDirection(direction, "Game.Turn");
+				result.turn = ToDirection(world, direction, "Game.Turn");
 				result.target.reset();
 				if (column && row)
 				{
@@ -292,6 +297,7 @@ namespace game
 		engine::scripting::AddScripting(world, scheduler);
 		ScriptManager& scripts = world.resources.Get<ScriptManager>();
 		world.resources.Emplace<SteerAnswer>();
+		world.resources.Emplace<ReportedBadDirections>();
 		BindGame(world, scripts);
 
 		world.events.Subscribe<PelletEaten>(ForwardPellet);
