@@ -67,3 +67,33 @@ TEST_CASE("DestroyWithChildren records the whole tree and nothing else", "[ecs][
 	CHECK_FALSE(registry.IsAlive(grandchild));
 	CHECK(registry.IsAlive(other));
 }
+
+TEST_CASE("WouldMakeParentLoop refuses a parent that is the child or below it", "[ecs][hierarchy]")
+{
+	Registry registry;
+	const Entity a = registry.Create();
+	const Entity b = registry.Create();
+	const Entity c = registry.Create();
+	const Entity stranger = registry.Create();
+	registry.Add<Parent>(b, Parent{a});
+	registry.Add<Parent>(c, Parent{b});
+
+	CHECK(engine::ecs::WouldMakeParentLoop(registry, a, a));                 // itself
+	CHECK(engine::ecs::WouldMakeParentLoop(registry, a, b));                 // a child of its own child
+	CHECK(engine::ecs::WouldMakeParentLoop(registry, a, c));                 // under its own grandchild
+	CHECK_FALSE(engine::ecs::WouldMakeParentLoop(registry, c, a));           // moving a leaf up is fine
+	CHECK_FALSE(engine::ecs::WouldMakeParentLoop(registry, a, stranger));    // an unrelated entity
+	CHECK_FALSE(engine::ecs::WouldMakeParentLoop(registry, a, Entity::Null)); // no parent at all
+}
+
+TEST_CASE("WouldMakeParentLoop answers true for a loop that is already there instead of hanging", "[ecs][hierarchy]")
+{
+	Registry registry;
+	const Entity a = registry.Create();
+	const Entity b = registry.Create();
+	const Entity outsider = registry.Create();
+	registry.Add<Parent>(a, Parent{b});
+	registry.Add<Parent>(b, Parent{a}); // a loop that does not involve `outsider`
+
+	CHECK(engine::ecs::WouldMakeParentLoop(registry, outsider, a));
+}
