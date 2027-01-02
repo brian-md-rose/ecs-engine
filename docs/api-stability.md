@@ -61,6 +61,7 @@ Everything under `engine/include/<module>/` is shipped. Tiers per module are bel
 | `graphics/blend.hpp` | Provisional | New after v0.23. `BlendMode` (Alpha, Additive) on shapes, sprites and particles; promote after a game has used it. |
 | `ecs/prefabpart.hpp` | Provisional | New after v0.24. `PrefabPart`, the number that matches an entity of a prefab copy to the prefab; used by the editor's copy updating. |
 | `PrefabInstance::base` (in `ecs/prefabinstance.hpp`) | Provisional | New after v0.24. Which version of the prefab a copy was last updated to; the rest of the header stays Stable. |
+| `ecs::WouldMakeParentLoop` (in `ecs/hierarchy.hpp`) | Provisional | New after v0.26. Whether a new `Parent` link would put an entity under itself; the scripting module and the editor use it. The rest of the header stays Stable. |
 | `data/localization.hpp` | Provisional | New after v0.20. String tables and language switching; the rest of `data/` stays Stable. Promote after a game has used it. |
 | `graphics/animator.hpp` | Provisional | New after v0.20. State graph over animation clips; promote after a game has used it. |
 | `graphics/animatorgraphfile.hpp` | Provisional | New after v0.21. JSON animator graphs (with any-state transitions); promote with `animator.hpp`. |

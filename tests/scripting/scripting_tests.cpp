@@ -521,6 +521,25 @@ TEST_CASE("Reload swaps the script, keeping saved state", "[scripting]")
 	CHECK(rig.Global("started") == 1); // a started instance isn't started again
 }
 
+TEST_CASE("Reload restarts the scripts of an asset in entity order", "[scripting]")
+{
+	Rig rig;
+	const char* source = R"(
+		local C = {}
+		function C:OnCreate() made = (made or 0) + 1; self.tag = made end
+		function C:SaveState() return { tag = self.tag } end
+		function C:LoadState(data) self.tag = data.tag; order = (order or "") .. data.tag end
+		return C)";
+	rig.source.Put("tagged.lua", source);
+	for (int i = 0; i < 8; ++i)
+		rig.Spawn("tagged.lua");
+	rig.Update();
+	rig.source.Put("tagged.lua", std::string(source) + " "); // a changed file
+	REQUIRE(rig.Manager().Reload("tagged.lua"));
+	// The scripts were made in entity order, so they restart in that order whatever the map's hash order is.
+	CHECK(rig.Manager().State().Lua()["order"].get<std::string>() == "12345678");
+}
+
 TEST_CASE("A failed reload keeps the old script running", "[scripting]")
 {
 	Rig rig;

@@ -1,0 +1,1 @@
+- **Writing JSON warns when it meets NaN or infinity.** These have no JSON form and are still written as `null`, but the log now says so, instead of a scene that later fails to load a `null` number with no hint why.

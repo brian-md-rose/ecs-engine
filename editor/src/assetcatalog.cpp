@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "core/internal/asciitext.hpp"
 #include "core/text.hpp"
 #include "graphics/sheetmanifest.hpp"
 
@@ -18,14 +19,7 @@ namespace engine::editor
 
 		const std::vector<AssetEntry> kNone;
 
-		std::string Lower(std::string text)
-		{
-			std::transform(text.begin(), text.end(), text.begin(), [](char c)
-			{
-				return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-			});
-			return text;
-		}
+		using core::detail::AsciiLower;
 
 		std::string Slashes(const std::filesystem::path& path)
 		{
@@ -160,7 +154,7 @@ namespace engine::editor
 		{
 			if (!it->is_regular_file(error)) continue;
 			const std::filesystem::path& file = it->path();
-			const std::string extension = Lower(file.extension().string());
+			const std::string extension = AsciiLower(file.extension().string());
 			if (extension == ".sheet")
 			{
 				ReadSheet(file, sprites, fonts);

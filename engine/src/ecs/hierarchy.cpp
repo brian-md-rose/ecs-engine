@@ -7,6 +7,21 @@
 
 namespace engine::ecs
 {
+	bool WouldMakeParentLoop(const Registry& registry, Entity child, Entity parent)
+	{
+		// Walk up from the new parent; meeting the child means the child would be its own ancestor. The step
+		// count stops a loop that is already there from hanging this check.
+		Entity current = parent;
+		for (std::size_t steps = 0; !current.IsNull() && steps <= registry.EntityCount(); ++steps)
+		{
+			if (current == child) return true;
+			const Parent* above = registry.TryGetComponent<Parent>(current);
+			if (above == nullptr) return false;
+			current = above->entity;
+		}
+		return !current.IsNull(); // ran out of steps: a loop above, so refuse
+	}
+
 	std::vector<Entity> ChildrenOf(Registry& registry, Entity parent)
 	{
 		std::vector<Entity> children;

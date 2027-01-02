@@ -10,6 +10,7 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
+#include "core/internal/asciitext.hpp"
 #include "core/text.hpp"
 #include "editor/assetdrag.hpp"
 #include "editor/assetrefs.hpp"
@@ -20,14 +21,7 @@ namespace engine::editor
 {
 	namespace
 	{
-		bool ContainsNoCase(const std::string& text, const std::string& needle)
-		{
-			const auto same = [](char a, char b)
-			{
-				return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-			};
-			return std::search(text.begin(), text.end(), needle.begin(), needle.end(), same) != text.end();
-		}
+		using core::detail::ContainsNoCase;
 
 		struct BrowserState
 		{

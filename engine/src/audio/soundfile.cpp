@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "core/assetsource.hpp"
+#include "core/internal/asciitext.hpp"
 #include "vorbis.hpp"
 
 namespace engine::audio
@@ -35,12 +36,7 @@ namespace engine::audio
 
 		std::string LowerExtension(const std::filesystem::path& path)
 		{
-			std::string extension = path.extension().string();
-			std::ranges::transform(extension, extension.begin(), [](unsigned char c)
-			{
-				return static_cast<char>(std::tolower(c));
-			});
-			return extension;
+			return core::detail::AsciiLower(path.extension().string());
 		}
 
 		SoundResult LoadWav(const std::filesystem::path& path, std::span<const unsigned char> bytes)

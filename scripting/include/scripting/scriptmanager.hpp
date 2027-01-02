@@ -153,6 +153,16 @@ namespace engine::scripting
 		// Applied at the end of Update and after OnCollision callbacks. Timers and script events run inside Update; a
 		// ScriptManager::Emit from C++ outside the fixed update waits for the next one.
 		void FlushPending();
+		// One function per kind of pending op, called by FlushPending. `types` is null when the world has no
+		// TypeRegistry (component and prefab ops then do nothing).
+		void ApplyAddComponent(const PendingOp& op, const ecs::TypeRegistry* types);
+		void ApplyRemoveComponent(const PendingOp& op, const ecs::TypeRegistry* types);
+		void ApplyMergeComponent(const PendingOp& op, const ecs::TypeRegistry* types);
+		void ApplySetParent(const PendingOp& op);
+		void ApplySetName(const PendingOp& op);
+		void ApplyVelocity(const PendingOp& op);
+		void ApplyParticleBurst(const PendingOp& op);
+		void ApplySpawnPrefab(PendingOp& op, const ecs::TypeRegistry* types);
 		[[nodiscard]] const ecs::TypeInfo* FindType(const std::string& name) const;
 		bool QueueAdd(const ecs::Entity& entity, const std::string& name, const sol::object* fields,
 		              PendingOp::Kind kind = PendingOp::Kind::AddComponent);
