@@ -543,6 +543,7 @@ namespace engine::core
 		}
 
 		// How many NaN or infinite numbers the write in progress on this thread has met; FormatJson reports it once.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): per-thread write state, reset by FormatJson
 		thread_local std::size_t nonFiniteWritten = 0;
 
 		void WriteDouble(std::string& out, double value)
