@@ -62,7 +62,7 @@ end
 -- asks every update on its way home.
 local stepsCache, stepsStamp = {}, nil
 
-local function StepsFrom(target, throughDoor, width, Key)
+local function StepsFrom(target, throughDoor, Key)
 	local stamp = Game.MazeStamp()
 	if stamp ~= stepsStamp then
 		stepsCache, stepsStamp = {}, stamp
@@ -100,7 +100,7 @@ local function SteerAlongPath(view, target)
 
 	local function Key(col, row) return row * width + col end
 
-	local steps = StepsFrom(target, view.throughDoor, width, Key)
+	local steps = StepsFrom(target, view.throughDoor, Key)
 
 	local best, bestSteps = Dir.None, 0
 	for _, direction in ipairs(OpenExits(view.col, view.row, view.dir, view.throughDoor)) do

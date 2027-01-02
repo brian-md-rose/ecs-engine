@@ -6,6 +6,7 @@
 #include <optional>
 #include <string_view>
 
+#include "core/log.hpp"
 #include "ecs/scheduler.hpp"
 #include "ecs/world.hpp"
 #include "enemymodes.hpp"
@@ -13,6 +14,7 @@
 #include "grid/direction.hpp"
 #include "luarules.hpp"
 #include "pickups.hpp"
+#include "scripting/scriptmanager.hpp"
 #include "tilemap.hpp"
 
 // The enemies' AI is assets/scripts/ai.lua. These tests ask it, through SteerEnemy, the way the steering system does.
@@ -309,4 +311,31 @@ TEST_CASE("Without the AI script an enemy has no turn", "[game][ai]")
 	SteerQuery query;
 	query.goal = Goal::Chase;
 	CHECK(game::SteerEnemy(world, query).turn == Direction::None);
+}
+
+TEST_CASE("Game.Dir matches the engine's Direction values", "[game][ai]")
+{
+	Fixture f{kTargetMaze};
+	auto& lua = f.world.resources.Get<engine::scripting::ScriptManager>().State().Lua();
+	CHECK(lua["Game"]["Dir"]["None"].get<int>() == static_cast<int>(Direction::None));
+	CHECK(lua["Game"]["Dir"]["Up"].get<int>() == static_cast<int>(Direction::Up));
+	CHECK(lua["Game"]["Dir"]["Down"].get<int>() == static_cast<int>(Direction::Down));
+	CHECK(lua["Game"]["Dir"]["Left"].get<int>() == static_cast<int>(Direction::Left));
+	CHECK(lua["Game"]["Dir"]["Right"].get<int>() == static_cast<int>(Direction::Right));
+}
+
+TEST_CASE("A direction outside Game.Dir is reported", "[game][ai]")
+{
+	Fixture f{kTargetMaze};
+	auto& lua = f.world.resources.Get<engine::scripting::ScriptManager>().State().Lua();
+	engine::core::SetLogHistoryCapacity(16);
+	engine::core::ClearLogHistory();
+
+	lua["Game"]["Turn"](42, 1, 1);
+
+	bool reported = false;
+	for (const engine::core::LogRecord& record : engine::core::LogHistory())
+		reported = reported || (record.level == engine::core::LogLevel::Error && record.message.find("Game.Turn") != std::string::npos);
+	CHECK(reported);
+	engine::core::SetLogHistoryCapacity(0);
 }

@@ -61,12 +61,12 @@ namespace game
 	void RoundTimerSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
 	// While the round is live: after kFruitSpawnInterval seconds, puts a fruit on a random empty tile
-	// (see SpawnFruit) unless one is already there, and starts counting again.
+	// (see SpawnFruitOnFreeTile) unless one is already there, and starts counting again.
 	void FruitSpawnTimerSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);
 
 	// Puts one fruit on a random tile that started with a pellet or power pellet (none left on it, no fruit,
 	// player or enemy on it). Does nothing if a fruit is already out or no tile is free.
-	void SpawnFruit(engine::ecs::World& world);
+	void SpawnFruitOnFreeTile(engine::ecs::World& world);
 
 	// While on the level transition: moves on to the next level when its time is up.
 	void LevelTransitionSystem(engine::ecs::World& world, const engine::ecs::FrameContext& context);

@@ -150,7 +150,7 @@ namespace game
 		SpawnPellets(world.registry, world.commands, maze, MazeOrigin(maze), world.resources.Get<SpriteClips>());
 	}
 
-	void SpawnFruit(World& world)
+	void SpawnFruitOnFreeTile(World& world)
 	{
 		const auto& maze = world.resources.Get<TileMap>();
 		engine::ecs::Registry& registry = world.registry;
@@ -276,7 +276,7 @@ namespace game
 		if (timer.seconds > kFruitSpawnInterval)
 		{
 			timer.seconds = 0;
-			SpawnFruit(world);
+			SpawnFruitOnFreeTile(world);
 		}
 	}
 

@@ -1,0 +1,1 @@
+- **`TileMap::Stamp()`** (Tangle Run, game only): a hash of the maze's size and tiles, worked out once when the map is made. `Game.MazeStamp()` in Lua returns it, so the enemy AI no longer re-hashes the whole maze on every call.
