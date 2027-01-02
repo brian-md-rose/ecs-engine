@@ -198,7 +198,7 @@ namespace engine::scripting
 
 	std::optional<ScriptManager::Instance> ScriptManager::MakeInstance(const std::string& asset, ecs::Entity entity)
 	{
-		sol::table* definition = Definition(asset);
+		const sol::table* definition = Definition(asset);
 		if (definition == nullptr) return std::nullopt;
 		sol::state& lua = state.Lua();
 		sol::table table = lua.create_table();
