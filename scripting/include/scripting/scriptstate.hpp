@@ -56,6 +56,7 @@ namespace engine::scripting
 
 	public:
 		ScriptState();
+		~ScriptState() = default;
 		ScriptState(const ScriptState&) = delete;
 		ScriptState& operator=(const ScriptState&) = delete;
 		ScriptState(ScriptState&&) = delete;
@@ -96,7 +97,7 @@ namespace engine::scripting
 		template <typename... Args>
 		[[nodiscard]] bool Call(const sol::object& function, std::string& error, Args&&... args)
 		{
-			sol::protected_function callable(sol::function(function), tracebackHandler);
+			const sol::protected_function callable(sol::function(function), tracebackHandler);
 			const BudgetScope budget(*this);
 			const sol::protected_function_result result = callable(std::forward<Args>(args)...);
 			if (result.valid()) return true;
@@ -110,9 +111,9 @@ namespace engine::scripting
 		[[nodiscard]] std::optional<sol::object> CallReturning(const sol::object& function, std::string& error,
 		                                                       Args&&... args)
 		{
-			sol::protected_function callable(sol::function(function), tracebackHandler);
+			const sol::protected_function callable(sol::function(function), tracebackHandler);
 			const BudgetScope budget(*this);
-			sol::protected_function_result result = callable(std::forward<Args>(args)...);
+			const sol::protected_function_result result = callable(std::forward<Args>(args)...);
 			if (result.valid()) return sol::object(result.template get<sol::object>());
 			const sol::error failure = result;
 			error = failure.what();

@@ -16,6 +16,8 @@
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
 
+#include "core/internal/asciitext.hpp"
+
 namespace engine::editor
 {
 	namespace
@@ -52,14 +54,7 @@ namespace engine::editor
 			return {1.0F, 1.0F, 1.0F, 1.0F};
 		}
 
-		bool ContainsNoCase(const std::string& text, const std::string& needle)
-		{
-			const auto same = [](char a, char b)
-			{
-				return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-			};
-			return std::search(text.begin(), text.end(), needle.begin(), needle.end(), same) != text.end();
-		}
+		using core::detail::ContainsNoCase;
 
 		struct ConsoleState
 		{

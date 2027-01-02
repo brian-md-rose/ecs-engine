@@ -12,7 +12,7 @@ thin layer on top. See [docs/ROADMAP.md](docs/ROADMAP.md) for the phases.
 
 ## Status
 
-Every roadmap phase is done, up to **v0.26.0**. The game is playable from title screen to game over,
+Every roadmap phase is done, up to **v0.26.0**; the roadmap's "Not started" list is extra features, not missing phases. The game is playable from title screen to game over,
 with enemies, scoring, a HUD, sound effects and music, sprites, mouse, keyboard and gamepad menus, and
 levels that get harder as you go. Phases 0 to 9 built the engine and the game; Phases 10 to 12 added the
 general-purpose pieces a larger game needs: JSON and a seeded random number generator, mouse and text,
@@ -66,7 +66,7 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 - **Scenes**: components described at run time by a type registry, and entities saved to and loaded from JSON with
   ids remapped on load, in `engine::core` with no editor needed ([scenes](docs/scenes.md),
   [ADR 0004](docs/decisions/0004-reflection-and-scenes.md)).
-- **Editor** (optional, off by default, Windows only in CI): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
+- **Editor** (optional, off by default; Windows is the supported platform, and CI also builds and tests it on Linux): a Dear ImGui editor behind `ENGINE_BUILD_EDITOR`: an overlay on a running game, or a standalone editor with scene files, Play and Stop, a viewport with picking and move, rotate and scale gizmos, a Game panel beside it, undo and redo, prefabs, asset browser, console, profiler, build settings, and Hierarchy and Inspector panels
   ([editor](docs/editor.md)).
 - **Lua scripting** (off by default when the engine is used as a dependency; this repo's own build turns it on because it builds the sample game, whose rules and enemy AI are in Lua): `engine::scripting` embeds Lua 5.4 for trusted gameplay scripts, with entity-attached lifecycle callbacks and collision events, validated entity handles, input, time and logging, events and timers, spawning and component access, hierarchy, physics and collision queries, audio, camera, screen effects, particles, the animator, save flags, localization, tweens, scene changes and a seeded `Random` ([scripting](docs/scripting.md)).
 - **Maps, grid and collision**: `maps/` loads and switches maps with spawn points and warps; `grid/` has grid movement
@@ -80,12 +80,19 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
   ([localization](docs/localization.md)), and dialogue ([dialogue](docs/dialogue.md)).
 - **Asset packs**: the whole assets folder can ship as one tamper-checked, optionally encrypted `.pak`, built by the
   `engine_pack` tool or the editor's Build settings ([asset packs](docs/asset-packs.md)).
-  See [Steam Deck and Linux](docs/steam-deck.md) for the Linux package.
+  See [Steam Deck and Linux](docs/steam-deck.md) for the Linux package and [web build](docs/web-build.md) for the
+  browser (itch.io) build.
 - **Platform**: an SDL3 window and an application loop with a fixed 60 Hz update and variable-rate
   rendering. SDL types stay out of the public headers.
 - **Input**: one `Input` aggregate per update holding the keyboard (a full PC key set, plus the UTF-8 text typed
   for name fields), the mouse (position in logical pixels, wheel and three buttons, with edges) and up to four gamepads.
   `Input::lastUsed` says which device the player touched last.
+  `ActionMap` maps what the player means to keys, pad buttons and sticks and supports rebinding
+  ([input actions](docs/input-actions.md)).
+- **Saves, state stack and time**: numbered, versioned save slots written so a crash cannot lose them
+  ([saves](docs/saves.md)); states that can be pushed and popped so a menu sits over a live screen
+  ([state stack](docs/state-stack.md)); and a time scale and pause a game asks for through resources
+  ([time control](docs/time-control.md)).
 - **Data and randomness**: a JSON reader and writer (`core/json.hpp`: ordered objects, line and column in parse
   errors), atomic file writes, save data, a levelled log file, and `Random`, a PCG32 generator that gives the same
   numbers on MSVC, GCC and Clang, with named streams and a saveable state.
@@ -115,11 +122,13 @@ target_link_libraries(my_game PRIVATE engine::platform)   # or engine::core for 
 - Four enemies whose AI is a Lua script (`game/assets/scripts/ai.lua`): they steer toward a target tile, each choosing it differently, and switch
   between patrol, chase, frightened and returning home on a per-level schedule
   ([enemies](docs/enemies.md)).
-- Pellets, power pellets, score, high score and lives, driven by engine states
+- Pellets, power pellets, a cherry that appears on a free tile every few seconds, score, high score and lives, driven by engine states
   (screens: Title, Help, Options, NameEntry, Playing, LevelTransition, GameOver; the round and pause
   are sub-states of Playing; see [screens](docs/screens.md)).
 - A difficulty curve read from `game/assets/levels.txt`, editable without rebuilding
   ([difficulty](docs/difficulty.md)).
+- What a pellet, power pellet and cherry are worth is a data table, `game/assets/data/pickups.json`
+  ([data tables](docs/data-tables.md)).
 - Title screen, pause menu and HUD, with mouse-clickable buttons, and a scrolling how-to-play screen, all built from
   the engine's UI module. The menu screens are laid out by scene files in `game/assets/scenes/`, which open in the editor.
 - Options screen (sound, music, volume, starting lives, display), saved with the high score. Looping music
@@ -154,13 +163,16 @@ devui/    engine::devui, Dear ImGui overlay host and performance widget (ENGINE_
 editor/   engine::editor, the optional Dear ImGui editor (ENGINE_BUILD_EDITOR)
 scripting/  engine::scripting, the optional Lua module (ENGINE_BUILD_SCRIPTING)
 tools/    engine_pack, the asset-pack tool
-scripts/  release and packaging batch scripts
+scripts/  release and packaging scripts
+cmake/    CMake helpers (the asset-pack function, the Visual Studio solution filter)
+screenshot/  where Debug builds save screenshots (git-ignored, see docs/screenshots.md)
+changelog.d/  one small file per change, folded into CHANGELOG.md at release
 game/     Tangle Run, the game executable
   assets/   mazes, levels, scenes, sprites, font and music, copied next to the executable on every build
   include/ src/
 tests/    Catch2 unit tests for the engine and the game's SDL-free logic
 benchmarks/  Catch2 benchmarks for Registry iteration and component add/remove churn
-docs/     roadmap, style guide, file formats, guides (UI, scenes, editor, display, gamepads, audio), enemy design and decision records
+docs/     roadmap, style guide, coding standard, API stability, file formats, a guide per engine feature, and decision records
 thirdparty/SDL   SDL3, as a git submodule
 thirdparty/imgui   Dear ImGui, as a git submodule (only needed with ENGINE_BUILD_EDITOR or ENGINE_BUILD_DEVUI)
 thirdparty/stb_vorbis   the stb_vorbis Ogg Vorbis decoder (public domain / MIT), vendored

@@ -1,0 +1,1 @@
+- **Tangle Run's `Game.Dir` numbers come from `grid::Direction`**, and a direction outside 0 to 4 passed to `Game.Turn`, `Game.CanEnter` or `Game.Neighbour` is now logged once per function as a script error (it was silently treated as "none"). Nothing valid changes, so `kScriptApiVersion` stays.

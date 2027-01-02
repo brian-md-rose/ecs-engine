@@ -24,7 +24,7 @@ namespace engine::scripting
 			}
 			if (newSize > oldSize && budget->limit != 0 && budget->used + (newSize - oldSize) > budget->limit)
 				return nullptr; // Lua turns this into a memory error
-			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc)
+			// NOLINTNEXTLINE(cppcoreguidelines-owning-memory,cppcoreguidelines-no-malloc,misc-const-correctness)
 			void* grown = std::realloc(block, newSize);
 			if (grown != nullptr) budget->used = budget->used - oldSize + newSize;
 			return grown;

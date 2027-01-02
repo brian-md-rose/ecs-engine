@@ -1,10 +1,10 @@
 # Starting a new game on the engine
 
 A game lives in its own repository and takes the engine as a tagged release. This page is the whole
-path from an empty folder to a window with the editor around it. It was checked by building a
-throwaway project outside this repository against the engine's `main` after v0.9.0, with
-`ENGINE_BUILD_EDITOR` on. The flow is the same for a release tag, and
-`v0.14.0` is the first tag that includes this page and the missing-imgui message.
+path from an empty folder to a window with the editor around it. The flow was checked by building a
+throwaway project outside this repository against the engine's `main`, with `ENGINE_BUILD_EDITOR` on.
+The CI `consumer` job keeps the core of it honest: it builds a project like this one against the current engine
+on every change.
 
 ## Layout
 

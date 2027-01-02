@@ -21,12 +21,12 @@ function Rules:OnCreate()
 		Game.FrightenEnemies()
 	end)
 
-	-- Each enemy eaten in one fright is worth more than the last.
 	-- A fruit is a bonus: it is not a pellet, so it does not count towards clearing the level.
 	Events.Subscribe("FruitEaten", function()
 		Game.AddScore(Game.FruitPoints)
 	end)
 
+	-- Each enemy eaten in one fright is worth more than the last.
 	Events.Subscribe("EnemyEaten", function(enemy)
 		Game.AddScore(Game.NextEnemyPoints())
 		Game.SendEnemyHome(enemy)

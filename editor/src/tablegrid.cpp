@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <utility>
 
+#include "core/internal/asciitext.hpp"
 #include "core/json.hpp"
 
 namespace engine::editor
@@ -38,15 +39,7 @@ namespace engine::editor
 			return {};
 		}
 
-		std::string Lower(std::string_view text)
-		{
-			std::string lowered(text);
-			std::ranges::transform(lowered, lowered.begin(), [](unsigned char c)
-			{
-				return static_cast<char>(std::tolower(c));
-			});
-			return lowered;
-		}
+		using core::detail::AsciiLower;
 	} // namespace
 
 	std::string CellText(const core::JsonValue& value)
@@ -91,12 +84,12 @@ namespace engine::editor
 	std::vector<std::size_t> MatchingRows(const TableGrid& grid, std::string_view text)
 	{
 		std::vector<std::size_t> matching;
-		const std::string wanted = Lower(text);
+		const std::string wanted = AsciiLower(text);
 		for (std::size_t i = 0; i < grid.rows.size(); ++i)
 		{
 			const bool found = wanted.empty() || std::ranges::any_of(grid.rows[i], [&](const std::string& cell)
 			{
-				return Lower(cell).find(wanted) != std::string::npos;
+				return AsciiLower(cell).find(wanted) != std::string::npos;
 			});
 			if (found) matching.push_back(i);
 		}

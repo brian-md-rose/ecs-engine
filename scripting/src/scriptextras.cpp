@@ -318,7 +318,7 @@ namespace engine::scripting
 		                            sol::optional<double> mask, sol::optional<EntityRef> ignore) -> std::tuple<sol::object, sol::object, sol::object, sol::object>
 		    {
 			    const sol::object none = sol::make_object(state.Lua(), sol::lua_nil);
-			    const std::tuple<sol::object, sol::object, sol::object, sol::object> nothing{none, none, none, none};
+			    std::tuple<sol::object, sol::object, sol::object, sol::object> nothing{none, none, none, none};
 			    const float length = std::sqrt(dx * dx + dy * dy);
 			    if (!std::isfinite(x + y + dx + dy + maxDistance) || !(length > 0) || !(maxDistance > 0)) return nothing;
 			    const float ux = dx / length;
@@ -342,7 +342,7 @@ namespace engine::scripting
 				    }
 			    }
 			    if (!world->registry.IsAlive(bestEntity)) return nothing;
-			    const sol::state_view view(state.Lua());
+			    const sol::state_view view(state.Lua().lua_state());
 			    return {sol::make_object(view, EntityRef{world, bestEntity, &closing}), sol::make_object(view, best),
 			            sol::make_object(view, x + ux * best), sol::make_object(view, y + uy * best)};
 		    });

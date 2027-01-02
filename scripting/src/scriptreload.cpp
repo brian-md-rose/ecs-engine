@@ -1,8 +1,10 @@
 // ScriptManager: hot reload, and carrying a script's state across a reload (CaptureState, RestoreState, Rebuild).
+#include <algorithm>
 #include <chrono>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "core/assetsource.hpp"
 #include "core/log.hpp"
@@ -87,12 +89,11 @@ namespace engine::scripting
 			{
 				if (!ok) return;
 				const sol::type keyType = key.get_type();
-				if (keyType != sol::type::string && keyType != sol::type::number)
+				const bool isTable = item.get_type() == sol::type::table;
+				if ((keyType != sol::type::string && keyType != sol::type::number) || (!isTable && !scalar(item)))
 					ok = false;
-				else if (item.get_type() == sol::type::table)
+				else if (isTable)
 					pending.emplace_back(item.as<sol::table>(), level + 1);
-				else if (!scalar(item))
-					ok = false;
 			});
 			if (!ok) return false;
 		}
@@ -181,8 +182,20 @@ namespace engine::scripting
 		core::LogInfo("[LUA] Reloaded " + asset);
 		// Rebuilding runs script callbacks. Nothing a script can call adds to `instances` or `globals` (entities are
 		// only destroyed through the deferred command buffer, and AddGlobalScript is C++ only), so iterating is safe.
-		for (auto& [entity, instance] : instances)
-			if (instance.asset == asset) Rebuild(entity, instance);
+		// In entity order, not the map's order (which differs between standard libraries), so the scripts of a
+		// reloaded asset restart in the same order everywhere.
+		std::vector<ecs::Entity> affected;
+		for (const auto& [entity, instance] : instances)
+			if (instance.asset == asset) affected.push_back(entity);
+		std::sort(affected.begin(), affected.end(), [](ecs::Entity a, ecs::Entity b)
+		{
+			return a.id != b.id ? a.id < b.id : a.generation < b.generation;
+		});
+		for (const ecs::Entity entity : affected)
+		{
+			const auto found = instances.find(entity);
+			if (found != instances.end()) Rebuild(entity, found->second);
+		}
 		for (auto& global : globals)
 			if (global->asset == asset) Rebuild(global->key, *global);
 		return true;

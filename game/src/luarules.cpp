@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 
 #include "core/log.hpp"
 #include "ecs/entity.hpp"
@@ -43,9 +44,30 @@ namespace game
 			SteerResult result;
 		};
 
-		[[nodiscard]] Direction ToDirection(int number)
+		// The direction numbers Lua sees are the Direction values themselves. The AI script's Opposite() relies on
+		// Up/Down and Left/Right being neighbours in this order, so a change to the enum has to fail here.
+		static_assert(static_cast<int>(Direction::None) == 0 && static_cast<int>(Direction::Up) + 1 == static_cast<int>(Direction::Down) &&
+		                  static_cast<int>(Direction::Left) + 1 == static_cast<int>(Direction::Right) &&
+		                  static_cast<int>(Direction::Up) % 2 == 1 && static_cast<int>(Direction::Left) % 2 == 1,
+		              "ai.lua Opposite() needs Up/Down and Left/Right to be odd/even pairs");
+
+		// A number from a script as a direction. Anything outside None..Right is a script mistake: it is reported
+		// (with the function that got it) and treated as None.
+		// Resource: which Game functions have already reported a bad direction in this world.
+		struct ReportedBadDirections
 		{
-			return number >= 0 && number <= 4 ? static_cast<Direction>(number) : Direction::None;
+			std::unordered_set<std::string_view> functions;
+		};
+
+		[[nodiscard]] Direction ToDirection(World& world, int number, const char* function)
+		{
+			if (number >= static_cast<int>(Direction::None) && number <= static_cast<int>(Direction::Right))
+				return static_cast<Direction>(number);
+			// Once per function: the AI calls these many times an update, so one script mistake would flood the log.
+			if (world.resources.Get<ReportedBadDirections>().functions.insert(function).second)
+				engine::core::LogError(std::string("[LUA ERROR] ") + function + ": direction " + std::to_string(number) +
+				                       " is not one of Game.Dir (0 to 4); reported once");
+			return Direction::None;
 		}
 
 		[[nodiscard]] std::string CornerName(Corner corner)
@@ -77,11 +99,11 @@ namespace game
 		void BindEnemyAi(World& world, sol::state& lua, sol::table& game)
 		{
 			sol::table dir = lua.create_table();
-			dir["None"] = 0;
-			dir["Up"] = 1;
-			dir["Down"] = 2;
-			dir["Left"] = 3;
-			dir["Right"] = 4;
+			dir["None"] = static_cast<int>(Direction::None);
+			dir["Up"] = static_cast<int>(Direction::Up);
+			dir["Down"] = static_cast<int>(Direction::Down);
+			dir["Left"] = static_cast<int>(Direction::Left);
+			dir["Right"] = static_cast<int>(Direction::Right);
 			game["Dir"] = dir;
 
 			sol::table tuning = lua.create_table();
@@ -101,34 +123,21 @@ namespace game
 			});
 			game.set_function("MazeStamp", [&world]()
 			{
-				// A hash of the maze, so the script can keep what it worked out until the maze changes.
-				const auto& map = world.resources.Get<TileMap>();
-				std::uint64_t hash = 14695981039346656037ull;
-				const auto mix = [&hash](std::uint64_t value)
-				{
-					hash = (hash ^ value) * 1099511628211ull;
-				};
-				mix(map.Width());
-				mix(map.Height());
-				for (std::size_t row = 0; row < map.Height(); ++row)
-				{
-					for (std::size_t column = 0; column < map.Width(); ++column)
-						mix(static_cast<std::uint64_t>(map.At(TileAt(static_cast<int>(column), static_cast<int>(row)))));
-				}
-				return std::to_string(hash);
+				// A string that differs when the maze does, so the script can keep what it worked out until then.
+				return std::to_string(world.resources.Get<TileMap>().Stamp());
 			});
 			game.set_function("CanEnter", [&world](int column, int row, int direction, sol::optional<bool> throughDoor)
 			{
 				const auto& map = world.resources.Get<TileMap>();
 				if (!OnMap(map, column, row)) return false;
-				return CanEnter(map, TileAt(column, row), ToDirection(direction), throughDoor.value_or(false));
+				return CanEnter(map, TileAt(column, row), ToDirection(world, direction, "Game.CanEnter"), throughDoor.value_or(false));
 			});
 			game.set_function("Neighbour", [&world](sol::this_state state, int column, int row, int direction)
 			{
 				sol::variadic_results results;
 				const auto& map = world.resources.Get<TileMap>();
 				if (!OnMap(map, column, row)) return results;
-				const std::optional<TilePosition> next = Neighbour(map, TileAt(column, row), ToDirection(direction));
+				const std::optional<TilePosition> next = Neighbour(map, TileAt(column, row), ToDirection(world, direction, "Game.Neighbour"));
 				if (!next) return results;
 				results.push_back(sol::make_object(state, static_cast<int>(next->column)));
 				results.push_back(sol::make_object(state, static_cast<int>(next->row)));
@@ -137,7 +146,7 @@ namespace game
 			game.set_function("Turn", [&world](int direction, sol::optional<int> column, sol::optional<int> row)
 			{
 				SteerResult& result = world.resources.Get<SteerAnswer>().result;
-				result.turn = ToDirection(direction);
+				result.turn = ToDirection(world, direction, "Game.Turn");
 				result.target.reset();
 				if (column && row)
 				{
@@ -176,14 +185,20 @@ namespace game
 			return table;
 		}
 
+		// What a pellet, power pellet and fruit are worth, as the Game.* numbers the rules script reads.
+		void PublishPickupPoints(sol::table& game, const PickupPoints& points)
+		{
+			game["PelletPoints"] = points.pellet;
+			game["PowerPelletPoints"] = points.powerPellet;
+			game["FruitPoints"] = points.fruit;
+		}
+
 		void BindGame(World& world, ScriptManager& scripts)
 		{
 			sol::state& lua = scripts.State().Lua();
 			sol::table game = lua.create_named_table("Game");
 			const PickupPoints& pickups = world.resources.Get<PickupPoints>(); // from pickups.json
-			game["PelletPoints"] = pickups.pellet;
-			game["PowerPelletPoints"] = pickups.powerPellet;
-			game["FruitPoints"] = pickups.fruit;
+			PublishPickupPoints(game, pickups);
 			game.set_function("AddScore", [&world](int points)
 			{
 				world.resources.Get<Score>().points += points;
@@ -282,6 +297,7 @@ namespace game
 		engine::scripting::AddScripting(world, scheduler);
 		ScriptManager& scripts = world.resources.Get<ScriptManager>();
 		world.resources.Emplace<SteerAnswer>();
+		world.resources.Emplace<ReportedBadDirections>();
 		BindGame(world, scripts);
 
 		world.events.Subscribe<PelletEaten>(ForwardPellet);
@@ -301,8 +317,6 @@ namespace game
 	{
 		world.resources.Get<PickupPoints>() = points;
 		sol::table game = world.resources.Get<ScriptManager>().State().Lua()["Game"];
-		game["PelletPoints"] = points.pellet;
-		game["PowerPelletPoints"] = points.powerPellet;
-		game["FruitPoints"] = points.fruit;
+		PublishPickupPoints(game, points);
 	}
 } // namespace game

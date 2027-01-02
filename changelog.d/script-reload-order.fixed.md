@@ -1,0 +1,1 @@
+- **Hot reload restarts a script asset's entities in entity order.** It used the hash map's order, which differs between standard libraries, so `OnCreate` and `LoadState` could run in a different order on different platforms.

@@ -1,0 +1,1 @@
+- **`ecs::WouldMakeParentLoop(registry, child, parent)`** (`ecs/hierarchy.hpp`, Provisional): whether making `parent` the `Parent` of `child` would put `child` under itself. The editor and the Lua `SetParent` now share it (the scene loader's own loop check is separate), and a loop that is already in the data answers true instead of hanging.

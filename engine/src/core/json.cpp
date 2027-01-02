@@ -12,6 +12,8 @@
 #include "core/assert.hpp"
 #include "core/assetsource.hpp"
 #include "core/files.hpp"
+#include "core/log.hpp"
+#include "core/utf8.hpp"
 
 namespace engine::core
 {
@@ -104,32 +106,6 @@ namespace engine::core
 	namespace
 	{
 		constexpr int kMaxDepth = 64;
-
-		void AppendUtf8(std::string& out, char32_t code)
-		{
-			if (code < 0x80)
-			{
-				out += static_cast<char>(code);
-			}
-			else if (code < 0x800)
-			{
-				out += static_cast<char>(0xC0 | (code >> 6));
-				out += static_cast<char>(0x80 | (code & 0x3F));
-			}
-			else if (code < 0x10000)
-			{
-				out += static_cast<char>(0xE0 | (code >> 12));
-				out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-				out += static_cast<char>(0x80 | (code & 0x3F));
-			}
-			else
-			{
-				out += static_cast<char>(0xF0 | (code >> 18));
-				out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
-				out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
-				out += static_cast<char>(0x80 | (code & 0x3F));
-			}
-		}
 
 		[[nodiscard]] bool IsDigit(char c) noexcept
 		{
@@ -566,10 +542,15 @@ namespace engine::core
 			out += '"';
 		}
 
+		// How many NaN or infinite numbers the write in progress on this thread has met; FormatJson reports it once.
+		// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): per-thread write state, reset by FormatJson
+		thread_local std::size_t nonFiniteWritten = 0;
+
 		void WriteDouble(std::string& out, double value)
 		{
 			if (!std::isfinite(value))
 			{
+				++nonFiniteWritten;
 				out += "null";
 				return;
 			}
@@ -664,7 +645,14 @@ namespace engine::core
 	{
 		ENGINE_ASSERT(indent >= 0, "indent can't be negative");
 		std::string out;
+		nonFiniteWritten = 0;
 		WriteValue(out, value, indent < 0 ? 0 : indent, 0);
+		if (nonFiniteWritten > 0)
+		{
+			// JSON has no NaN or infinity. Saying so beats a file that later fails to load a "null" number.
+			LogWarning("JSON: " + std::to_string(nonFiniteWritten) +
+			           " number(s) that are not finite (NaN or infinity) were written as null");
+		}
 		return out;
 	}
 

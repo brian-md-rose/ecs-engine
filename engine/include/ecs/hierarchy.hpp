@@ -27,6 +27,12 @@ namespace engine::ecs
 	// children. Not parent itself.
 	[[nodiscard]] std::vector<Entity> DescendantsOf(Registry& registry, Entity parent);
 
+	// Whether making parent the Parent of child would put child under itself (parent is child, or child is
+	// somewhere above parent). Provisional: may change in a minor release. A Parent loop that is already there
+	// and does not pass through child is cut off after a bounded number of steps and also answers true, so a
+	// caller refuses the change instead of hanging.
+	[[nodiscard]] bool WouldMakeParentLoop(const Registry& registry, Entity child, Entity parent);
+
 	// Records the destruction of entity and everything under it in commands. Recorded, not done,
 	// so a system can call it inside Each.
 	void DestroyWithChildren(Registry& registry, CommandBuffer& commands, Entity entity);

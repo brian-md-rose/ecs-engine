@@ -93,6 +93,16 @@ namespace game
 	    : width(columns), height(rows), tiles(std::move(grid))
 	{
 		ENGINE_VERIFY(tiles.size() == width * height, "a TileMap needs exactly width * height tiles");
+		// FNV-1a over the size and every tile.
+		stamp = 14695981039346656037ull;
+		const auto mix = [this](std::uint64_t value)
+		{
+			stamp = (stamp ^ value) * 1099511628211ull;
+		};
+		mix(width);
+		mix(height);
+		for (const Tile tile : tiles)
+			mix(static_cast<std::uint64_t>(tile));
 	}
 
 	Tile TileMap::At(TilePosition position) const

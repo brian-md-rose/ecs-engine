@@ -198,7 +198,7 @@ namespace engine::scripting
 
 	std::optional<ScriptManager::Instance> ScriptManager::MakeInstance(const std::string& asset, ecs::Entity entity)
 	{
-		sol::table* definition = Definition(asset);
+		const sol::table* definition = Definition(asset);
 		if (definition == nullptr) return std::nullopt;
 		sol::state& lua = state.Lua();
 		sol::table table = lua.create_table();
@@ -450,172 +450,184 @@ namespace engine::scripting
 		// What new script code asks for while this runs (OnCreate of a spawned entity) waits for the next pass.
 		std::vector<PendingOp> batch;
 		batch.swap(pendingOps);
-		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
 		// Component and prefab ops need the TypeRegistry; effect ops do not.
-		const detail::NoEntityIds noIds;
-		ecs::Registry& registry = world->registry;
+		const ecs::TypeRegistry* types = world->resources.TryGet<ecs::TypeRegistry>();
 
 		for (PendingOp& op : batch)
 		{
 			switch (op.kind)
 			{
 			case PendingOp::Kind::AddComponent:
-			{
-				if (!registry.IsAlive(op.entity)) break;
-				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
-				if (info == nullptr) break;
-				ecs::Issues issues;
-				if (!info->Load(registry, op.entity, op.json, noIds, issues, op.name))
-				{
-					for (const ecs::Issue& issue : issues.errors)
-						core::LogError("[LUA ERROR] Component " + issue.path + ": " + issue.message);
-				}
+				ApplyAddComponent(op, types);
 				break;
-			}
 			case PendingOp::Kind::RemoveComponent:
-			{
-				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
-				if (info != nullptr && registry.IsAlive(op.entity) && info->Has(registry, op.entity))
-					info->Remove(registry, op.entity);
+				ApplyRemoveComponent(op, types);
 				break;
-			}
 			case PendingOp::Kind::MergeComponent:
-			{
-				if (!registry.IsAlive(op.entity)) break;
-				const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
-				if (info == nullptr) break;
-				core::JsonValue merged = core::JsonValue::Object();
-				ecs::Issues issues;
-				if (info->Has(registry, op.entity) && !info->Save(registry, op.entity, noIds, merged, issues, op.name))
-				{
-					for (const ecs::Issue& issue : issues.errors)
-						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
-					break;
-				}
-				const core::JsonObject* changes = op.json.AsObject();
-				if (changes == nullptr)
-				{
-					core::LogError("[LUA ERROR] Set " + op.name + ": the fields must be a table of names to values");
-					break;
-				}
-				MergeObjects(merged, *changes);
-				ecs::Issues loadIssues;
-				if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
-				{
-					for (const ecs::Issue& issue : loadIssues.errors)
-						core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
-				}
+				ApplyMergeComponent(op, types);
 				break;
-			}
 			case PendingOp::Kind::SetParent:
-			{
-				if (!registry.IsAlive(op.entity)) break;
-				if (op.unparent)
-				{
-					if (registry.HasComponent<ecs::Parent>(op.entity)) registry.Remove<ecs::Parent>(op.entity);
-					break;
-				}
-				if (!registry.IsAlive(op.owner))
-				{
-					core::LogError("[LUA ERROR] SetParent: the new parent was destroyed before the change was applied");
-					break;
-				}
-				// Refuse a cycle: the new parent must not be the entity or sit under it.
-				// (Bounded, in case the data already holds a loop that does not pass through the entity.)
-				bool cycle = false;
-				std::size_t steps = 0;
-				for (ecs::Entity up = op.owner; registry.IsAlive(up); ++steps)
-				{
-					if (steps > 10000)
-					{
-						cycle = true;
-						break;
-					}
-					if (up == op.entity)
-					{
-						cycle = true;
-						break;
-					}
-					const auto* link = registry.TryGetComponent<ecs::Parent>(up);
-					if (link == nullptr) break;
-					up = link->entity;
-				}
-				if (cycle)
-				{
-					core::LogError("[LUA ERROR] SetParent: that would make an entity its own ancestor");
-					break;
-				}
-				if (auto* link = registry.TryGetComponent<ecs::Parent>(op.entity)) link->entity = op.owner;
-				else registry.Add<ecs::Parent>(op.entity, ecs::Parent{op.owner});
+				ApplySetParent(op);
 				break;
-			}
 			case PendingOp::Kind::SetName:
-			{
-				if (!registry.IsAlive(op.entity)) break;
-				if (auto* existing = registry.TryGetComponent<ecs::Name>(op.entity)) existing->value = op.name;
-				else registry.Add<ecs::Name>(op.entity, ecs::Name{op.name});
+				ApplySetName(op);
 				break;
-			}
 			case PendingOp::Kind::Velocity:
-			{
-				if (!registry.IsAlive(op.entity)) break;
-				auto* velocity = registry.TryGetComponent<collision::Velocity>(op.entity);
-				if (velocity == nullptr) velocity = &registry.Add<collision::Velocity>(op.entity);
-				velocity->x = op.addToVelocity ? velocity->x + op.x : op.x;
-				velocity->y = op.addToVelocity ? velocity->y + op.y : op.y;
+				ApplyVelocity(op);
 				break;
-			}
 			case PendingOp::Kind::ParticleBurst:
-			{
-				if (!registry.IsAlive(op.look)) break;
-				const auto* look = registry.TryGetComponent<ecs::ParticleEmitter>(op.look);
-				if (look == nullptr) break;
-				if (!world->resources.Has<ecs::ParticleSettings>())
-				{
-					core::LogError("[LUA ERROR] Particles.BurstAt: the game has no ParticleSettings resource");
-					break;
-				}
-				const ecs::Entity owner = registry.IsAlive(op.owner) ? op.owner : ecs::Entity::Null;
-				(void)ecs::BurstAt(*world, *look, {op.x, op.y}, op.count, owner);
+				ApplyParticleBurst(op);
 				break;
-			}
 			case PendingOp::Kind::ClearParticles:
-				(void)ecs::ClearParticles(registry);
+				(void)ecs::ClearParticles(world->registry);
 				break;
 			case PendingOp::Kind::Prefab:
-			{
-				if (types == nullptr) break;
-				const core::JsonResult parsed = core::LoadAssetJson(op.name);
-				if (!parsed.value)
-				{
-					core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + parsed.error.message);
-					break;
-				}
-				const ecs::SceneLoadResult loaded = ecs::LoadScene(registry, *types, *parsed.value);
-				if (!loaded.Ok() || loaded.entities.empty())
-				{
-					for (const ecs::Issue& issue : loaded.issues.errors)
-						core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + issue.path + ": " + issue.message);
-					break;
-				}
-				const ecs::Entity root = loaded.entities.front();
-				if (op.placed)
-				{
-					if (auto* transform = registry.TryGetComponent<graphics::Transform>(root))
-						transform->position = {op.x, op.y};
-				}
-				if (op.onSpawn.is<sol::function>())
-				{
-					const ecs::Entity previousOwner = currentOwner;
-					currentOwner = op.owner;
-					std::string error;
-					if (!state.Call(op.onSpawn, error, EntityRef{world, root, &closing}))
-						core::LogError("[LUA ERROR] SpawnPrefab " + op.name + " callback: " + error);
-					currentOwner = previousOwner;
-				}
+				ApplySpawnPrefab(op, types);
 				break;
 			}
-			}
+		}
+	}
+
+	void ScriptManager::ApplyAddComponent(const PendingOp& op, const ecs::TypeRegistry* types)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.entity)) return;
+		const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
+		if (info == nullptr) return;
+		const detail::NoEntityIds noIds;
+		ecs::Issues issues;
+		if (!info->Load(registry, op.entity, op.json, noIds, issues, op.name))
+		{
+			for (const ecs::Issue& issue : issues.errors)
+				core::LogError("[LUA ERROR] Component " + issue.path + ": " + issue.message);
+		}
+	}
+
+	void ScriptManager::ApplyRemoveComponent(const PendingOp& op, const ecs::TypeRegistry* types)
+	{
+		ecs::Registry& registry = world->registry;
+		const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
+		if (info != nullptr && registry.IsAlive(op.entity) && info->Has(registry, op.entity))
+			info->Remove(registry, op.entity);
+	}
+
+	void ScriptManager::ApplyMergeComponent(const PendingOp& op, const ecs::TypeRegistry* types)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.entity)) return;
+		const ecs::TypeInfo* info = types != nullptr ? types->Find(op.name) : nullptr;
+		if (info == nullptr) return;
+		const detail::NoEntityIds noIds;
+		core::JsonValue merged = core::JsonValue::Object();
+		ecs::Issues issues;
+		if (info->Has(registry, op.entity) && !info->Save(registry, op.entity, noIds, merged, issues, op.name))
+		{
+			for (const ecs::Issue& issue : issues.errors)
+				core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
+			return;
+		}
+		const core::JsonObject* changes = op.json.AsObject();
+		if (changes == nullptr)
+		{
+			core::LogError("[LUA ERROR] Set " + op.name + ": the fields must be a table of names to values");
+			return;
+		}
+		MergeObjects(merged, *changes);
+		ecs::Issues loadIssues;
+		if (!info->Load(registry, op.entity, merged, noIds, loadIssues, op.name))
+		{
+			for (const ecs::Issue& issue : loadIssues.errors)
+				core::LogError("[LUA ERROR] Set " + op.name + ": " + issue.message);
+		}
+	}
+
+	void ScriptManager::ApplySetParent(const PendingOp& op)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.entity)) return;
+		if (op.unparent)
+		{
+			if (registry.HasComponent<ecs::Parent>(op.entity)) registry.Remove<ecs::Parent>(op.entity);
+			return;
+		}
+		if (!registry.IsAlive(op.owner))
+		{
+			core::LogError("[LUA ERROR] SetParent: the new parent was destroyed before the change was applied");
+			return;
+		}
+		if (ecs::WouldMakeParentLoop(registry, op.entity, op.owner))
+		{
+			core::LogError("[LUA ERROR] SetParent: that would make an entity its own ancestor");
+			return;
+		}
+		if (auto* link = registry.TryGetComponent<ecs::Parent>(op.entity)) link->entity = op.owner;
+		else registry.Add<ecs::Parent>(op.entity, ecs::Parent{op.owner});
+	}
+
+	void ScriptManager::ApplySetName(const PendingOp& op)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.entity)) return;
+		if (auto* existing = registry.TryGetComponent<ecs::Name>(op.entity)) existing->value = op.name;
+		else registry.Add<ecs::Name>(op.entity, ecs::Name{op.name});
+	}
+
+	void ScriptManager::ApplyVelocity(const PendingOp& op)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.entity)) return;
+		auto* velocity = registry.TryGetComponent<collision::Velocity>(op.entity);
+		if (velocity == nullptr) velocity = &registry.Add<collision::Velocity>(op.entity);
+		velocity->x = op.addToVelocity ? velocity->x + op.x : op.x;
+		velocity->y = op.addToVelocity ? velocity->y + op.y : op.y;
+	}
+
+	void ScriptManager::ApplyParticleBurst(const PendingOp& op)
+	{
+		ecs::Registry& registry = world->registry;
+		if (!registry.IsAlive(op.look)) return;
+		const auto* look = registry.TryGetComponent<ecs::ParticleEmitter>(op.look);
+		if (look == nullptr) return;
+		if (!world->resources.Has<ecs::ParticleSettings>())
+		{
+			core::LogError("[LUA ERROR] Particles.BurstAt: the game has no ParticleSettings resource");
+			return;
+		}
+		const ecs::Entity owner = registry.IsAlive(op.owner) ? op.owner : ecs::Entity::Null;
+		(void)ecs::BurstAt(*world, *look, {op.x, op.y}, op.count, owner);
+	}
+
+	void ScriptManager::ApplySpawnPrefab(PendingOp& op, const ecs::TypeRegistry* types)
+	{
+		if (types == nullptr) return;
+		ecs::Registry& registry = world->registry;
+		const core::JsonResult parsed = core::LoadAssetJson(op.name);
+		if (!parsed.value)
+		{
+			core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + parsed.error.message);
+			return;
+		}
+		const ecs::SceneLoadResult loaded = ecs::LoadScene(registry, *types, *parsed.value);
+		if (!loaded.Ok() || loaded.entities.empty())
+		{
+			for (const ecs::Issue& issue : loaded.issues.errors)
+				core::LogError("[LUA ERROR] SpawnPrefab " + op.name + ": " + issue.path + ": " + issue.message);
+			return;
+		}
+		const ecs::Entity root = loaded.entities.front();
+		if (op.placed)
+		{
+			if (auto* transform = registry.TryGetComponent<graphics::Transform>(root))
+				transform->position = {op.x, op.y};
+		}
+		if (op.onSpawn.is<sol::function>())
+		{
+			const ecs::Entity previousOwner = currentOwner;
+			currentOwner = op.owner;
+			std::string error;
+			if (!state.Call(op.onSpawn, error, EntityRef{world, root, &closing}))
+				core::LogError("[LUA ERROR] SpawnPrefab " + op.name + " callback: " + error);
+			currentOwner = previousOwner;
 		}
 	}
 
@@ -712,7 +724,14 @@ namespace engine::scripting
 			std::string error;
 			const bool ok = state.Call(entry.handler, error, sol::as_args(values));
 			currentOwner = previousOwner;
-			if (!ok) core::LogError("[LUA ERROR] Event \"" + event + "\" handler: " + error);
+			if (!ok)
+			{
+				std::string message = "[LUA ERROR] Event \"";
+				message += event;
+				message += "\" handler: ";
+				message += error;
+				core::LogError(message);
+			}
 		}
 	}
 

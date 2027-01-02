@@ -251,3 +251,20 @@ TEST_CASE("LoadTileMap reports a file that can't be opened", "[game][tilemap]")
 	CHECK(result.error.line == 0);
 	CHECK(result.error.message == "can't read the file");
 }
+
+TEST_CASE("TileMap::Stamp changes with the size or any tile", "[game][tilemap]")
+{
+	const game::TileMapResult a = ParseTileMap(kExampleMaze);
+	const game::TileMapResult same = ParseTileMap(kExampleMaze);
+	REQUIRE(a.map.has_value());
+	REQUIRE(same.map.has_value());
+	CHECK(a.map->Stamp() == same.map->Stamp());
+
+	std::string changed{kExampleMaze};
+	const std::size_t pellet = changed.find('.');
+	REQUIRE(pellet != std::string::npos);
+	changed[pellet] = ' ';
+	const game::TileMapResult other = ParseTileMap(changed);
+	REQUIRE(other.map.has_value());
+	CHECK(a.map->Stamp() != other.map->Stamp());
+}

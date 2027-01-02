@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/internal/asciitext.hpp"
 #include "core/json.hpp"
 #include "ecs/hierarchy.hpp"
 #include "ecs/name.hpp"
@@ -80,17 +81,7 @@ namespace engine::editor
 
 	bool WouldMakeLoop(const Registry& registry, Entity child, Entity parent)
 	{
-		// Walk up from the new parent; meeting the child means the child would be its own ancestor. The step
-		// count stops a loop that is already there from hanging this check.
-		Entity current = parent;
-		for (std::size_t steps = 0; !current.IsNull() && steps <= registry.EntityCount(); ++steps)
-		{
-			if (current == child) return true;
-			const ecs::Parent* above = registry.TryGetComponent<ecs::Parent>(current);
-			if (above == nullptr) return false;
-			current = above->entity;
-		}
-		return !current.IsNull(); // ran out of steps: a loop above, so refuse
+		return ecs::WouldMakeParentLoop(registry, child, parent);
 	}
 
 	bool SetParent(Registry& registry, Entity child, Entity parent)
@@ -272,12 +263,7 @@ namespace engine::editor
 
 	bool ContainsNoCase(const std::string& text, const std::string& filter)
 	{
-		if (filter.empty()) return true;
-		const auto same = [](char left, char right)
-		{
-			return std::tolower(static_cast<unsigned char>(left)) == std::tolower(static_cast<unsigned char>(right));
-		};
-		return std::search(text.begin(), text.end(), filter.begin(), filter.end(), same) != text.end();
+		return core::detail::ContainsNoCase(text, filter);
 	}
 
 	bool MatchesFilter(const Registry& registry, Entity entity, const std::string& filter)

@@ -40,6 +40,7 @@ namespace game
 		std::size_t width = 0;
 		std::size_t height = 0;
 		std::vector<Tile> tiles;
+		std::uint64_t stamp = 0; // a hash of the size and tiles, worked out once when the map is made
 
 	public:
 		TileMap() = default;
@@ -48,6 +49,9 @@ namespace game
 
 		[[nodiscard]] std::size_t Width() const noexcept { return width; }
 		[[nodiscard]] std::size_t Height() const noexcept { return height; }
+		// A number that differs between maps with a different size or layout (a hash, so equal values do not
+		// prove equal maps). Scripts use it to keep what they worked out until the maze changes.
+		[[nodiscard]] std::uint64_t Stamp() const noexcept { return stamp; }
 		[[nodiscard]] bool Contains(TilePosition position) const noexcept
 		{
 			return position.column < width && position.row < height;

@@ -38,8 +38,8 @@ Every phase below shipped. The [changelog](../CHANGELOG.md) says which release c
 
 ## Not started
 
-- Animation clips panel in the editor, auto-tiling, Lua coroutine waits, a macOS or Linux editor build (CI builds
-  the editor on Windows only).
+- Animation clips panel in the editor, auto-tiling, Lua coroutine waits, a macOS editor build (Windows is the
+  supported editor platform; CI also builds and tests it on Linux).
 
 ## Open questions
 
