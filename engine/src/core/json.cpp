@@ -542,12 +542,14 @@ namespace engine::core
 			out += '"';
 		}
 
+		// How many NaN or infinite numbers the write in progress on this thread has met; FormatJson reports it once.
+		thread_local std::size_t nonFiniteWritten = 0;
+
 		void WriteDouble(std::string& out, double value)
 		{
 			if (!std::isfinite(value))
 			{
-				// JSON has no NaN or infinity. Saying so here beats a scene that later fails to load a "null" number.
-				LogWarning("JSON: a number that is not finite (NaN or infinity) was written as null");
+				++nonFiniteWritten;
 				out += "null";
 				return;
 			}
@@ -642,7 +644,14 @@ namespace engine::core
 	{
 		ENGINE_ASSERT(indent >= 0, "indent can't be negative");
 		std::string out;
+		nonFiniteWritten = 0;
 		WriteValue(out, value, indent < 0 ? 0 : indent, 0);
+		if (nonFiniteWritten > 0)
+		{
+			// JSON has no NaN or infinity. Saying so beats a file that later fails to load a "null" number.
+			LogWarning("JSON: " + std::to_string(nonFiniteWritten) +
+			           " number(s) that are not finite (NaN or infinity) were written as null");
+		}
 		return out;
 	}
 

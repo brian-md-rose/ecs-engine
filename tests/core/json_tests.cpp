@@ -1,6 +1,7 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +13,7 @@
 
 #include "core/files.hpp"
 #include "core/json.hpp"
+#include "core/log.hpp"
 
 namespace
 {
@@ -367,4 +369,24 @@ TEST_CASE("WriteFileAtomic fails cleanly when the folder can't be made", "[core]
 	// A path that goes through a file can't be made into a folder.
 	CHECK_FALSE(engine::core::WriteFileAtomic(blocker / "sub" / "out.txt", "x"));
 	CHECK(std::filesystem::is_regular_file(blocker));
+}
+
+TEST_CASE("Writing non-finite numbers warns once per write", "[core][json]")
+{
+	engine::core::SetLogHistoryCapacity(16);
+	engine::core::ClearLogHistory();
+
+	JsonValue array = JsonValue::Array();
+	for (int i = 0; i < 5; ++i)
+		array.Append(JsonValue(std::numeric_limits<double>::quiet_NaN()));
+	const std::string text = FormatJson(array);
+	CHECK(text.find("nan") == std::string::npos);
+	CHECK(text.find("null") != std::string::npos);
+
+	std::size_t warnings = 0;
+	for (const engine::core::LogRecord& record : engine::core::LogHistory())
+		if (record.level == engine::core::LogLevel::Warning && record.message.find("not finite") != std::string::npos)
+			++warnings;
+	CHECK(warnings == 1);
+	engine::core::SetLogHistoryCapacity(0);
 }

@@ -4,6 +4,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <unordered_set>
 
 #include "core/log.hpp"
 #include "ecs/entity.hpp"
@@ -56,8 +57,11 @@ namespace game
 		{
 			if (number >= static_cast<int>(Direction::None) && number <= static_cast<int>(Direction::Right))
 				return static_cast<Direction>(number);
-			engine::core::LogError(std::string("[LUA ERROR] ") + function + ": direction " + std::to_string(number) +
-			                       " is not one of Game.Dir (0 to 4)");
+			// Once per function: the AI calls these many times an update, so one script mistake would flood the log.
+			static std::unordered_set<std::string_view> reported;
+			if (reported.insert(function).second)
+				engine::core::LogError(std::string("[LUA ERROR] ") + function + ": direction " + std::to_string(number) +
+				                       " is not one of Game.Dir (0 to 4); reported once");
 			return Direction::None;
 		}
 

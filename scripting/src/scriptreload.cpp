@@ -192,7 +192,10 @@ namespace engine::scripting
 			return a.id != b.id ? a.id < b.id : a.generation < b.generation;
 		});
 		for (const ecs::Entity entity : affected)
-			Rebuild(entity, instances.at(entity));
+		{
+			const auto found = instances.find(entity);
+			if (found != instances.end()) Rebuild(entity, found->second);
+		}
 		for (auto& global : globals)
 			if (global->asset == asset) Rebuild(global->key, *global);
 		return true;
