@@ -5,6 +5,14 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR makes the running jobs pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   windows-msvc:
     runs-on: windows-latest
@@ -36,7 +44,8 @@ jobs:
           submodules: true
       - uses: ./.github/actions/linux-deps
       - name: Configure
-        run: cmake --preset ${{ matrix.preset }} -DENGINE_BUILD_SCRIPTING=ON
+        # The editor is built here too, so GCC and Clang (with -Werror) and the Linux tests cover it, not only MSVC.
+        run: cmake --preset ${{ matrix.preset }} -DENGINE_BUILD_SCRIPTING=ON -DENGINE_BUILD_EDITOR=ON
       - name: Build
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Test
@@ -132,7 +141,7 @@ jobs:
         # Our own sources only; .clang-tidy limits header diagnostics the same way.
         run: >-
           run-clang-tidy -p build/ninja-clang -quiet
-          '^.*/(engine|game)/src/.*\.cpp$'
+          '^.*/(engine|game|scripting)/src/.*\.cpp$'
 
   # A downstream-style project (tests/consumer) that pulls the engine in with FetchContent, as the README
   # documents, and links engine::core and engine::platform by their documented names.
@@ -192,7 +201,7 @@ jobs:
       # A download for trying the build on a Steam Deck without a Linux machine. The key is made fresh for this run
       # (not Brian's real key), so the package is a test build only; ship builds from the game's own repo.
       - name: Upload the package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: tangle-run-linux
           path: build/linux-package/tangle-run.tar.gz

@@ -37,7 +37,7 @@ Checks: >-
   -performance-inefficient-vector-operation
 WarningsAsErrors: '*'
 # Only report on our own headers, never SDL or the standard library.
-HeaderFilterRegex: '.*/(engine|game)/(include|src)/.*'
+HeaderFilterRegex: '.*/(engine|game|scripting)/(include|src)/.*'
 CheckOptions:
   # Interface base classes with only a virtual default destructor, and types that delete their
   # copies and skip the moves, are fine: C.21 is about types that really manage a resource.

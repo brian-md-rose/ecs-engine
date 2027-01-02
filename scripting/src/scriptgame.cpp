@@ -27,11 +27,11 @@ namespace engine::scripting
 		std::optional<sequence::Ease> EaseByName(const std::string& name)
 		{
 			using sequence::Ease;
-			static const std::pair<const char*, Ease> table[] = {
+			static const std::array<std::pair<const char*, Ease>, 10> table{{
 			    {"Linear", Ease::Linear},     {"InQuad", Ease::InQuad},       {"OutQuad", Ease::OutQuad},
 			    {"InOutQuad", Ease::InOutQuad}, {"InCubic", Ease::InCubic},   {"OutCubic", Ease::OutCubic},
 			    {"InOutCubic", Ease::InOutCubic}, {"OutBack", Ease::OutBack}, {"OutBounce", Ease::OutBounce},
-			    {"Smooth", Ease::Smooth}};
+			    {"Smooth", Ease::Smooth}}};
 			for (const auto& [text, ease] : table)
 				if (name == text) return ease;
 			return std::nullopt;
@@ -216,7 +216,7 @@ namespace engine::scripting
 			return true;
 		};
 		tween.set_function("Position", [this, start](const EntityRef& entity, float x, float y, double seconds,
-		                                             sol::optional<std::string> ease)
+		                                             const sol::optional<std::string>& ease)
 		{
 			if (!entity.HasTransform() || !std::isfinite(x + y)) return false;
 			return start(
@@ -228,7 +228,7 @@ namespace engine::scripting
 			    ease, seconds);
 		});
 		tween.set_function("Rotation", [this, start](const EntityRef& entity, float degrees, double seconds,
-		                                             sol::optional<std::string> ease)
+		                                             const sol::optional<std::string>& ease)
 		{
 			if (!entity.HasTransform() || !std::isfinite(degrees)) return false;
 			return start(
@@ -240,7 +240,7 @@ namespace engine::scripting
 			    ease, seconds);
 		});
 		tween.set_function("Scale", [this, start](const EntityRef& entity, float x, float y, double seconds,
-		                                          sol::optional<std::string> ease)
+		                                          const sol::optional<std::string>& ease)
 		{
 			if (!entity.HasTransform() || !std::isfinite(x + y)) return false;
 			return start(
@@ -254,7 +254,7 @@ namespace engine::scripting
 		// Value(from, to, seconds, ease, fn): calls fn(value) every update, the last time with `to`. An error in fn is
 		// logged and ends the calls.
 		tween.set_function("Value", [start](double from, double to, double seconds,
-		                                          sol::optional<std::string> ease, sol::protected_function callback)
+		                                          const sol::optional<std::string>& ease, sol::protected_function callback)
 		{
 			if (!callback.valid() || !std::isfinite(from + to)) return false;
 			auto failed = std::make_shared<bool>(false);
